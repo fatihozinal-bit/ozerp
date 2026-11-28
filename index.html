@@ -2086,7 +2086,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-28-r402</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-28-r403</div>
     </div>
   </nav>
   <main>
@@ -9692,7 +9692,7 @@ Dikkat edilmesi gereken 2 nokta:
     isemirleri:1, projeler:1, projeGorevleri:1, lotlar:1, duruslar:1, vardiyaDevir:1, kaliteKontroller:1, ncr:1, fasonSiparisleri:1,
     satinalmaTalepleri:1, satinalmaSiparisleri:1, bakimKayitlari:1, izinler:1, isgKayitlari:1, dokumanlar:1 };
   // Tanım kayıtlarında türe göre: kredi, bordro, vergi ödemesi, virman, sabit kıymet, şüpheli alacak muhasebe fişi doğurur
-  var SILINEN_GUVENLI_TANIM = { fiyat:1, olcuAleti:1, hesap:1, teminat:1, bakimPlani:1, gorusme:1, muhHesap:1, virgo:1, virgoUretim:1, hatirlatma:1, takvimIsaret:1 };
+  var SILINEN_GUVENLI_TANIM = { mesaiKaydi:1, aylikMesai:1, fiyat:1, olcuAleti:1, hesap:1, teminat:1, bakimPlani:1, gorusme:1, muhHesap:1, virgo:1, virgoUretim:1, hatirlatma:1, takvimIsaret:1 };
   var TANIM_TUR_ADI = { aylikMesai:'Aylık mesai', mesaiKaydi:'Mesai kaydı', fiyat:'Fiyat', olcuAleti:'Ölçü aleti', hesap:'Kasa / banka hesabı', kredi:'Kredi', teminat:'Teminat mektubu', bordro:'Bordro',
     vergiOdeme:'Vergi ödemesi', supheliAlacak:'Şüpheli alacak', bakimPlani:'Bakım planı', sabitKiymet:'Sabit kıymet', gorusme:'Görüşme', virman:'Virman', muhHesap:'Alt hesap', virgo:'Hesap defteri hareketi', virgoUretim:'Virgo üretim girişi', hatirlatma:'Hatırlatma', takvimIsaret:'Takvim işareti' };
   var _geriYuklenen = {}, _sonSilinenler = {}, _silinenSilindi = {}, _silinenTemizlendi = false;
@@ -19026,7 +19026,7 @@ Dikkat edilmesi gereken 2 nokta:
     if (_mesaiAktarSuruyor || !db || !izinVar('ekle')) return;
     var P = mesaiEskiParcalari(); if (!P.yeni.length && !P.ay.length && !P.gun.length) return;
     _mesaiAktarSuruyor = true;
-    P.yeni.forEach(function(y){ _mesaiAktarilan[y.id] = 1; }); P.ay.forEach(function(k){ _mesaiAktarilan['a:' + k.id] = 1; }); P.gun.forEach(function(x){ _mesaiAktarilan['g:' + x.id] = 1; });
+    P.yeni.forEach(function(y){ _mesaiAktarilan[y.id] = String(y.v.tarih).slice(0, 7); }); P.ay.forEach(function(k){ _mesaiAktarilan['a:' + k.id] = 1; }); P.gun.forEach(function(x){ _mesaiAktarilan['g:' + x.id] = 1; });
     var olus = nowISO(), kim = aktifKullaniciAdi() || '';
     Promise.all(P.yeni.map(function(y){ return db.doc('tanimKayitlari/' + y.id).set(temizle(Object.assign({ olusturma: olus, olusturan: kim }, y.v))); }))
       .then(function(){ return Promise.all(P.ay.map(function(k){ return kayitGuncelle('tanimKayitlari', k.id, { aktarildi: true }); }).concat(P.gun.map(function(x){ return kovaGuncelle('puantaj', x.id, { mesaiAktarildi: true }); }))); })
@@ -19110,6 +19110,37 @@ Dikkat edilmesi gereken 2 nokta:
       .then(function(){ toast('✓ ' + kisiler.length + ' kişiye ' + kvTarihTR(v.tarih) + ' ' + v.bas + '–' + v.bit + ' (' + fmt2(sa) + ' sa) mesai eklendi');
         ['bas', 'bit', 'not_'].forEach(function(k){ var i = f.querySelector('[data-mkf="' + k + '"]'); if (i) i.value = ''; }); mesaiOnizle(f); })
       .catch(function(e){ toast('Kaydedilemedi: ' + dbErrMsg(e), true); });
+  }
+  // r403 (kullanıcı isteği): seçilen ayın bütün mesaisini sil, elle yeniden girilecek. Gün gün kayıtlar (eskiden aktarılanlar dahil) ve eski aylık
+  // toplamlar silinir (30 gün İşlem Geçmişi › Silinenler'den geri alınabilir); Günlük ayrıntı'daki fazla mesai sayısı sıfırlanır (puantaj kaydı kalır).
+  function mesaiAyParcalari(ay){
+    return { gun: mesaiKayitlari().filter(function(k){ return k.id && String(k.tarih || '').slice(0, 7) === ay; }),
+      aylik: (state.tanimKayitlari || []).filter(function(t){ return t.tur === 'aylikMesai' && t.ay === ay && t.id; }),
+      sayi: (state.puantaj || []).filter(function(x){ return x.id && ayAnahtari(x.tarih) === ay && Number(x.fazlaMesai) > 0; }) };
+  }
+  function mesaiAySilHtml(ay){
+    if (!izinVar('sil')) return '';
+    var P = mesaiAyParcalari(ay); if (!P.gun.length && !P.aylik.length && !P.sayi.length) return '';
+    return '<button type="button" class="btn secondary small" data-mkaysil="' + ay + '" title="' + escAttr(muhAyAdi(ay) + ' ayının bütün mesai kayıtlarını siler (onay sorar)') + '">' + esc(muhAyAdi(ay)) + ' mesailerini sil</button>';
+  }
+  function mesaiAySil(ay){
+    if (!izinVar('sil')){ toast(izinYokMesaji('sil'), true); return; }
+    if (_mesaiAktarSuruyor){ toast('Eski mesailer aktarılıyor; birkaç saniye sonra yeniden deneyin.', true); return; }
+    var P = mesaiAyParcalari(ay), MH = aylikMesaiHarita(), top = toplamla(state.personel || [], function(p){ return personelAyMesai(p, ay, MH).toplamSaat; });
+    var gunId = {}; P.gun.forEach(function(k){ gunId[k.id] = 1; });
+    var ekId = Object.keys(_mesaiAktarilan).filter(function(id){ return _mesaiAktarilan[id] === ay && !gunId[id]; }); // bu oturumda aktarılan, listeye henüz gelmemiş
+    if (!P.gun.length && !P.aylik.length && !P.sayi.length && !ekId.length){ toast(muhAyAdi(ay) + ' ayında silinecek mesai yok.'); return; }
+    var kisi = {}; P.gun.concat(P.aylik).concat(P.sayi).forEach(function(k){ if (k.personelId) kisi[k.personelId] = 1; });
+    confirmSil(muhAyAdi(ay) + ' ayının bütün mesaisi silinsin mi? Toplam ' + fmt2(top) + ' saat, ' + Object.keys(kisi).length + ' kişi:\n' +
+      (P.gun.length ? '• ' + P.gun.length + ' gün gün mesai kaydı\n' : '') + (P.aylik.length ? '• ' + P.aylik.length + ' kişinin eski aylık toplamı\n' : '') +
+      (P.sayi.length ? '• Günlük ayrıntıdaki ' + P.sayi.length + ' fazla mesai sayısı sıfırlanır (puantaj kaydı kalır)\n' : '') +
+      'Silinen kayıtlar 30 gün İşlem Geçmişi › Silinenler\'de durur, oradan geri alınabilir. Sonra mesaileri gün gün yeniden girersiniz.', function(){
+      var yaz = P.gun.concat(P.aylik).map(function(k){ return db.collection('tanimKayitlari').doc(k.id).delete(); })
+        .concat(ekId.map(function(id){ return db.collection('tanimKayitlari').doc(id).delete().catch(function(){}); }))
+        .concat(P.sayi.map(function(x){ return kovaGuncelle('puantaj', x.id, { fazlaMesai: 0, mesaiAktarildi: true }); }));
+      Promise.all(yaz).then(function(){ toast('✓ ' + muhAyAdi(ay) + ' mesaileri silindi; şimdi gün gün girebilirsiniz'); })
+        .catch(function(e){ toast('Bir kısmı silinemedi: ' + dbErrMsg(e), true); });
+    }, 'Sil');
   }
   function mesaiSil(id){
     if (!izinVar('sil')){ toast(izinYokMesaji('sil'), true); return; }
@@ -19212,7 +19243,7 @@ Dikkat edilmesi gereken 2 nokta:
     if (!host.dataset.kuruldu){
       host.dataset.kuruldu = '1';
       host.innerHTML = '<div class="block"><div class="block-head"><h3>Gelmediği günler '+infoIco('Her gün kayıt girmeniz gerekmez. İşaretsiz iş günü çalışıldı sayılır. Kutuya tıkladıkça Devamsız, Raporlu, İzinli ve boş arasında değişir, hemen kaydedilir. Sağdaki kutuya gün numaralarını da yazabilirsiniz (örn. 3, 7, 12-14); yazılanlar Devamsız olur.\n\nDevamsız ve Raporlu günler aylık maaştan 1/30 olarak düşer ve aşağıdaki Aylık maaş\'a yansır.\n\nErken çıkış / geç gelme saatleri aşağıdaki Günlük ayrıntı\'da "Eksik saat" olarak girilir; her saat 1/225 düşer.')+'</h3><div class="bh-actions"><input type="month" id="gyAy" value="'+thisMonthKey()+'"></div></div><div class="block-body" id="gyIcerik"></div></div>'+
-        '<div class="block"><div class="block-head"><h3>Mesai '+infoIco('Mesai gün gün girilir: kim, hangi gün, hangi saatler arasında (birden çok kişi birlikte seçilebilir). Süre = bitiş − başlangıç − mola; gece yarısını geçebilir (22:00 – 02:00).\n\nTür kendiliğinden: pazar ya da resmî / dinî tatil → Pazar / tatil; cumartesi → Cumartesi; hafta içi saatlerin çoğu 20:00 – 06:00 arasındaysa Gece; gerisi Diğer fazla mesai. Gerekirse elle seçilir.\n\nÜcret: net maaş ÷ 225 × (1 + zam %) × saat; aşağıdaki Aylık maaş\'a eklenir. Yalnız normal maaşının üstüne çalışılan saatleri girin: işi zaten gece vardiyası olan kişinin normal saatleri maaşına dahildir.\n\nEski usulle (sayı olarak) girilmiş mesai silinmeden gün gün listeye aktarılır: günü / saati bilinmediği için "gün girilmemiş" ya da "saat girilmemiş" görünür, Düzenle\'den tamamlanabilir; toplamı değişmez. Yeni girilen mesai eskisinin üstüne eklenir. Fazla çalışma yılda en çok 270 saattir (İş Kanunu md. 41).')+'</h3></div><div class="block-body"><div id="gyMesaiForm"></div><div id="gyMesaiIcerik"></div><h4 style="margin:14px 0 6px;font-size:13px">Gün gün mesai</h4><div id="gyMesaiListe"></div></div></div>'+
+        '<div class="block"><div class="block-head"><h3>Mesai '+infoIco('Mesai gün gün girilir: kim, hangi gün, hangi saatler arasında (birden çok kişi birlikte seçilebilir). Süre = bitiş − başlangıç − mola; gece yarısını geçebilir (22:00 – 02:00).\n\nTür kendiliğinden: pazar ya da resmî / dinî tatil → Pazar / tatil; cumartesi → Cumartesi; hafta içi saatlerin çoğu 20:00 – 06:00 arasındaysa Gece; gerisi Diğer fazla mesai. Gerekirse elle seçilir.\n\nÜcret: net maaş ÷ 225 × (1 + zam %) × saat; aşağıdaki Aylık maaş\'a eklenir. Yalnız normal maaşının üstüne çalışılan saatleri girin: işi zaten gece vardiyası olan kişinin normal saatleri maaşına dahildir.\n\nEski usulle (sayı olarak) girilmiş mesai silinmeden gün gün listeye aktarılır: günü / saati bilinmediği için "gün girilmemiş" ya da "saat girilmemiş" görünür, Düzenle\'den tamamlanabilir; toplamı değişmez. Yeni girilen mesai eskisinin üstüne eklenir. Fazla çalışma yılda en çok 270 saattir (İş Kanunu md. 41).')+'</h3></div><div class="block-body"><div id="gyMesaiForm"></div><div id="gyMesaiIcerik"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 6px"><h4 style="margin:0;font-size:13px">Gün gün mesai</h4><span id="gyMesaiSil"></span></div><div id="gyMesaiListe"></div></div></div>'+
         '<div class="block" id="gyMaasBlok"><div class="block-head"><h3>Aylık maaş '+infoIco('Seçilen ayın maaşı kişi kişi, kendiliğinden hesaplanır: Tanımlar › Personel\'deki net maaştan gelmediği günler (1/30) ve eksik saatler (1/225) düşülür, Aylık mesai eklenir; işe giriş / çıkış ayında çalışılan gün kadar. Brüt ve işveren maliyeti bordro modelinden tahmindir; kesin tutar müşavirin bordrosundadır (Bordro Özeti\'ne girilince burada karşılaştırılır). Ay, yukarıdaki takvimden seçilir. Yalnız bilgi: kayıt oluşturmaz.')+'</h3><div class="bh-actions"><span class="muted" id="gyMaasAy"></span></div></div><div class="block-body" id="gyMaasIcerik"></div></div>'+
         '<div class="block"><div class="block-head"><h3>Aylık özet</h3><div class="bh-actions"><input type="month" id="gpAy" value="'+thisMonthKey()+'"></div></div><div class="block-body tablewrap" id="gpOzet"></div></div>'+
         '<div class="block"><div class="block-head"><h3>Yıllık izin hakları '+infoIco('İş Kanunu md. 53: hizmet süresi 1–5 yıl (5 dahil) 14 gün, 5–15 yıl 20 gün, 15 yıl ve üstü 26 gün; 18 yaş ve altı ile 50 yaş ve üstü en az 20 gün. Doğum tarihi ve devreden izin personel kartından girilir.')+'</h3></div><div class="block-body tablewrap" id="gpIzinHak"></div></div>'+
@@ -19230,6 +19261,7 @@ Dikkat edilmesi gereken 2 nokta:
         if (e.target.closest('[data-mkekle]') && f){ mesaiEkle(f); return; }
         var d = e.target.closest('[data-mkduz]'); if (d){ var k = mesaiKayitlari().find(function(x){ return x.id === d.dataset.mkduz; }); if (k) crudDuzenle(MESAI_KAYIT_TANIM, k); return; }
         var s = e.target.closest('[data-mksil]'); if (s){ mesaiSil(s.dataset.mksil); return; }
+        var as = e.target.closest('[data-mkaysil]'); if (as){ as.blur(); mesaiAySil(as.dataset.mkaysil); return; }
       });
       ['input', 'change'].forEach(function(ev){ host.addEventListener(ev, function(e){
         var f = e.target.closest && e.target.closest('[data-mkform]'); if (!f) return;
@@ -19267,6 +19299,7 @@ Dikkat edilmesi gereken 2 nokta:
     setHtmlIdle('gyMesaiForm', state.personel.length ? mesaiFormHtml(mkAy) : '');
     setHtmlIdle('gyMesaiIcerik', state.personel.length ? aylikMesaiHtml(mkAy) : '<div class="empty">Tanımlar\'dan personel ekleyin.</div>');
     setHtmlIdle('gyMesaiListe', state.personel.length ? mesaiListeHtml(mkAy) : '');
+    setHtmlIdle('gyMesaiSil', state.personel.length ? mesaiAySilHtml(mkAy) : '');
     // r362: Aylık maaş (yalnız maliyet / kâr görme yetkisi olan roller)
     var gyMB = byId('gyMaasBlok'), gyAyS = byId('gyAy').value || thisMonthKey();
     if (gyMB){ gyMB.style.display = maliyetGorur() ? '' : 'none'; if (maliyetGorur()){ byId('gyMaasAy').textContent = muhAyAdi(gyAyS); setHtmlIdle('gyMaasIcerik', state.personel.length ? ikMaasHtml(gyAyS) : '<div class="empty">Tanımlar\'dan personel ekleyin.</div>'); } }
