@@ -2086,7 +2086,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-28-r403</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-28-r404</div>
     </div>
   </nav>
   <main>
@@ -19001,14 +19001,44 @@ Dikkat edilmesi gereken 2 nokta:
   // r402: eski usul mesaiyi gün gün listeye aktar (silmeden). Kayıt kimliği sabit (iki kişi aynı anda açsa da çift olmaz); aktarılan eski kayıt işaretlenir.
   // Aylık toplamın günü bilinmez: ayın 1'ine "gün girilmemiş" olarak, türü aynen; Günlük ayrıntı sayısı kendi gününe, türü yeni girilmiş gibi kendiliğinden.
   var _mesaiAktarilan = {}, _mesaiAktarSuruyor = false;
+  // r404 (kullanıcı isteği: "günleri de yaz"): eski aylık toplamın günleri İşlem Geçmişi'nden. "Aylık mesai" kutusuna her yazış (kayıt
+  // mesai-AY-kişi) tarihiyle durur ("fazla: 0 → 2"); her artış kutuya yazıldığı gün yapılmış mesai sayılır, azalış en son artıştan düşülür.
+  // Gün o ayın dışındaysa ya da geçmiş satırı bulunamazsa kalan kısım "gün girilmemiş" olur. Toplam her zaman kutudaki değere eşittir.
+  function mesaiYerelGun(iso){ var d = new Date(iso); if (isNaN(d)) return ''; return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function mesaiAyGecmisGunleri(k){ // → { tür: [{ gun, saat }] } (yalnız o aya düşen günler; toplam kutudaki değeri aşmaz)
+    var r = {}, ay = k.ay;
+    (state.islemGecmisi || []).filter(function(g){ return g.koleksiyon === 'tanimKayitlari' && g.kayitId === k.id && (g.islem === 'Ekleme' || g.islem === 'Güncelleme') && g.olusturma; })
+      .sort(function(a, b){ return String(a.olusturma).localeCompare(String(b.olusturma)); })
+      .forEach(function(g){
+        var gun = mesaiYerelGun(g.olusturma);
+        String(g.ayrinti || '').split(' · ').forEach(function(parca){
+          var m = /^(cumartesi|pazar|gece|fazla): (?:(.*?) → )?(.*)$/.exec(parca); if (!m) return;
+          var t = m[1], fark = (Number(m[3]) || 0) - (m[2] != null ? Number(m[2]) || 0 : 0), l = r[t] = r[t] || [];
+          if (fark > 0) l.push({ gun: gun, saat: fark });
+          else for (var i = l.length - 1, kal = -fark; i >= 0 && kal > 1e-9; i--){ var d = Math.min(l[i].saat, kal); l[i].saat -= d; kal -= d; }
+        });
+      });
+    Object.keys(r).forEach(function(t){
+      var top = 0, birlesik = {};
+      r[t].forEach(function(x){ if (x.saat > 1e-9 && x.gun.slice(0, 7) === ay) birlesik[x.gun] = (birlesik[x.gun] || 0) + x.saat; });
+      var hedef = Number(k[t]) || 0, l = Object.keys(birlesik).sort().map(function(g){ return { gun: g, saat: birlesik[g] }; });
+      for (var i = l.length - 1; i >= 0; i--){ top += l[i].saat; } // kutudaki değeri aşan kısım en sondan kırpılır
+      for (var j = l.length - 1, fazla = top - hedef; j >= 0 && fazla > 1e-9; j--){ var d = Math.min(l[j].saat, fazla); l[j].saat -= d; fazla -= d; }
+      r[t] = l.filter(function(x){ return x.saat > 1e-9; });
+    });
+    return r;
+  }
   function mesaiEskiParcalari(){
     var MH = aylikMesaiHarita(), yeni = [], ayIsaret = [], gunIsaret = [];
     Object.keys(MH).forEach(function(key){
       var k = MH[key]; if (k.aktarildi || !k.personelId || !/^\d{4}-\d{2}$/.test(k.ay || '')) return;
+      var GG = mesaiAyGecmisGunleri(k);
       ['cumartesi', 'pazar', 'gece'].concat(mesaiAyFazlaYazili(k) ? ['fazla'] : []).forEach(function(t){
         var v = Number(k[t]) || 0; if (!(v > 0)) return;
-        yeni.push({ id: 'mesaiaktar-' + k.ay + '-' + k.personelId + '-' + t, v: { tur: 'mesaiKaydi', personelId: k.personelId, tarih: k.ay + '-01', bas: '', bit: '', mola: 0, saat: v, mesaiTur: t, aktarim: 'aylik',
-          not_: 'Eski aylık toplamdan aktarıldı (gün ve saat girilmemişti)' } });
+        var taban = 'mesaiaktar-' + k.ay + '-' + k.personelId + '-' + t, ortak = { tur: 'mesaiKaydi', personelId: k.personelId, bas: '', bit: '', mola: 0, mesaiTur: t };
+        (GG[t] || []).forEach(function(x){ v -= x.saat;
+          yeni.push({ id: taban + '-' + x.gun, v: Object.assign({ tarih: x.gun, saat: Math.round(x.saat * 100) / 100, aktarim: 'gecmis', not_: 'Eski "Aylık mesai" kutusuna bu gün yazılmıştı (İşlem Geçmişi); saat aralığı girilmemişti' }, ortak) }); });
+        if (v > 0.004) yeni.push({ id: taban, v: Object.assign({ tarih: k.ay + '-01', saat: Math.round(v * 100) / 100, aktarim: 'aylik', not_: 'Eski aylık toplamdan aktarıldı (gün ve saat girilmemişti)' }, ortak) });
       });
       if (k.id) ayIsaret.push(k);
     });
@@ -19024,6 +19054,7 @@ Dikkat edilmesi gereken 2 nokta:
   }
   function mesaiEskiAktar(){
     if (_mesaiAktarSuruyor || !db || !izinVar('ekle')) return;
+    if (!Array.isArray(state.tanimKayitlari) || !Array.isArray(state.puantaj) || !Array.isArray(state.islemGecmisi)) return; // veriler yüklenince
     var P = mesaiEskiParcalari(); if (!P.yeni.length && !P.ay.length && !P.gun.length) return;
     _mesaiAktarSuruyor = true;
     P.yeni.forEach(function(y){ _mesaiAktarilan[y.id] = String(y.v.tarih).slice(0, 7); }); P.ay.forEach(function(k){ _mesaiAktarilan['a:' + k.id] = 1; }); P.gun.forEach(function(x){ _mesaiAktarilan['g:' + x.id] = 1; });
@@ -19243,7 +19274,7 @@ Dikkat edilmesi gereken 2 nokta:
     if (!host.dataset.kuruldu){
       host.dataset.kuruldu = '1';
       host.innerHTML = '<div class="block"><div class="block-head"><h3>Gelmediği günler '+infoIco('Her gün kayıt girmeniz gerekmez. İşaretsiz iş günü çalışıldı sayılır. Kutuya tıkladıkça Devamsız, Raporlu, İzinli ve boş arasında değişir, hemen kaydedilir. Sağdaki kutuya gün numaralarını da yazabilirsiniz (örn. 3, 7, 12-14); yazılanlar Devamsız olur.\n\nDevamsız ve Raporlu günler aylık maaştan 1/30 olarak düşer ve aşağıdaki Aylık maaş\'a yansır.\n\nErken çıkış / geç gelme saatleri aşağıdaki Günlük ayrıntı\'da "Eksik saat" olarak girilir; her saat 1/225 düşer.')+'</h3><div class="bh-actions"><input type="month" id="gyAy" value="'+thisMonthKey()+'"></div></div><div class="block-body" id="gyIcerik"></div></div>'+
-        '<div class="block"><div class="block-head"><h3>Mesai '+infoIco('Mesai gün gün girilir: kim, hangi gün, hangi saatler arasında (birden çok kişi birlikte seçilebilir). Süre = bitiş − başlangıç − mola; gece yarısını geçebilir (22:00 – 02:00).\n\nTür kendiliğinden: pazar ya da resmî / dinî tatil → Pazar / tatil; cumartesi → Cumartesi; hafta içi saatlerin çoğu 20:00 – 06:00 arasındaysa Gece; gerisi Diğer fazla mesai. Gerekirse elle seçilir.\n\nÜcret: net maaş ÷ 225 × (1 + zam %) × saat; aşağıdaki Aylık maaş\'a eklenir. Yalnız normal maaşının üstüne çalışılan saatleri girin: işi zaten gece vardiyası olan kişinin normal saatleri maaşına dahildir.\n\nEski usulle (sayı olarak) girilmiş mesai silinmeden gün gün listeye aktarılır: günü / saati bilinmediği için "gün girilmemiş" ya da "saat girilmemiş" görünür, Düzenle\'den tamamlanabilir; toplamı değişmez. Yeni girilen mesai eskisinin üstüne eklenir. Fazla çalışma yılda en çok 270 saattir (İş Kanunu md. 41).')+'</h3></div><div class="block-body"><div id="gyMesaiForm"></div><div id="gyMesaiIcerik"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 6px"><h4 style="margin:0;font-size:13px">Gün gün mesai</h4><span id="gyMesaiSil"></span></div><div id="gyMesaiListe"></div></div></div>'+
+        '<div class="block"><div class="block-head"><h3>Mesai '+infoIco('Mesai gün gün girilir: kim, hangi gün, hangi saatler arasında (birden çok kişi birlikte seçilebilir). Süre = bitiş − başlangıç − mola; gece yarısını geçebilir (22:00 – 02:00).\n\nTür kendiliğinden: pazar ya da resmî / dinî tatil → Pazar / tatil; cumartesi → Cumartesi; hafta içi saatlerin çoğu 20:00 – 06:00 arasındaysa Gece; gerisi Diğer fazla mesai. Gerekirse elle seçilir.\n\nÜcret: net maaş ÷ 225 × (1 + zam %) × saat; aşağıdaki Aylık maaş\'a eklenir. Yalnız normal maaşının üstüne çalışılan saatleri girin: işi zaten gece vardiyası olan kişinin normal saatleri maaşına dahildir.\n\nEski usulle (sayı olarak) girilmiş mesai silinmeden gün gün listeye aktarılır: günü, kutuya yazıldığı gün (İşlem Geçmişi\'nden) alınır, bulunamazsa "gün girilmemiş" görünür; saati bilinmediği için "saat girilmemiş", Düzenle\'den tamamlanabilir; toplamı değişmez. Yeni girilen mesai eskisinin üstüne eklenir. Fazla çalışma yılda en çok 270 saattir (İş Kanunu md. 41).')+'</h3></div><div class="block-body"><div id="gyMesaiForm"></div><div id="gyMesaiIcerik"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 6px"><h4 style="margin:0;font-size:13px">Gün gün mesai</h4><span id="gyMesaiSil"></span></div><div id="gyMesaiListe"></div></div></div>'+
         '<div class="block" id="gyMaasBlok"><div class="block-head"><h3>Aylık maaş '+infoIco('Seçilen ayın maaşı kişi kişi, kendiliğinden hesaplanır: Tanımlar › Personel\'deki net maaştan gelmediği günler (1/30) ve eksik saatler (1/225) düşülür, Aylık mesai eklenir; işe giriş / çıkış ayında çalışılan gün kadar. Brüt ve işveren maliyeti bordro modelinden tahmindir; kesin tutar müşavirin bordrosundadır (Bordro Özeti\'ne girilince burada karşılaştırılır). Ay, yukarıdaki takvimden seçilir. Yalnız bilgi: kayıt oluşturmaz.')+'</h3><div class="bh-actions"><span class="muted" id="gyMaasAy"></span></div></div><div class="block-body" id="gyMaasIcerik"></div></div>'+
         '<div class="block"><div class="block-head"><h3>Aylık özet</h3><div class="bh-actions"><input type="month" id="gpAy" value="'+thisMonthKey()+'"></div></div><div class="block-body tablewrap" id="gpOzet"></div></div>'+
         '<div class="block"><div class="block-head"><h3>Yıllık izin hakları '+infoIco('İş Kanunu md. 53: hizmet süresi 1–5 yıl (5 dahil) 14 gün, 5–15 yıl 20 gün, 15 yıl ve üstü 26 gün; 18 yaş ve altı ile 50 yaş ve üstü en az 20 gün. Doğum tarihi ve devreden izin personel kartından girilir.')+'</h3></div><div class="block-body tablewrap" id="gpIzinHak"></div></div>'+
