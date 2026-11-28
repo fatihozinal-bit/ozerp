@@ -1679,6 +1679,11 @@
   tr.ch-ekstre table { font-size:12px; background:var(--surface); }
   tr.ck-satir:hover td { background:var(--surface-alt); }
   table.ck-ekstre tfoot td { border-top:2px solid var(--border); }
+  /* r405: tablo altı toplamlar (toplam fatura / ödenen / kalan borç) */
+  table.ck-ekstre tfoot tr.ck-ozet td { border-top:none; padding-top:2px; font-size:12.5px; }
+  .ck-ozet-l { display:flex; flex-wrap:wrap; gap:4px 18px; justify-content:flex-end; }
+  .ck-ozet-l > span { white-space:nowrap; color:var(--ink-soft); } .ck-ozet-l > span > b { color:var(--ink); }
+  tr.tbl-toplam > td { background:var(--steel-soft); font-weight:600; border-top:2px solid var(--steel); }
   table.ck-ekstre td:nth-child(-n+2), table.ck-ekstre td:nth-child(5), table.ck-ekstre td.num { white-space:nowrap; }
   .ck-mutabakat { display:grid; grid-template-columns:1fr 1fr; gap:28px; margin-top:26px; font-size:12px; }
   .ck-imza { margin-top:46px; border-top:1px solid #999; padding-top:4px; color:#555; }
@@ -2086,7 +2091,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-28-r404</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-28-r405</div>
     </div>
   </nav>
   <main>
@@ -2469,8 +2474,8 @@ Dikkat edilmesi gereken 2 nokta:
         <div class="block-head"><h3>Müşteri bakiyeleri</h3></div>
         <div class="block-body tablewrap">
           <table id="chBakiyeTablo"><thead><tr>
-            <th>Müşteri</th><th class="num">Kesilen fatura</th><th class="num">Tahsil edilen / iade</th><th class="num">Bakiye</th><th></th>
-          </tr></thead><tbody></tbody></table>
+            <th>Müşteri</th><th class="num">Kesilen fatura</th><th class="num">Tahsil edilen / iade</th><th class="num">Bakiye (kalan borç)</th><th></th>
+          </tr></thead><tbody></tbody><tfoot id="chBakiyeToplam"></tfoot></table>
           <div class="empty" id="chBakiyeEmpty" style="display:none">Henüz kesilmiş fatura veya tahsilat yok.</div>
         </div>
       </div>
@@ -8229,7 +8234,9 @@ Dikkat edilmesi gereken 2 nokta:
         taslaklar.map(function(f){ return '<span class="chip" data-git="faturalar|'+f.id+'">'+esc((f.faturaNo || 'Fatura')+' · '+musteriAdiById(f.musteriId)+' · '+fGenel(f))+'</span>'; }).join(' ')+'</div>' : '');
 
     var tbody = document.querySelector('#chBakiyeTablo tbody');
-    var empty = document.getElementById('chBakiyeEmpty');
+    var empty = document.getElementById('chBakiyeEmpty'), tfoot = byId('chBakiyeToplam');
+    // r405: altta toplam fatura / toplam tahsil edilen / toplam kalan borç (her para birimi ayrı satır)
+    if (tfoot) tfoot.innerHTML = satirlar.length ? pbSiraliListe([T.fat, T.tah, T.bak]).map(function(pb, i, l){ return '<tr class="tbl-toplam"><td>Toplam' + (l.length > 1 ? ' (' + pbSembol(pb) + ')' : '') + '</td><td class="num">' + pbFmt(T.fat[pb] || 0, pb) + '</td><td class="num">' + pbFmt(T.tah[pb] || 0, pb) + '</td><td class="num' + ((T.bak[pb] || 0) > 0.005 ? ' neg' : '') + '">' + pbFmt(T.bak[pb] || 0, pb) + '</td><td></td></tr>'; }).join('') : '';
     if (satirlar.length === 0){
       tbody.innerHTML = ''; empty.style.display = 'block';
     } else {
@@ -18095,6 +18102,8 @@ Dikkat edilmesi gereken 2 nokta:
     return l.length ? l.map(function(pb){ return pbFmt(m[pb], pb); }).join(ayrac || '<br>') : pbFmt(0, 'TRY');
   }
   function pbEkle(m, pb, v){ m[pb] = (m[pb] || 0) + (Number(v) || 0); return m; }
+  // r405: birkaç para birimi haritasında geçen para birimleri, ₺ € $ sırasıyla (toplam satırları için)
+  function pbSiraliListe(haritalar){ var h = {}; haritalar.forEach(function(m){ Object.keys(m || {}).forEach(function(pb){ if (Math.abs(m[pb]) >= 0.005) h[pb] = 1; }); }); return Object.keys(h).sort(function(a, b){ return (PB_SIRA[a] != null ? PB_SIRA[a] : 9) - (PB_SIRA[b] != null ? PB_SIRA[b] : 9); }); }
   function cariTutarYazi(a, pb){ return (a.cevrildi ? '≈ ' : '') + pbFmt(a.tutar, pb); }
   // Belge tutarı (araToplam, genelToplam…) istenen para biriminde: aynı para birimindeyse belgedeki tutar, ₺'ye belge kuruyla, başkasına belge tarihindeki kurla
   function belgeTutarPB(f, alan, pb){
@@ -18241,8 +18250,11 @@ Dikkat edilmesi gereken 2 nokta:
         ids.map(function(id){ var r = y[id]; return '<tr><td>'+esc(musteriAdiById(id))+'</td><td class="num">'+tutarH(r.vadesiGelmemis, r.pb)+'</td><td class="num">'+tutarH(r.g30, r.pb)+'</td><td class="num">'+tutarH(r.g60, r.pb)+'</td><td class="num '+(r.g90?'neg':'')+'">'+tutarH(r.g90, r.pb)+'</td><td class="num '+(r.g90p?'neg':'')+'">'+tutarH(r.g90p, r.pb)+'</td><td class="num"><b>'+(r.cevrildi ? '≈ ' : '')+pbFmt(r.toplam, r.pb)+'</b></td></tr>'; }).join('')+
         tPbler.map(function(pb){ var t = T[pb]; return '<tr><td><b>Toplam'+(tPbler.length > 1 ? ' ('+pbSembol(pb)+')' : '')+'</b></td><td class="num">'+tutarH(t.vadesiGelmemis, pb)+'</td><td class="num">'+tutarH(t.g30, pb)+'</td><td class="num">'+tutarH(t.g60, pb)+'</td><td class="num">'+tutarH(t.g90, pb)+'</td><td class="num">'+tutarH(t.g90p, pb)+'</td><td class="num"><b>'+pbFmt(t.toplam, pb)+'</b></td></tr>'; }).join('')+'</tbody></table>' : '<div class="empty">Açık alacak yok.</div>')+'</div></div>'+
       '<div class="block"><div class="block-head"><h3>Tedarikçi / fasoncu borçları '+infoIco('Tutarlar carinin para biriminde (cari kartı › Para birimi). Başka para birimindeki fatura / ödeme ₺\'ye belge kuruyla, bakiye ve vadesi geçende bugünkü kurla çevrilir (≈).')+'</h3></div><div class="block-body tablewrap">'+
-      (tedarikciler.length ? '<table><thead><tr><th>Cari</th><th class="num">Alış faturaları</th><th class="num">Ödenen</th><th class="num">Bakiye (borç)</th><th class="num">Vadesi geçen</th></tr></thead><tbody>'+
-        tedarikciler.map(function(r){ var ak = 't:' + r.m.id; return '<tr '+chSatirAc(ak, r.m.id)+'><td>'+chOk(ak)+esc(r.m.ad)+'</td><td class="num">'+pbFmt(r.borc, r.pb)+'</td><td class="num">'+pbFmt(r.odenen, r.pb)+'</td><td class="num"><b>'+cariTutarYazi(r.bak, r.pb)+'</b></td><td class="num '+(r.vadesiGecen>0.01?'neg':'')+'">'+(r.vadesiGecen > 0.01 ? (r.gecCev ? '≈ ' : '')+pbFmt(r.vadesiGecen, r.pb) : '')+'</td></tr>'+(CH_ACIK[ak] ? chEkstreHtml(ak, r.m.id, 5) : ''); }).join('')+'</tbody></table>' : '<div class="empty">Alış faturası girilmedi.</div>')+'</div></div>');
+      (tedarikciler.length ? '<table><thead><tr><th>Cari</th><th class="num">Alış faturaları</th><th class="num">Ödenen</th><th class="num">Bakiye (kalan borcumuz)</th><th class="num">Vadesi geçen</th></tr></thead><tbody>'+
+        tedarikciler.map(function(r){ var ak = 't:' + r.m.id; return '<tr '+chSatirAc(ak, r.m.id)+'><td>'+chOk(ak)+esc(r.m.ad)+'</td><td class="num">'+pbFmt(r.borc, r.pb)+'</td><td class="num">'+pbFmt(r.odenen, r.pb)+'</td><td class="num"><b>'+cariTutarYazi(r.bak, r.pb)+'</b></td><td class="num '+(r.vadesiGecen>0.01?'neg':'')+'">'+(r.vadesiGecen > 0.01 ? (r.gecCev ? '≈ ' : '')+pbFmt(r.vadesiGecen, r.pb) : '')+'</td></tr>'+(CH_ACIK[ak] ? chEkstreHtml(ak, r.m.id, 5) : ''); }).join('')+'</tbody>'+
+        (function(){ var TT = { f: {}, o: {}, b: {}, v: {} }; tedarikciler.forEach(function(r){ pbEkle(TT.f, r.pb, r.borc); pbEkle(TT.o, r.pb, r.odenen); pbEkle(TT.b, r.pb, r.bak.tutar); pbEkle(TT.v, r.pb, r.vadesiGecen); }); // r405: altta toplam
+          return '<tfoot>' + pbSiraliListe([TT.f, TT.o, TT.b]).map(function(pb, i, l){ return '<tr class="tbl-toplam"><td>Toplam' + (l.length > 1 ? ' (' + pbSembol(pb) + ')' : '') + '</td><td class="num">' + pbFmt(TT.f[pb] || 0, pb) + '</td><td class="num">' + pbFmt(TT.o[pb] || 0, pb) + '</td><td class="num">' + pbFmt(TT.b[pb] || 0, pb) + '</td><td class="num' + ((TT.v[pb] || 0) > 0.01 ? ' neg' : '') + '">' + ((TT.v[pb] || 0) > 0.01 ? pbFmt(TT.v[pb], pb) : '') + '</td></tr>'; }).join('') + '</tfoot>'; })()+
+        '</table>' : '<div class="empty">Alış faturası girilmedi.</div>')+'</div></div>');
   }
   // ---------- Şüpheli ticari alacaklar (VUK 323) ----------
   // Dava ya da icra takibine konulan alacak 120 → 128'e alınır, aynı tutarda karşılık ayrılır (654 B / 129 A).
@@ -26962,7 +26974,7 @@ Dikkat edilmesi gereken 2 nokta:
       var ilgili = f.satirlar.filter(function(s){ return re.test(s.hesap); }); if (!ilgili.length) return;
       var sadeceTL = /^oto-kfr-/.test(String(f.id || '')) || /^kurdeg:/.test(String(f.kaynak || ''));
       var cariPb = ''; ilgili.forEach(function(s){ if (!cariPb && !/^128/.test(s.hesap)) cariPb = muhHesapPB(s.hesap); });
-      var net = {};
+      var net = {}, s320 = ilgili.some(function(s){ return /^320/.test(s.hesap); }), s120 = ilgili.some(function(s){ return /^12[08]/.test(s.hesap); });
       ilgili.forEach(function(s){
         var pb, n, tl = (Number(s.borc) || 0) - (Number(s.alacak) || 0);
         if (para === 'TRY'){ pb = 'TRY'; n = tl; }
@@ -26979,7 +26991,7 @@ Dikkat edilmesi gereken 2 nokta:
       });
       Object.keys(net).forEach(function(pb){
         var n = muhR2(net[pb]); if (Math.abs(n) < 0.005) return;
-        var g = G[pb] || (G[pb] = { pb: pb, devir: 0, satirlar: [] });
+        var g = G[pb] || (G[pb] = { pb: pb, devir: 0, satirlar: [] }); if (s320) g.s320 = true; if (s120) g.s120 = true;
         if (bas && f.tarih < bas) g.devir = muhR2(g.devir + n); else g.satirlar.push({ f: f, n: n });
       });
     });
@@ -27012,7 +27024,20 @@ Dikkat edilmesi gereken 2 nokta:
       (bas ? '<tr class="muted"><td>' + kvTarihTR(bas) + '</td><td></td><td>Devir</td><td>' + kvTarihTR(bas) + ' öncesi bakiye</td><td></td><td class="num">' + (g.devir > 0 ? muhTutar(g.devir) : '') + '</td><td class="num">' + (g.devir < 0 ? muhTutar(-g.devir) : '') + '</td><td class="num">' + ckBakiye(g.devir, g.pb) + '</td></tr>' : '') +
       g.satirlar.map(satir).join('') +
       (g.satirlar.length ? '' : '<tr><td colspan="8" class="empty">Bu dönemde hareket yok</td></tr>') +
-      '</tbody><tfoot><tr><td colspan="5"><b>Dönem toplamı</b></td><td class="num"><b>' + muhTutar(g.borc) + '</b></td><td class="num"><b>' + muhTutar(g.alacak) + '</b></td><td class="num"><b>' + ckBakiye(g.bakiye, g.pb) + '</b></td></tr></tfoot></table>';
+      '</tbody><tfoot><tr><td colspan="5"><b>Dönem toplamı</b></td><td class="num"><b>' + muhTutar(g.borc) + '</b></td><td class="num"><b>' + muhTutar(g.alacak) + '</b></td><td class="num"><b>' + ckBakiye(g.bakiye, g.pb) + '</b></td></tr>' +
+      (cikti ? '' : '<tr class="ck-ozet"><td colspan="8">' + ckOzetSatir(g, bas) + '</td></tr>') + '</tfoot></table>';
+  }
+  // r405 (kullanıcı isteği): ekstrenin altında düz dille toplam fatura, toplam ödenen ve kalan borç. Müşteri hesabında (120) fatura borç,
+  // tahsilat / iade alacak tarafıdır; tedarikçide (320) tersi. İkisi birden varsa bakiyenin yönüne göre okunur. Kalan borç dönem başı devri de içerir.
+  function ckOzetSatir(g, bas){
+    var tedarikci = g.s320 && !g.s120 ? true : g.s120 && !g.s320 ? false : g.bakiye < 0;
+    var T = function(v){ return pbSembol(g.pb) + muhTutar(Math.abs(v)); }, kalan = tedarikci ? -g.bakiye : g.bakiye, p = [];
+    if (bas && Math.abs(g.devir) >= 0.005) p.push(['Devir (' + kvTarihTR(bas) + ' öncesi)', (g.devir < 0 ? '−' : '') + T(g.devir)]);
+    p.push(['Toplam fatura', T(tedarikci ? g.alacak : g.borc)]);
+    p.push([tedarikci ? 'Toplam ödediğimiz' : 'Toplam ödenen / iade', T(tedarikci ? g.borc : g.alacak)]);
+    p.push(Math.abs(kalan) < 0.005 ? ['Kalan borç', T(0) + ' ✓'] : kalan > 0 ? [tedarikci ? 'Kalan borcumuz' : 'Kalan borç (cari size)', '<span class="neg">' + T(kalan) + '</span>']
+      : [tedarikci ? 'Fazla ödediğimiz' : 'Fazla ödenen (cariye borçlusunuz)', '<span class="pos">' + T(kalan) + '</span>']);
+    return '<div class="ck-ozet-l">' + p.map(function(x){ return '<span>' + x[0] + ': <b>' + x[1] + '</b></span>'; }).join('') + '</div>';
   }
   // Açık faturalar (tahsilat / ödeme en eskiden düşülerek; Cari Hesap ve yaşlandırmayla aynı dağıtım)
   function ckAcikBelgeler(c){
@@ -27080,12 +27105,14 @@ Dikkat edilmesi gereken 2 nokta:
       '</div>';
   }
   function ckCarilerHtml(){
+    var CT = { a: {}, b: {} }; // r405: altta toplam açık alacak / borç
     var l = state.musteriler.slice().sort(function(a, b){ return String(a.ad || '').localeCompare(String(b.ad || ''), 'tr'); });
     if (!l.length) return '<div class="empty">Cari kartı yok — Kartlar › Cari Kartları\'ndan açın.</div>';
     return '<div class="block"><div class="block-head"><h3>Cariler ' + infoIco('Açık alacak / borç her carinin kendi para biriminde (cari kartı › Para birimi). Başka para birimindeki fatura ya da faturaya düşmeyen ödeme varsa bugünkü kurla çevrilir, tutarın başında ≈ yazar.') + '</h3></div><div class="block-body tablewrap"><table id="ckCariler"><thead><tr><th>Kod</th><th>Cari</th><th>Tip</th><th class="num">Açık alacak</th><th class="num">Açık borç</th><th></th></tr></thead><tbody>' +
       l.map(function(c){ var pb = cariPB(c), a = cariAcikPB(c.id, 'Satış', pb), b = cariAcikPB(c.id, 'Alış', pb); // r394
+        pbEkle(CT.a, pb, a.tutar); pbEkle(CT.b, pb, b.tutar);
         return '<tr class="ck-satir" data-cariekstre="' + c.id + '"><td>' + esc(c.kod || '') + '</td><td>' + esc(c.ad) + '</td><td>' + esc(c.cariTipi || 'Müşteri') + '</td><td class="num">' + (Math.abs(a.tutar) >= 0.01 ? cariTutarYazi(a, pb) : '') + '</td><td class="num">' + (Math.abs(b.tutar) >= 0.01 ? cariTutarYazi(b, pb) : '') + '</td><td><button type="button" class="btn small" data-cariekstre="' + c.id + '">Ekstre</button></td></tr>'; }).join('') +
-      '</tbody></table></div></div>';
+      '</tbody><tfoot>' + pbSiraliListe([CT.a, CT.b]).map(function(pb, i, l){ return '<tr class="tbl-toplam"><td></td><td>Toplam' + (l.length > 1 ? ' (' + pbSembol(pb) + ')' : '') + '</td><td></td><td class="num">' + (Math.abs(CT.a[pb] || 0) >= 0.01 ? pbFmt(CT.a[pb], pb) : '') + '</td><td class="num">' + (Math.abs(CT.b[pb] || 0) >= 0.01 ? pbFmt(CT.b[pb], pb) : '') + '</td><td></td></tr>'; }).join('') + '</tfoot></table></div></div>';
   }
   function ckDonemSecici(){
     var y = todayISO().slice(0, 4), b = CK.bas, t = CK.bit, bugun = todayISO();
@@ -27123,7 +27150,11 @@ Dikkat edilmesi gereken 2 nokta:
           acik.map(function(x){ var pb = belgePB(x.f), gec = x.f.vadeTarihi && x.f.vadeTarihi < bugun ? gunFarki(x.f.vadeTarihi, bugun) : 0;
             // "Tahsil et": satış faturası, müşteri kartı ve € karşılığı tahsilat formundaki listeye girecek kadar açık (> 0,01)
             var tahsil = x.yon === 'Alacak' && x.ke > 0.01 && musteriMi(c) && sekmeIzinli('carihesap');
-            return '<tr class="ck-satir" data-git="' + x.tab + '|' + x.f.id + '"><td>' + x.yon + '</td><td>' + esc(x.no || '') + '</td><td>' + kvTarihTR(x.f.tarih) + '</td><td' + (gec ? ' class="neg"' : '') + '>' + kvTarihTR(x.f.vadeTarihi || '') + '</td><td class="num">' + pbFmt(faturaBelgeGenel(x.f), pb) + '</td><td class="num"><b>' + pbFmt(x.kb, pb) + '</b></td>' + (karsilik ? '<td class="num">' + (pb === cpb ? '' : pbFmt(pbCevir(x.kb, pb, cpb), cpb)) + '</td>' : '') + '<td class="num' + (gec ? ' neg' : '') + '">' + (gec || '') + '</td><td>' + (tahsil ? tahsilDugmesi(x.f.id) : '') + '</td></tr>'; }).join('') + '</tbody></table>'
+            return '<tr class="ck-satir" data-git="' + x.tab + '|' + x.f.id + '"><td>' + x.yon + '</td><td>' + esc(x.no || '') + '</td><td>' + kvTarihTR(x.f.tarih) + '</td><td' + (gec ? ' class="neg"' : '') + '>' + kvTarihTR(x.f.vadeTarihi || '') + '</td><td class="num">' + pbFmt(faturaBelgeGenel(x.f), pb) + '</td><td class="num"><b>' + pbFmt(x.kb, pb) + '</b></td>' + (karsilik ? '<td class="num">' + (pb === cpb ? '' : pbFmt(pbCevir(x.kb, pb, cpb), cpb)) + '</td>' : '') + '<td class="num' + (gec ? ' neg' : '') + '">' + (gec || '') + '</td><td>' + (tahsil ? tahsilDugmesi(x.f.id) : '') + '</td></tr>'; }).join('') + '</tbody>' +
+          '<tfoot>' + ['Alacak', 'Borç'].map(function(yon){ var l = acik.filter(function(x){ return x.yon === yon; }); if (!l.length) return ''; // r405: altta toplam kalan
+            var tt = {}, kk = {}; l.forEach(function(x){ pbEkle(tt, belgePB(x.f), faturaBelgeGenel(x.f)); pbEkle(kk, belgePB(x.f), x.kb); });
+            return '<tr class="tbl-toplam"><td colspan="4">' + (yon === 'Alacak' ? 'Toplam açık alacak' : 'Toplam açık borcumuz') + ' (' + l.length + ' fatura)</td><td class="num">' + pbToplamYazi(tt) + '</td><td class="num">' + pbToplamYazi(kk) + '</td>' +
+              (karsilik ? '<td class="num">' + pbFmt(toplamla(l, function(x){ return pbCevir(x.kb, belgePB(x.f), cpb); }), cpb) + '</td>' : '') + '<td></td><td></td></tr>'; }).join('') + '</tfoot></table>'
           : '<div class="empty">Açık fatura yok.</div>') + '</div></div>' +
       ckIliskiliHtml(c);
   };
