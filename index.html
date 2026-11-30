@@ -2091,7 +2091,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-30-r407</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-30-r408</div>
     </div>
   </nav>
   <main>
@@ -17945,6 +17945,40 @@ Dikkat edilmesi gereken 2 nokta:
 
 
   // ---------- Giderler ----------
+  // r408 (kullanıcı isteği): gider fişinde kalemler — faturada birden çok KDV oranı olunca (ör. İSKİ: su bedeli %1, atık su bedeli %10)
+  // tek fişte. Satır: tutar (KDV hariç, belge para biriminde) × KDV %; KDV satır satır kuruşa yuvarlanır (faturadaki gibi), oran oran
+  // toplanır (kdvDagilim: satış / alış faturalarıyla aynı yapı, belge para biriminde). Yuvarlama (± küsurat; ör. kalemler 180,67, ödenecek
+  // 180,00 → −0,67) KDV'siz, gidere (KDV hariç tutara) eklenir; KDV faturadaki gibi kalır.
+  // gevsek: yarım satırlar atlanır (form içi canlı hesap); değilse ilk hatada { hata }. kdvler: girdi satırlarıyla aynı sırada satır KDV'si (atlanan: null)
+  function giderKalemHesap(l, gevsek){
+    var r = { satir: [], kdvler: [], matrah: 0, kdv: 0, dagilim: [], anaOran: 0, hata: '' }, dag = {};
+    (Array.isArray(l) ? l : []).forEach(function(k, i){
+      k = k || {}; r.kdvler.push(null);
+      var ad = String(k.ad || '').trim(), ts = String(k.tutar == null ? '' : k.tutar).trim(), t = virgoSayi(ts);
+      var o = Number(String(k.kdv == null || k.kdv === '' ? '0' : k.kdv).replace(',', '.'));
+      if (!ad && !ts) return;
+      var adi = ad ? '"' + ad + '"' : (i + 1) + '. kalem';
+      if (!ts || !isFinite(t) || Math.abs(t) < 0.005){ if (!gevsek && !r.hata) r.hata = adi + ': tutarı (KDV hariç) yazın.'; return; }
+      if (!isFinite(o) || o < 0 || o > 100){ if (!gevsek && !r.hata) r.hata = adi + ': KDV oranı geçersiz.'; return; }
+      t = muhR2(t);
+      var kv = (t < 0 ? -1 : 1) * Math.round(Math.abs(t) * o + 1e-7) / 100;
+      r.kdvler[i] = kv;
+      r.satir.push({ ad: ad, tutar: t, kdv: String(o), kdvTutar: kv });
+      var d = dag[o] = dag[o] || { oran: o, matrah: 0, kdv: 0 }; d.matrah = muhR2(d.matrah + t); d.kdv = muhR2(d.kdv + kv);
+      r.matrah = muhR2(r.matrah + t); r.kdv = muhR2(r.kdv + kv);
+    });
+    r.dagilim = Object.keys(dag).map(function(o){ return dag[o]; }).sort(function(a, b){ return b.oran - a.oran; });
+    var ana = r.dagilim.slice().sort(function(a, b){ return Math.abs(b.matrah) - Math.abs(a.matrah); })[0];
+    r.anaOran = ana ? ana.oran : 0;
+    if (!gevsek && !r.hata && r.satir.length && !(r.matrah > 0)) r.hata = 'Kalemlerin toplamı (KDV hariç) 0\'dan büyük olmalı.';
+    return r;
+  }
+  // Gider fişinin KDV'si oran oran, belge para biriminde (€ belgede €): kalemli giderde kdvDagilim, değilse kaydın tek oranı
+  function giderKdvDagilim(g){
+    if (Array.isArray(g.kdvDagilim) && g.kdvDagilim.length) return g.kdvDagilim;
+    var yerel = belgePB(g) !== 'EUR' && g.belgeTutar != null;
+    return [{ oran: Number(g.kdvOrani) || 0, matrah: yerel ? Number(g.belgeTutar) || 0 : Number(g.tutar) || 0, kdv: yerel ? Number(g.belgeKdv) || 0 : Number(g.kdvTutar) || 0 }];
+  }
   var GIDER_TANIM = {
     key: 'gider', collection: 'giderler', state: 'giderler', listeBaslik: 'Gider fişleri', yeniEtiket: '+ Gider',
     fields: function(){ return [
@@ -17955,9 +17989,12 @@ Dikkat edilmesi gereken 2 nokta:
       {key:'belgeNo', label:'Belge / fatura no', type:'text'},
       {key:'cariId', label:'Cari (varsa)', type:'select', options: cariSecenek()},
       {key:'paraBirimi', label:'Para birimi', type:'select', options: PB_LISTE},
-      {key:'belgeTutar', label:'Tutar — KDV hariç', type:'number', required:true, para:'paraBirimi'},
+      {key:'belgeTutar', label:'Tutar — KDV hariç', type:'number', required:true, para:'paraBirimi', hint:'Faturada birden çok KDV oranı varsa aşağıdaki Kalemler tablosunu doldurun; tutar ve KDV oradan hesaplanır.'},
       {key:'dovizKuru', label:'Kur (yalnız $: 1 $ = ₺; boş: günün kuru)', type:'number', para:false},
       {key:'kdvOrani', label:'KDV oranı (%)', type:'number'},
+      {key:'kalemler', label:'Kalemler (faturada birden çok KDV oranı varsa)', type:'tablo', hint:'isteğe bağlı; doldurulursa tutar ve KDV buradan hesaplanır (ör. su bedeli %1, atık su bedeli %10)',
+        kolonlar:[{key:'ad', label:'Kalem', placeholder:'ör. Su bedeli'}, {key:'tutar', label:'Tutar (KDV hariç)', width:'110px'}, {key:'kdv', label:'KDV %', type:'select', options: VIRGO_KALEM_KDV}, {key:'kdvTutar', label:'KDV', type:'hesap', width:'80px'}]},
+      {key:'yuvarlama', label:'Yuvarlama / küsurat (±)', type:'number', para:false, eksi:true, hint:'Yalnız kalemli giderde. Faturadaki ödenecek tutar kalemlerin toplamından farklıysa farkı yazın (ör. kalemler 180,67, ödenecek 180,00 → −0,67). KDV\'siz; gidere eklenir, KDV değişmez.'},
       {key:'makineId', label:'Makine (bakım / enerji ise)', type:'select', options: makineSecenek},
       {key:'odemeDurumu', label:'Ödeme durumu', type:'select', options:['Ödendi','Ödenmedi']},
       {key:'odeyenOrtak', label:'Kim ödedi', type:'select', options: odeyenSecenek},
@@ -17968,17 +18005,32 @@ Dikkat edilmesi gereken 2 nokta:
     ]; },
     defaults: function(){ return { tarih: todayISO(), tur:'Diğer', aciklama:'', belgeNo:'', cariId:'', paraBirimi:'TRY', belgeTutar:0, dovizKuru:0, tutar:0, kdvOrani:20, makineId:'', odemeDurumu:'Ödendi', odeyenOrtak:'', hesapId:'', tekrar:'Hayır', donemAy:1, donemBaslangic:'' }; },
     // aynı cari + belge no ile gider ya da alış faturası varsa, tarih ya da $ kuru sınır dışındaysa sorulur (tek kutuda)
-    kayitOncesi: function(v, eski, devam){ kayitKontrolu(tarihKurSorulari(giderKontrolu(v, eski), v, eski), devam); },
+    // r408: önce hazirla'nın kontrolleri (kalemler, yuvarlama, hesap…) form açıkken: hata çıkarsa form kapanmaz, yazılanlar kaybolmaz
+    kayitOncesi: function(v, eski, devam){
+      if (GIDER_TANIM.hazirla(Object.assign({}, v)) === false) return;
+      kayitKontrolu(tarihKurSorulari(giderKontrolu(v, eski), v, eski), devam); },
     // belge para biriminde tutar + KDV → € alanları (tutar, kdvTutar) belge tarihindeki kurla
     hazirla: function(v){
       if ((v.tur === 'Maaş' || v.tur === 'SGK / vergi') && bordrolar().length){
         uyariGoster('Bordro özeti kullanılıyor: maaş, SGK ve vergi gideri bordrodan zaten muhasebeye yazılıyor. Burada gider olarak girerseniz <b>iki kez gider</b> yazılır.<br><br>Net maaş ödemesi: <b>Bordro Özeti › Maaşı öde</b><br>SGK, muhtasar, KDV ödemesi: <b>Vergi &amp; SGK Ödemeleri › Öde</b>');
         return false; }
+      // r408: kalemli gider — tutar, KDV ve oran dağılımı kalemlerden; yuvarlama yalnız kalemli giderde
+      var kh = giderKalemHesap(v.kalemler), yuv = muhR2(Number(v.yuvarlama) || 0);
+      if (kh.hata){ toast(kh.hata, true); return false; }
+      if (!kh.satir.length && Math.abs(yuv) >= 0.005){ toast('Yuvarlama yalnız kalemli giderde kullanılır: faturanın kalemlerini Kalemler tablosuna yazın ya da yuvarlamayı silin.', true); return false; }
+      if (Math.abs(yuv) > 10){ toast('Yuvarlama en fazla ±10 olabilir; daha büyük fark varsa kalemleri kontrol edin.', true); return false; }
+      if (kh.satir.length && !(kh.matrah + yuv > 0)){ toast('Kalemler ve yuvarlamayla tutar (KDV hariç) 0\'dan büyük olmalı.', true); return false; }
       // r375: ortak kendi cebinden ödediyse gider ödenmiştir, kasa / banka hesabı yoktur (muhasebede borç ortağın carisine geçer)
       if (v.odeyenOrtak){ v.odemeDurumu = 'Ödendi'; v.hesapId = ''; }
       if (v.odemeDurumu === 'Ödendi' && !v.hesapId && !v.odeyenOrtak){ toast('Ödendiği kasa / banka hesabını seçin; ortak kendi cebinden ödediyse "Kim ödedi"den ortağı, ödenmediyse "Ödenmedi" seçin.', true); return false; }
-      if (!(Number(v.belgeTutar) > 0) && belgePB(v) === 'EUR') v.belgeTutar = Number(v.tutar) || 0;
-      v.belgeKdv = Math.round((Number(v.belgeTutar)||0)*(Number(v.kdvOrani)||0))/100;
+      if (kh.satir.length){
+        v.kalemler = kh.satir; v.yuvarlama = yuv; v.kdvDagilim = kh.dagilim; v.kdvOrani = kh.anaOran;
+        v.belgeTutar = muhR2(kh.matrah + yuv); v.belgeKdv = kh.kdv;
+      } else {
+        v.kalemler = []; v.yuvarlama = 0; v.kdvDagilim = [];
+        if (!(Number(v.belgeTutar) > 0) && belgePB(v) === 'EUR') v.belgeTutar = Number(v.tutar) || 0;
+        v.belgeKdv = Math.round((Number(v.belgeTutar)||0)*(Number(v.kdvOrani)||0))/100;
+      }
       basitBelgeEur(v, 'belgeTutar', 'tutar');
       v.kdvTutar = muhR2(v.belgeKdv * belgeEurOrani(belgePB(v), v.dovizKuru, v.tarih));
       v.donemAy = Math.max(1, Math.min(120, Math.round(Number(v.donemAy) || 1)));
@@ -17995,6 +18047,30 @@ Dikkat edilmesi gereken 2 nokta:
       Promise.all(eklenecek.map(function(g){ var y = Object.assign({}, g); delete y.id; y.tarih = ay+'-'+(g.tarih||'').slice(8,10); if (y.tarih.length !== 10) y.tarih = todayISO(); y.odemeDurumu = 'Ödenmedi'; return kayitEkle('giderler', y); }))
         .then(function(){ toast('✓ '+eklenecek.length+' gider bu aya eklendi (ödenmedi olarak)'); });
     }); },
+    // r408: kalemler yazıldıkça satırın KDV'si, toplam ve "Tutar — KDV hariç" / "KDV oranı" kendiliğinden (kalemli giderde elle değişmez).
+    // Dinleyiciler formun kendi öğelerinde (pencere kutusu sonraki formlarda da kullanılır; orada birikmesin)
+    formAcildi: function(fe){
+      var alan = GIDER_TANIM.fields(), el = function(k){ return fe.querySelector('[data-ffkey="' + alan.findIndex(function(f){ return f.key === k; }) + '"]'); };
+      var tb = el('kalemler'), yu = el('yuvarlama'), tu = el('belgeTutar'), ko = el('kdvOrani'), pb = el('paraBirimi'), kutu = tb && tb.closest('.ff-tablo');
+      if (!tb || !tu || !ko || !kutu) return;
+      var ozet = document.createElement('div'); ozet.className = 'muted'; ozet.style.cssText = 'font-size:12px;margin-top:6px'; kutu.appendChild(ozet);
+      var guncelle = function(){
+        var trs = Array.prototype.slice.call(tb.querySelectorAll('tbody tr'));
+        var h = giderKalemHesap(trs.map(function(tr){ var r = {}; tr.querySelectorAll('[data-ffc]').forEach(function(x){ r[x.dataset.ffc] = x.value; }); return r; }), true);
+        var p = (pb && pb.value) || 'TRY', yuv = muhR2(Number(yu && yu.value) || 0), kalemli = h.satir.length > 0;
+        trs.forEach(function(tr, i){ var c = tr.querySelector('[data-ffh="kdvTutar"]'); if (c) c.textContent = h.kdvler[i] != null ? fmt2(h.kdvler[i]) : ''; });
+        tu.readOnly = ko.readOnly = kalemli; tu.title = ko.title = kalemli ? 'Kalemlerden hesaplanıyor' : '';
+        if (kalemli){ tu.value = muhR2(h.matrah + yuv); ko.value = h.anaOran; tu.dispatchEvent(new Event('input', { bubbles: true })); }
+        ozet.innerHTML = kalemli ? 'KDV hariç ' + pbFmt(h.matrah, p) + ' + KDV ' + pbFmt(h.kdv, p) +
+          (h.dagilim.length > 1 ? ' (' + h.dagilim.map(function(d){ return '%' + fmt2(d.oran) + ': ' + pbFmt(d.kdv, p); }).join(' · ') + ')' : '') +
+          (Math.abs(yuv) >= 0.005 ? (yuv < 0 ? ' − ' : ' + ') + 'yuvarlama ' + pbFmt(Math.abs(yuv), p) : '') + ' = <b>' + pbFmt(muhR2(h.matrah + h.kdv + yuv), p) + '</b>' : '';
+      };
+      kutu.addEventListener('input', guncelle); kutu.addEventListener('change', guncelle);
+      kutu.addEventListener('click', function(e){ if (e.target.closest('[data-fftsil],[data-fftekle]')) setTimeout(guncelle, 0); });
+      if (yu) yu.addEventListener('input', guncelle);
+      if (pb) pb.addEventListener('change', guncelle);
+      guncelle();
+    },
     ustHtml: function(){
       var ay = thisMonthKey(); var buAy = (state.giderler||[]).filter(function(g){ return ayAnahtari(g.tarih) === ay; });
       var turlar = {}; buAy.forEach(function(g){ turlar[g.tur] = (turlar[g.tur]||0) + (Number(g.tutar)||0); });
@@ -18002,8 +18078,8 @@ Dikkat edilmesi gereken 2 nokta:
       var sirali = Object.keys(turlar).sort(function(a,b){ return turlar[b]-turlar[a]; });
       return '<div class="block"><div class="block-head"><h3>Bu ay giderler: '+euro(top)+' <span class="muted" style="font-weight:400">(KDV hariç)</span></h3></div><div class="block-body">'+(sirali.length ? sirali.map(function(t){ return '<div class="makine-bar-row"><div class="makine-bar-label">'+esc(t)+'</div><div class="makine-bar-track"><div class="makine-bar-fill" style="width:'+(top?turlar[t]/top*100:0)+'%;background:var(--steel)"></div></div><div class="makine-bar-etiket">'+euro(turlar[t])+'</div></div>'; }).join('') : '<div class="empty">Bu ay gider girilmedi.</div>')+'</div></div>';
     },
-    rowFn: function(g){ var yerel = belgePB(g) !== 'EUR' && g.belgeTutar != null; return { title: esc(g.tur)+' · '+(yerel ? pbFmt(g.belgeTutar, belgePB(g))+(g.belgeKdv?' <span class="muted">+KDV '+pbFmt(g.belgeKdv, belgePB(g))+' · ≈ '+euro((Number(g.tutar)||0)+(Number(g.kdvTutar)||0))+'</span>':'') : euro(g.tutar)+(g.kdvTutar?' <span class="muted">+KDV '+euro(g.kdvTutar)+'</span>':''))+' '+durumBadge(g.odemeDurumu)+(g.tekrar==='Evet'?' <span class="pill">aylık</span>':''),
-      sub: esc(g.tarih)+(g.aciklama?' · '+esc(g.aciklama):'')+(g.belgeNo?' · '+esc(g.belgeNo):'')+(g.cariId?' · '+esc(cariAdi(g.cariId)):'')+(g.makineId?' · '+esc(makineAdiById(g.makineId)):'')+(g.odeyenOrtak?' · <b>'+esc(g.odeyenOrtak)+' kendi cebinden</b>':'')+(g.hesapId?' · '+esc(hesapAdi(g.hesapId)):'')+(Number(g.donemAy) > 1 ? ' · <span class="pill">'+g.donemAy+' aya dağıtılıyor ('+esc(muhAyAdi(g.donemBaslangic || ayAnahtari(g.tarih)))+' →)</span>' : '') }; }
+    rowFn: function(g){ var yerel = belgePB(g) !== 'EUR' && g.belgeTutar != null; return { title: esc(g.tur)+' · '+(yerel ? pbFmt(g.belgeTutar, belgePB(g))+(g.belgeKdv?' <span class="muted">+KDV '+pbFmt(g.belgeKdv, belgePB(g))+' · ≈ '+euro((Number(g.tutar)||0)+(Number(g.kdvTutar)||0))+'</span>':'') : euro(g.tutar)+(g.kdvTutar?' <span class="muted">+KDV '+euro(g.kdvTutar)+'</span>':''))+' '+durumBadge(g.odemeDurumu)+(g.tekrar==='Evet'?' <span class="pill">aylık</span>':'')+(Array.isArray(g.kalemler) && g.kalemler.length ? ' <span class="pill">'+g.kalemler.length+' kalem</span>' : ''),
+      sub: esc(g.tarih)+(g.aciklama?' · '+esc(g.aciklama):'')+(Array.isArray(g.kalemler) && g.kalemler.length ? ' · '+g.kalemler.map(function(k){ return esc(k.ad || 'Kalem')+' '+pbFmt(k.tutar, belgePB(g))+' (%'+esc(fmt2(k.kdv))+')'; }).join(', ')+(Number(g.yuvarlama) ? ', yuvarlama '+pbFmt(g.yuvarlama, belgePB(g)) : '') : '')+(g.belgeNo?' · '+esc(g.belgeNo):'')+(g.cariId?' · '+esc(cariAdi(g.cariId)):'')+(g.makineId?' · '+esc(makineAdiById(g.makineId)):'')+(g.odeyenOrtak?' · <b>'+esc(g.odeyenOrtak)+' kendi cebinden</b>':'')+(g.hesapId?' · '+esc(hesapAdi(g.hesapId)):'')+(Number(g.donemAy) > 1 ? ' · <span class="pill">'+g.donemAy+' aya dağıtılıyor ('+esc(muhAyAdi(g.donemBaslangic || ayAnahtari(g.tarih)))+' →)</span>' : '') }; }
   };
   EK_RENDER.giderler = function(){ crudBolumler('giderler', [GIDER_TANIM]); };
 
@@ -18541,8 +18617,10 @@ Dikkat edilmesi gereken 2 nokta:
     var r2 = function(n){ return Math.round((Number(n)||0)*100)/100; };
     var satir = belgeler.map(function(b){
       var kur = Number(b.kur) || guncelKur; if (!Number(b.kur)) uyari.push(b.no);
-      var oran = Number(b.kdvOrani) || 0; oranlar[oran] = 1;
-      return { b: b, kur: kur, oran: oran, matrah: r2(b.matrah * kur), kdv: r2(b.kdv * kur), toplam: r2((b.matrah + b.kdv) * kur), doviz: r2(b.matrah + b.kdv) };
+      // r408: kalemli gider birden çok oran taşır (dagilim, €): her oran kendi Matrah / KDV sütununa; eski belgeler tek oran
+      var dg = (b.dagilim && b.dagilim.length ? b.dagilim : [{ oran: b.kdvOrani, matrah: b.matrah, kdv: b.kdv }]).map(function(d){
+        var o = Number(d.oran) || 0; oranlar[o] = 1; return { oran: o, matrah: r2(d.matrah * kur), kdv: r2(d.kdv * kur) }; });
+      return { b: b, kur: kur, dg: dg, toplam: r2((b.matrah + b.kdv) * kur), doviz: r2(b.matrah + b.kdv) };
     });
     var ol = Object.keys(oranlar).map(Number).sort(function(a,b){ return b - a; }).slice(0, 4);
     var bas = ['Belge Tarihi','Belge No','Cari Ünvan','Vergi No / TCKN','Açıklama'];
@@ -18550,7 +18628,7 @@ Dikkat edilmesi gereken 2 nokta:
     bas.push('Toplam (TL)'); if (bas.length < 14){ bas.push('Döviz Tutar (EUR)'); bas.push('Kur'); }
     var veri = satir.map(function(x){
       var r = [String(x.b.tarih || '').slice(0, 10), x.b.no || '', x.b.cari || '', x.b.vkn || '', x.b.aciklama || ''];
-      ol.forEach(function(o){ r.push(o === x.oran ? x.matrah : 0); r.push(o === x.oran ? x.kdv : 0); });
+      ol.forEach(function(o){ var m = 0, k = 0; x.dg.forEach(function(d){ if (d.oran === o){ m += d.matrah; k += d.kdv; } }); r.push(r2(m)); r.push(r2(k)); });
       r.push(x.toplam); if (bas.length > r.length){ r.push(x.doviz); r.push(x.kur); }
       return r;
     });
@@ -18564,7 +18642,14 @@ Dikkat edilmesi gereken 2 nokta:
       { dosya: 'alis-faturalari', ad: 'Alış faturaları', belgeler: (state.alisFaturalari||[]).filter(function(f){ return ayAnahtari(f.tarih) === ay; }).map(function(f){ var c = cari(f.tedarikciId);
         return { tarih: f.tarih, no: f.faturaNo || f.no, cari: c.ad, vkn: c.vergiNo, aciklama: [f.giderTuru, f.aciklama].filter(Boolean).join(' · '), matrah: Number(f.araToplam)||0, kdv: Number(f.kdvTutar)||0, kdvOrani: f.kdvOrani, kur: f.kur }; }) },
       { dosya: 'giderler', ad: 'Gider fişleri', belgeler: (state.giderler||[]).filter(function(g){ return ayAnahtari(g.tarih) === ay; }).map(function(g){ var c = g.cariId ? cari(g.cariId) : {};
-        return { tarih: g.tarih, no: g.belgeNo || '', cari: c.ad || '', vkn: c.vergiNo || '', aciklama: [g.tur, g.aciklama].filter(Boolean).join(' · '), matrah: Number(g.tutar)||0, kdv: Number(g.kdvTutar)||0, kdvOrani: g.kdvOrani, kur: g.kur }; }) }
+        var b = { tarih: g.tarih, no: g.belgeNo || '', cari: c.ad || '', vkn: c.vergiNo || '', aciklama: [g.tur, g.aciklama].filter(Boolean).join(' · '), matrah: Number(g.tutar)||0, kdv: Number(g.kdvTutar)||0, kdvOrani: g.kdvOrani, kur: g.kur };
+        // r408: kalemli gider oran oran; tutarlar belgeden kuruşu kuruşuna (€'ya yuvarlanmış tutar ₺'ye dönünce kuruş kayıyordu); toplamda yuvarlama da var
+        if (Array.isArray(g.kdvDagilim) && g.kdvDagilim.length){
+          var q = belgePB(g) === 'EUR' ? 1 : (Number(g.kur) ? belgeKur(g) / Number(g.kur) : belgeEurOrani(belgePB(g), g.dovizKuru, g.tarih));
+          b.matrah = (Number(g.belgeTutar) || 0) * q; b.kdv = (Number(g.belgeKdv) || 0) * q;
+          b.dagilim = g.kdvDagilim.map(function(d){ return { oran: Number(d.oran) || 0, matrah: (Number(d.matrah) || 0) * q, kdv: (Number(d.kdv) || 0) * q }; });
+        }
+        return b; }) }
     ].filter(function(t){ return t.belgeler.length; });
     if (!turler.length){ toast(ay+' ayında aktarılacak kesilmiş satış faturası, alış faturası ya da gider yok.', true); return; }
     var hazir = turler.map(function(t){ var l = lucaSatirlari(t.belgeler); l.t = t; return l; });
@@ -21863,9 +21948,10 @@ Dikkat edilmesi gereken 2 nokta:
       var karsi = odendi ? (g.odeyenOrtak ? muhOrtakHesap(g.odeyenOrtak, belgePB(g)) : muhHesapKod(g.hesapId, '100')) : (g.cariId ? muhCariKod(g.cariId, '320', belgePB(g)) : '336');
       var gh = muhGiderHesabi(g.tur), dg = giderDonemsellik(g, bt), giderSatir = dg ? dg.ilk.map(function(x){ return S(x.hesap, 'B', x.tutar, cv, x.aciklama); }) : [S(gh, 'B', bt, cv)];
       out.push(muhOtoFis({ id: 'oto-gdr-' + g.id, kaynakAd: 'Gider fişi', kaynakId: g.id, tab: 'giderler', tarih: g.tarih || '', belgeNo: g.belgeNo || '', belge: muhGiderBelgesi(g), tur: odendi ? muhFisTuru(karsi, true) : 'Mahsup', olusturma: g.olusturma,
-        aciklama: (g.tur || 'Gider') + (g.aciklama ? ' · ' + g.aciklama : '') + (g.cariId ? ' · ' + cariAdi(g.cariId) : '') + (odendi && g.odeyenOrtak ? ' · ' + g.odeyenOrtak + ' kendi cebinden ödedi' : '') + (belgePB(g) !== 'EUR' ? ' · ' + pbFmt(bt + bk, belgePB(g)) : ''), kur: muhKur(g.tarih, g.kur), satirlar: giderSatir.concat([
-          S(kdvHesap('191', g.kdvOrani), 'B', bk, cv), S(karsi, 'A', bt + bk, cv)
-        ]).filter(function(x){ return Math.abs(Number(x.tl != null ? x.tl : x.eur) || 0) >= 0.005; }) }));
+        aciklama: (g.tur || 'Gider') + (g.aciklama ? ' · ' + g.aciklama : '') + (g.cariId ? ' · ' + cariAdi(g.cariId) : '') + (odendi && g.odeyenOrtak ? ' · ' + g.odeyenOrtak + ' kendi cebinden ödedi' : '') + (belgePB(g) !== 'EUR' ? ' · ' + pbFmt(bt + bk, belgePB(g)) : ''), kur: muhKur(g.tarih, g.kur), satirlar: giderSatir.concat(
+          // r408: kalemli giderde KDV oran oran kendi 191 alt hesabına (ör. 191.001 %1, 191.010 %10)
+          giderKdvDagilim(g).map(function(d){ return S(kdvHesap('191', d.oran), 'B', Number(d.kdv) || 0, cv); }), [S(karsi, 'A', bt + bk, cv)]
+        ).filter(function(x){ return Math.abs(Number(x.tl != null ? x.tl : x.eur) || 0) >= 0.005; }) }));
       // Dönemsellik: her ayın payı 180 → gider; yıl sonunda gelecek yılın payları 280 → 180 (yalnız gelmiş tarihler)
       if (dg) dg.sonra.forEach(function(x){
         out.push(muhOtoFis({ id: 'oto-gdd-' + g.id + '-' + x.anahtar, kaynakAd: x.yilSonu ? 'Gelecek yıl gideri aktarımı' : 'Peşin ödenen gider payı', kaynakId: g.id, tab: 'giderler', tarih: x.tarih, belgeNo: g.belgeNo || '', tur: x.yilSonu ? 'Dönem sonu' : 'Mahsup', olusturma: g.olusturma,
@@ -22705,7 +22791,10 @@ Dikkat edilmesi gereken 2 nokta:
       var gTL = Number(f.gumrukKdvTL) > 0 ? Number(f.gumrukKdvTL) : (Number(f.gumrukKdv) > 0 ? Number(f.gumrukKdv) * muhKur(f.tarih, f.kur) : 0);
       if (gTL > 0){ _b = Object.assign({}, _b, { tur: 'Gümrük KDV\'si', no: f0.gumrukBeyanNo || _b.no }); ekle(alis, Number(f.gumrukKdvOrani) || 20, gTL / ((Number(f.gumrukKdvOrani) || 20) / 100), gTL); }
       if (Number(f.tevkifatTutar) > 0){ kdv2.matrah += (Number(f.araToplam) || 0) * kur; kdv2.kdv += (Number(f.kdvTutar) || 0) * kur; kdv2.tevkifat += Number(f.tevkifatTutar) * kur; kdv2.adet++; } });
-    (state.giderler || []).filter(function(g){ return ayAnahtari(g.tarih) === ay; }).forEach(function(g){ _b = { tarih: g.tarih, tur: 'Gider · ' + (g.tur || ''), no: g.belgeNo || '', cari: g.cariId ? cariAdi(g.cariId) : (g.aciklama || ''), git: 'giderler/' + g.id }; ekle(alis, Number(g.kdvOrani) || 0, belgeTL(g, 'tutar', 'belgeTutar'), belgeTL(g, 'kdvTutar', 'belgeKdv')); });
+    (state.giderler || []).filter(function(g){ return ayAnahtari(g.tarih) === ay; }).forEach(function(g){ _b = { tarih: g.tarih, tur: 'Gider · ' + (g.tur || ''), no: g.belgeNo || '', cari: g.cariId ? cariAdi(g.cariId) : (g.aciklama || ''), git: 'giderler/' + g.id };
+      // r408: kalemli giderde oran oran (yuvarlama KDV matrahına girmez); eski / tek oranlı giderde kaydın kendisi
+      if (Array.isArray(g.kdvDagilim) && g.kdvDagilim.length){ var kg = belKur(g); g.kdvDagilim.forEach(function(d){ ekle(alis, Number(d.oran) || 0, (Number(d.matrah) || 0) * kg, (Number(d.kdv) || 0) * kg); }); }
+      else ekle(alis, Number(g.kdvOrani) || 0, belgeTL(g, 'tutar', 'belgeTutar'), belgeTL(g, 'kdvTutar', 'belgeKdv')); });
     kfKayitlar().filter(function(r){ return r.durum !== 'İptal' && ayAnahtari(r.tarih) === ay; }).forEach(function(r){ _b = { tarih: r.tarih, tur: 'Kur farkı faturası', no: r.no || '', cari: cariAdi(r.cariId), git: 'kurfarki' }; ekle(r.lehine === 'Biz' ? satis : alis, Number(r.oran) || 0, Number(r.matrah) || 0, Number(r.kdv) || 0); });
     (state.satisIadeleri || []).filter(function(i){ return Number(i.genelToplam) > 0 && ayAnahtari(i.tarih) === ay; }).forEach(function(i){ var kur = muhKur(i.tarih, i.kur); _b = { tarih: i.tarih, tur: 'Satış iadesi', no: i.no || i.belgeNo || '', cari: cariAdi(i.cariId || i.musteriId), git: 'satisiade/' + i.id }; ekle(alis, Number(i.kdvOrani) || 0, (Number(i.araToplam) || 0) * kur, (Number(i.kdvTutar) || 0) * kur); });
     liste.sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')) || String(a.tur).localeCompare(String(b.tur), 'tr'); });
