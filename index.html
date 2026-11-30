@@ -2091,7 +2091,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-28-r405</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-11-30-r406</div>
     </div>
   </nav>
   <main>
@@ -5155,14 +5155,22 @@ Dikkat edilmesi gereken 2 nokta:
   // üretimi (planın bu ayki karşılığı × bugünden sonra kalan verimli saat ÷ ayın verimli saati; gece saati gece verimiyle; çalışma düzeni,
   // tatiller, makine, parça süresi, verim, fire ve satış sınırı Aylık Kapasite'den). Aylık Kapasite'de ürün / karşılık yoksa bugüne kadarki hızla.
   // Gider: Aylık Kapasite planı değil, Özet'in Gider kartındaki resmî rakam (Giderler, Alış Faturaları, Bordro; girilmemiş maaş / kira tahmini).
+  // r406 (kullanıcı isteği): bugün de üretim günü. Bugün çalışma günüyse bugünün planı da eklenir; bugün şimdiye kadar girilen üretim o plandan
+  // düşülür (iki kez sayılmasın): ay sonu = bugüne kadar girilen + bugün ve sonraki günlerin planı − bugün girilen (planı aşmadıkça).
+  // Ayın son günü de böylece boş kalmaz. Plan yoksa hız: dünkü akşama kadarki iş günü ortalaması, bugün ve kalan günler için.
+  function ozetBugunUretimTl(){ var bugun = todayISO(); return toplamla(urunListesi(), function(u){ var adet = ozetKayitlari().filter(function(k){ return k.tarih === bugun && urunEsit(k.urunId, u.id) && sonOperasyonKaydiMi(k); }).reduce(function(a, k){ return a + (Number(k.adet) || 0); }, 0); return adet ? adet * (Number(ozetUrunFiyat(u).fiyat) || 0) : 0; }); }
   function ozetTahmin(ciro, gider){
     var plan = kpPlan(), kh = kpHesap(thisMonthKey(), plan), ks = kh.ks, gunler = ks.gunler || [], gs = ks.gunSaat || {}, bugun = todayISO();
     var gv = kpSayi((plan.duzen || {}).geceVerim, 100) / 100, etkin = function(g){ var x = gs[g] || { d: 0, n: 0 }; return x.d + x.n * gv; };
-    var kalan = gunler.filter(function(g){ return g > bugun; }), toplam = gunler.length, gecen = toplam - kalan.length;
-    var topSa = toplamla(gunler, etkin), kalanSa = toplamla(kalan, etkin), oran = topSa > 0 ? kalanSa / topSa : 0, planAy = Number(kh.top.ciroTl) || 0;
-    var hiz = gecen > 0 && toplam > 0 ? ciro / gecen * toplam : ciro, kapasite = planAy > 0.5 && topSa > 0;
-    var kalanTl = kapasite ? planAy * oran : hiz - ciro, ciroT = ciro + kalanTl;
-    return { gecen: gecen, toplam: toplam, kalanGun: kalan.length, topSa: topSa, kalanSa: kalanSa, oran: oran, planAy: planAy, planGecen: planAy * (1 - oran),
+    var kalan = gunler.filter(function(g){ return g > bugun; }), once = gunler.filter(function(g){ return g < bugun; }), bugunIs = gunler.indexOf(bugun) > -1, toplam = gunler.length, gecen = toplam - kalan.length;
+    var topSa = toplamla(gunler, etkin), kalanSa = toplamla(kalan, etkin), bugunSa = bugunIs ? etkin(bugun) : 0, planAy = Number(kh.top.ciroTl) || 0;
+    var oran = topSa > 0 ? kalanSa / topSa : 0, oranDahil = topSa > 0 ? (kalanSa + bugunSa) / topSa : 0, kapasite = planAy > 0.5 && topSa > 0;
+    var bugunGirilen = ozetBugunUretimTl(), ciroOnce = Math.max(0, ciro - bugunGirilen), gunluk = once.length ? ciroOnce / once.length : 0;
+    var hiz = once.length ? ciro + gunluk * kalan.length + (bugunIs ? Math.max(0, gunluk - bugunGirilen) : 0) : ciro;
+    var bugunPlan = kapasite ? planAy * bugunSa / topSa : (bugunIs ? gunluk : 0), bugunMahsup = Math.min(bugunGirilen, bugunPlan);
+    var planDahil = planAy * oranDahil, kalanTl = kapasite ? planDahil - bugunMahsup : hiz - ciro, ciroT = ciro + kalanTl;
+    return { gecen: gecen, toplam: toplam, onceGun: once.length, kalanGun: kalan.length, bugunIs: bugunIs, bugun: bugun, topSa: topSa, kalanSa: kalanSa, bugunSa: bugunSa, oran: oran, oranDahil: oranDahil,
+      planAy: planAy, planGecen: planAy * (1 - oranDahil), planDahil: planDahil, bugunPlan: bugunPlan, bugunGirilen: bugunGirilen, bugunMahsup: bugunMahsup, ciroOnce: ciroOnce, gunluk: gunluk,
       kalanTl: kalanTl, hiz: hiz, yontem: kapasite ? 'kapasite' : 'hiz', ciro: ciroT, gider: gider, net: ciroT - gider, kh: kh };
   }
   // r261: bu ay üretilen adet ürün ürün (son operasyon kayıtları, Üretilen kartının toplamıyla aynı), çoktan aza
@@ -20524,24 +20532,31 @@ Dikkat edilmesi gereken 2 nokta:
       var tc = toplamla(urunListesi().map(ozetUrunKatki), function(x){ return x.top; }), tg = ozetGiderTl(), tt = ozetTahmin(tc, tg), kh = tt.kh, kap = tt.yontem === 'kapasite';
       var tY2 = function(v){ return (v < -0.004 ? '−₺' : '₺') + fmt(Math.abs(v)); }, sa = function(v){ return fmt(Math.round(v)) + ' sa'; };
       var gg = ozetGiderGruplari(), gTah = function(x){ return x.tahmini > 0.5 ? ' <span class="muted">(' + (Math.abs(x.tl - x.tahmini) > 0.5 ? '₺' + fmt(x.tahmini) + ' ' : '') + 'tahmini)</span>' : ''; };
+      var bgT = kvTarihTR(tt.bugun), gunY = function(n){ return n + ' çalışma günü'; };
       var adim = '<ol style="margin:0 0 12px;padding-left:20px;line-height:1.7">' +
-        '<li>Bu ay bugüne kadar üretilen parçaların karşılığı <b>' + tY2(tc) + '</b> (Üretim Kayıtları: son operasyon adedi × stok kartı fiyatı).</li>' +
+        '<li>Bu ay şimdiye kadar üretilen parçaların karşılığı <b>' + tY2(tc) + '</b> (Üretim Kayıtları: son operasyon adedi × stok kartı fiyatı)' + (tt.bugunGirilen > 0.5 ? '; bunun ' + tY2(tt.bugunGirilen) + '\'si bugün (' + bgT + ') girildi' : '') + '.</li>' +
         (kap
-          ? '<li><b>Aylık Kapasite</b> bu ay <b>' + tY2(tt.planAy) + '</b> üretim karşılığı öngörüyor (makine, parça süresi, verim, fire, satış sınırı). Ayın ' + sa(tt.topSa) + ' çalışma saatinin <b>' + sa(tt.kalanSa) + '</b> kaldı (yarından ay sonuna ' + tt.kalanGun + ' çalışma günü) → kalan günlerin üretimi <b>' + tY2(tt.kalanTl) + '</b>.</li>' +
+          ? '<li><b>Aylık Kapasite</b> bu ay <b>' + tY2(tt.planAy) + '</b> üretim karşılığı öngörüyor (makine, parça süresi, verim, fire, satış sınırı). ' +
+              (tt.bugunIs ? '<b>Bugün (' + bgT + ') de çalışma günü</b>: ' + sa(tt.bugunSa) + ', planı ' + tY2(tt.bugunPlan) + '. ' : 'Bugün çalışma günü değil. ') +
+              (tt.kalanGun ? 'Yarından ay sonuna ' + gunY(tt.kalanGun) + ' (' + sa(tt.kalanSa) + ') daha var. ' : 'Bugünden sonra çalışma günü yok. ') +
+              'Bugün ve kalan günlerin planı <b>' + tY2(tt.planDahil) + '</b>' + (tt.bugunMahsup > 0.5 ? '; bugün girilen ' + tY2(tt.bugunMahsup) + ' bu plandan sayılır (iki kez eklenmez)' : '') + ' → eklenecek <b>' + tY2(tt.kalanTl) + '</b>.</li>' +
             '<li>Ay sonu üretim karşılığı ≈ ' + tY2(tc) + ' + ' + tY2(tt.kalanTl) + ' = <b>' + tY2(tt.ciro) + '</b>.</li>'
-          : (tt.gecen > 0 && tt.toplam > 0
-            ? '<li>Aylık Kapasite\'de ürün / karşılık yok; kalan ' + tt.kalanGun + ' çalışma günü bugüne kadarki hızla sayıldı: ' + tY2(tc) + ' ÷ ' + tt.gecen + ' × ' + tt.toplam + ' = <b>' + tY2(tt.ciro) + '</b>.</li>'
-            : '<li>Aylık Kapasite\'de bu ayın çalışma günleri yok; üretim bugüne kadarki karşılıkla aynı kalır.</li>')) +
+          : (tt.onceGun > 0
+            ? '<li>Aylık Kapasite\'de ürün / karşılık yok; dün akşama kadarki ' + gunY(tt.onceGun) + ' ortalaması ' + tY2(tt.gunluk) + ' / gün' + (tt.bugunIs ? ', bugün ve' : ',') + ' kalan ' + gunY(tt.kalanGun) + ' bu hızla sayıldı → <b>' + tY2(tt.ciro) + '</b>.</li>'
+            : '<li>Aylık Kapasite\'de ürün yok ve henüz geçmiş çalışma günü yok; üretim şimdiye kadarki karşılıkla aynı kalır.</li>')) +
         '<li>Gider, Özet\'teki <b>Gider</b> kartıyla aynı resmî rakam: <b>' + tY2(tg) + '</b> (Giderler, Alış Faturaları ve Bordro Özeti\'ne girilen belgeler, KDV hariç; bordro / kira girilmediyse tahmini maaş / kira).</li>' +
         '<li>Ay sonu tahmini = ' + tY2(tt.ciro) + ' − ' + tY2(tg) + ' = <b>' + tY2(tt.net) + '</b>.</li></ol>' +
-        '<div class="helper" style="margin:-4px 0 12px">' + (kap ? 'Aylık Kapasite bugüne kadar ' + tY2(tt.planGecen) + ' öngörüyordu, gerçekleşen ' + tY2(tc) + (tt.planGecen > 0.5 ? ' (%' + fmt(tc / tt.planGecen * 100) + ')' : '') + '; bugüne kadarki hızla giderse ay sonu üretim ' + tY2(tt.hiz) + ' olurdu. ' : '') +
+        '<div class="helper" style="margin:-4px 0 12px">' + (kap && tt.onceGun ? 'Aylık Kapasite dün akşama kadar ' + tY2(tt.planGecen) + ' öngörüyordu, gerçekleşen ' + tY2(tt.ciroOnce) + (tt.planGecen > 0.5 ? ' (%' + fmt(tt.ciroOnce / tt.planGecen * 100) + ')' : '') + '; bu hızla giderse ay sonu üretim ' + tY2(tt.hiz) + ' olurdu. ' : '') +
           'Gider tarafı plan değil girilen belgelerdir: faturası henüz gelmeyen gider (elektrik, su vb.) girilince tahmin ona göre düşer. Gelir tarafı kesilen fatura değil üretim karşılığıdır.</div>';
-      var hs = [['Bugüne kadar üretim karşılığı', tlEur(tc)], [kap ? 'Kalan ' + tt.kalanGun + ' gün (Aylık Kapasite)' : 'Kalan ' + tt.kalanGun + ' gün (bugüne kadarki hızla)', tlEur(tt.kalanTl)], ['Tahmini ay sonu üretim', tlEur(tt.ciro)],
-        ['<a href="#" data-ozdetayac="gider" title="Gider belgeleri ve tahmini maaş / kira">− Gider ›</a>', tlEur(-tg)]];
-      var usat = kap ? kh.satir.filter(function(x){ return x.adet > 0; }).map(function(x){ return [esc(x.u.ad || '—'), fmt(x.adet), fmt(Math.round(x.adet * tt.oran)), tlEur(x.ciroTl * tt.oran)]; }) : [];
-      d = { t: 'Ay sonu tahmini', f: 'Ay sonunda ne olur: <b>üretim</b> = bugüne kadar üretilen karşılık + kalan çalışma saatinde <b>Aylık Kapasite</b>\'nin öngördüğü üretim (çalışma düzeni, tatiller, makine, parça süresi, verim, fire). <b>Gider</b> = Gider kartındaki resmî rakam (girilen belgeler; bordro / kira girilmediyse tahmini). Gider bir kez düşülür.',
+      var hs = kap
+        ? [['Şimdiye kadar üretim karşılığı', tlEur(tc)], ['+ ' + (tt.bugunIs ? 'Bugün ve ' : '') + (tt.kalanGun ? 'kalan ' + tt.kalanGun + ' gün' : (tt.bugunIs ? '' : 'kalan gün')) + ' (Aylık Kapasite planı)', tlEur(tt.planDahil)]]
+            .concat(tt.bugunMahsup > 0.5 ? [['− Bugün girilen (plandan sayılır)', tlEur(-tt.bugunMahsup)]] : [])
+        : [['Şimdiye kadar üretim karşılığı', tlEur(tc)], ['+ ' + (tt.bugunIs ? 'Bugün ve ' : '') + 'kalan ' + tt.kalanGun + ' gün (ortalama hızla)', tlEur(tt.kalanTl)]];
+      hs = hs.concat([['Tahmini ay sonu üretim', tlEur(tt.ciro)], ['<a href="#" data-ozdetayac="gider" title="Gider belgeleri ve tahmini maaş / kira">− Gider ›</a>', tlEur(-tg)]]);
+      var usat = kap ? kh.satir.filter(function(x){ return x.adet > 0; }).map(function(x){ return [esc(x.u.ad || '—'), fmt(x.adet), fmt(Math.round(x.adet * tt.oranDahil)), tlEur(x.ciroTl * tt.oranDahil)]; }) : [];
+      d = { t: 'Ay sonu tahmini', f: 'Ay sonunda ne olur: <b>üretim</b> = şimdiye kadar üretilen karşılık + bugün ve kalan çalışma günlerinde <b>Aylık Kapasite</b>\'nin öngördüğü üretim (çalışma düzeni, tatiller, makine, parça süresi, verim, fire); bugün girilen üretim bugünün planından sayılır. <b>Gider</b> = Gider kartındaki resmî rakam (girilen belgeler; bordro / kira girilmediyse tahmini). Gider bir kez düşülür.',
         h: adim + ozetDetayTablo(['Hesap','Tutar'], hs, ['Tahmini net', tlEur(tt.net)]) +
-          (usat.length ? '<div style="height:10px"></div>' + ozetDetayTablo(['Ürün (Aylık Kapasite)', 'Ay planı (adet)', 'Kalan günler (adet)', 'Kalan karşılık'], usat, ['Toplam', fmt(kh.top.adet), fmt(Math.round(kh.top.adet * tt.oran)), tlEur(tt.kalanTl)]) : '') +
+          (usat.length ? '<div style="height:10px"></div>' + ozetDetayTablo(['Ürün (Aylık Kapasite)', 'Ay planı (adet)', (tt.bugunIs ? 'Bugün + kalan' : 'Kalan') + ' günler (adet)', 'Plan karşılığı'], usat, ['Toplam', fmt(kh.top.adet), fmt(Math.round(kh.top.adet * tt.oranDahil)), tlEur(tt.planDahil)]) : '') +
           '<div style="height:10px"></div>' + ozetDetayTablo(['Gider (resmî)', 'Tutar'], [['Faturalı' + gTah(gg.fatura), tlEur(gg.fatura.tl)], ['Kira' + gTah(gg.kira), tlEur(gg.kira.tl)], ['Maaş' + gTah(gg.maas), tlEur(gg.maas.tl)]], ['Toplam', tlEur(tg)]),
         git: 'kapasiteplan', gitAd: 'Aylık Kapasite' };
     } else if (k === 'ciro'){
