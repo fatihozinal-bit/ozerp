@@ -2132,7 +2132,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r414</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r415</div>
     </div>
   </nav>
   <main>
@@ -7992,13 +7992,7 @@ Dikkat edilmesi gereken 2 nokta:
   }
   // Tek faturayı çevirir: (gerekirse) sevk irsaliyesi → fatura iptal → faturanın stok etkisi geri → bağlı irsaliyeler serbest
   function faturaSevkeCevir(f, p, irsNo){
-    var irsP = Promise.resolve(null);
-    if (p.irs && p.irs.length){
-      var veri = { tip: 'Satış sevk irsaliyesi (siparişsiz)', no: irsNo, tarih: f.tarih, sevkTarihi: f.tarih, sevkSaati: '', cariId: f.musteriId || '', adres: '', kaynakDepo: '', hedefDepo: '',
-        durum: 'Sevk edildi', eIrsaliye: 'Kâğıt', resmiNo: '', ettn: '', ilgiliBelge: f.faturaNo || '', kaynakFaturaId: f.id,
-        not_: 'Fatura ' + (f.faturaNo || '') + ' sevke çevrildi: resmî fatura kesilmedi, sonra faturalanacak', kalemler: p.irs };
-      irsP = kayitEkle('irsaliyeler', veri).then(function(res){ var r = Object.assign({ id: res && res.id }, veri); return irsaliyeStokUygula(r, 1).then(function(){ return r; }); });
-    }
+    var irsP = p.irs && p.irs.length ? fsvIrsaliyeAc(f, p.irs, irsNo, 'Fatura ' + (f.faturaNo || '') + ' sevke çevrildi: resmî fatura kesilmedi, sonra faturalanacak') : Promise.resolve(null);
     return irsP.then(function(r){
       return kayitGuncelle('faturalar', f.id, Object.assign({ durum: 'İptal', iptalNedeni: SEVKE_NEDEN, sevkeCevrildi: { tarih: todayISO(), irsaliyeId: r ? r.id || '' : '', irsaliyeNo: r ? r.no : '' } }, iptalBilgisi()))
         .then(function(){ return belgeStokEsitle('fatura', f.id, f.faturaNo, {}, 'Fatura sevke çevrildi (stoğa geri; sevk irsaliyede)'); })
@@ -8007,11 +8001,8 @@ Dikkat edilmesi gereken 2 nokta:
   }
   function faturaSevkeCevirToplu(liste){
     if (!izinVar('duzenle') || !izinVar('ekle')){ toast(izinYokMesaji(izinVar('duzenle') ? 'ekle' : 'duzenle'), true); return; }
-    var nIrs = liste.filter(function(x){ return x.p.irs.length; }).length, kb = nIrs ? nextKodBilgisi('ird') : null, i = 0, bitti = 0;
-    var on = kb ? kb.kod.slice(0, kb.kod.lastIndexOf('-') + 1) : '', bas = kb ? kb.kod.length - on.length : 0;
-    var sayacYaz = function(){ if (!kb || !i) return Promise.resolve(); var pl = {}; pl[kb.sayacKey] = kb.sira + i - 1; return configWrite(pl).catch(function(){}); };
-    var z = Promise.resolve();
-    liste.forEach(function(x){ z = z.then(function(){ var no = x.p.irs.length ? on + String(kb.sira + (i++)).padStart(bas, '0') : ''; return faturaSevkeCevir(x.f, x.p, no).then(function(){ bitti++; }); }); });
+    var N = fsvNoUret(), i = 0, bitti = 0, sayacYaz = N.yaz, z = Promise.resolve();
+    liste.forEach(function(x){ z = z.then(function(){ var no = x.p.irs.length ? (i++, N.al()) : ''; return faturaSevkeCevir(x.f, x.p, no).then(function(){ bitti++; }); }); });
     z.then(sayacYaz).then(function(){ toast('✓ ' + bitti + ' fatura sevke çevrildi' + (i ? '; ' + i + ' sevk irsaliyesi açıldı' : '') + '. Sevkler Özet › Sevkiyat & fatura\'da "faturalanmadı" görünür.'); })
       .catch(function(e){ sayacYaz(); toast('Durdu (' + bitti + ' / ' + liste.length + ' fatura çevrildi): ' + dbErrMsg(e) + '. Kalanları yeniden deneyin.', true); });
   }
@@ -8023,25 +8014,94 @@ Dikkat edilmesi gereken 2 nokta:
       (sip ? '\n• ' + sip + ' fatura siparişe bağlı ve sevkiyatı yok: sevkiyatı Sipariş Sevkiyatları\'ndan girin.' : '') +
       '\n• Mal sevk olarak kalır; şirket kurulunca o sevkten fatura kesilir.', 'Sevke çevir', function(){ faturaSevkeCevirToplu(liste); });
   }
+  // r415 (kullanıcı: "faturayı direkt sildim; o tarihe o ürünleri sevk girmem lazım, sevk edilenleri sonra faturalayacağım"):
+  // Silinen (İşlem Geçmişi › Silinenler'deki 30 günlük kopya) ya da iptal edilen, kuruluştan önceki satış faturaları. Malın sevki kayıtlı değilse aynı tarih,
+  // müşteri ve kalemlerle "Satış sevk irsaliyesi (siparişsiz)" açılır; mal stoktan düşer (fatura silinirken / iptal edilirken stoğa geri girmişti).
+  // Açılan irsaliyede kaynakFaturaId tutulur, ikinci kez önerilmez. Bağlı irsaliyesi ya da sipariş sevkiyatı olan fatura için bir şey yapılmaz;
+  // siparişe bağlı ve sevkiyatı olmayan fatura için Sipariş Sevkiyatları'na yönlendirilir (sipariş kapansın). Aynı gün aynı müşteriye sevk varsa uyarılır.
+  function fsvGecmisAdaylar(){
+    var kur = virgoKurulusTarihi(), acilmis = {}, m = {};
+    (state.irsaliyeler || []).forEach(function(r){ if (r.kaynakFaturaId && r.durum !== 'İptal') acilmis[r.kaynakFaturaId] = r; });
+    (state.silinenler || []).filter(silinenGecerliMi).forEach(function(s){
+      if (s.koleksiyon !== 'faturalar' || !s.kayitId || !s.kayit || state.faturalar.some(function(x){ return x.id === s.kayitId; })) return;
+      if (!m[s.kayitId] || String(s.olusturma) > String(m[s.kayitId].sil)) m[s.kayitId] = { id: s.kayitId, f: s.kayit, sil: s.olusturma || '', durum: 'silindi ' + kvTarihTR(String(s.olusturma || '').slice(0, 10)) + (s.silen ? ' (' + s.silen + ')' : '') };
+    });
+    // sevke çevrilmiş fatura yalnız siparişe bağlı ve siparişin sevkiyatı hâlâ girilmemişse (hatırlatma) listelenir
+    var sipSevk = {}; (state.sevkiyatlar || []).forEach(function(i){ if (i.durum !== 'İptal' && i.siparisId) sipSevk[i.siparisId] = 1; });
+    state.faturalar.forEach(function(f){ if (f.durum === 'İptal' && (!f.sevkeCevrildi || (f.siparisId && !f.sevkeCevrildi.irsaliyeId && !sipSevk[f.siparisId]))) m[f.id] = { id: f.id, f: f, durum: f.sevkeCevrildi ? 'sevke çevrildi' : 'iptal' + (f.iptalNedeni ? ': ' + f.iptalNedeni : '') }; });
+    return Object.keys(m).map(function(k){ return m[k]; }).filter(function(x){ return /^\d{4}-\d{2}-\d{2}/.test(x.f.tarih || '') && x.f.tarih < kur && !acilmis[x.id] && (x.f.kalemler || []).some(function(k){ return Number(k.miktar) > 0; }); })
+      .sort(function(a, b){ return String(a.f.tarih).localeCompare(String(b.f.tarih)) || String(a.f.faturaNo || '').localeCompare(String(b.f.faturaNo || '')); });
+  }
+  function fsvGecmisPlan(x){
+    var f = x.f, nolar = function(l, a){ return l.map(function(r){ return r[a] || r.no || '?'; }).join(', '); };
+    if (donemKilitli(f.tarih)) return { engel: kilitMesaji(f.tarih) };
+    var bagli = (f.irsaliyeIdleri || []).map(function(id){ return (state.irsaliyeler || []).find(function(r){ return r.id === id; }); }).filter(function(r){ return r && r.durum !== 'İptal'; });
+    if (bagli.length) return { var: true, not: 'Sevki kayıtlı (' + nolar(bagli, 'resmiNo') + '): yapılacak bir şey yok, sonra bu sevkten faturalanır' };
+    if (f.siparisId){
+      var sp = state.siparisler.find(function(s){ return s.id === f.siparisId; }), sv = (state.sevkiyatlar || []).filter(function(i){ return i.siparisId === f.siparisId && i.durum !== 'İptal'; });
+      return sv.length ? { var: true, not: 'Siparişin sevkiyatı var (' + nolar(sv, 'irsaliyeNo') + '): yapılacak bir şey yok' } : { siparis: true, not: 'Siparişe bağlı (' + (sp ? sp.siparisNo : '?') + '): sevkiyatı Sipariş Sevkiyatları\'ndan ' + kvTarihTR(f.tarih) + ' tarihiyle girin (sipariş de kapansın)' };
+    }
+    var irs = (f.kalemler || []).filter(function(k){ return Number(k.miktar) > 0 && (k.stokId || k.ad); }).map(function(k){ return fsvKalem(k); });
+    var ayni = (state.irsaliyeler || []).filter(function(r){ return r.durum !== 'İptal' && irsaliyeTipi(r.tip).faturaSatis && r.cariId === f.musteriId && r.tarih === f.tarih; });
+    return { irs: irs, not: kvTarihTR(f.tarih) + ' tarihli sevk irsaliyesi açılır: ' + fsvAdetYazi(irs) + ' (mal stoktan düşer)', uyari: ayni.length ? 'Aynı gün bu müşteriye sevk var (' + nolar(ayni, 'no') + '); elle girdiyseniz açmayın.' : '' };
+  }
+  // Sıralı irsaliye numaraları (toplu açışta sayaç her kayıtta okunursa aynı no çıkabilir); bitince sayaç bir kez yazılır
+  function fsvNoUret(){
+    var kb = nextKodBilgisi('ird'), on = kb.kod.slice(0, kb.kod.lastIndexOf('-') + 1), bas = kb.kod.length - on.length, i = 0;
+    return { al: function(){ return on + String(kb.sira + (i++)).padStart(bas, '0'); }, yaz: function(){ if (!i) return Promise.resolve(); var pl = {}; pl[kb.sayacKey] = kb.sira + i - 1; return configWrite(pl).catch(function(){}); } };
+  }
+  function fsvIrsaliyeAc(f, kalemler, no, not){
+    var veri = { tip: 'Satış sevk irsaliyesi (siparişsiz)', no: no, tarih: f.tarih, sevkTarihi: f.tarih, sevkSaati: '', cariId: f.musteriId || '', adres: '', kaynakDepo: '', hedefDepo: '',
+      durum: 'Sevk edildi', eIrsaliye: 'Kâğıt', resmiNo: '', ettn: '', ilgiliBelge: f.faturaNo || '', kaynakFaturaId: f.id || '', not_: not, kalemler: kalemler };
+    return kayitEkle('irsaliyeler', veri).then(function(res){ var r = Object.assign({ id: res && res.id }, veri); return irsaliyeStokUygula(r, 1).then(function(){ return r; }); });
+  }
+  function fsvGecmisAcToplu(liste){
+    if (!izinVar('ekle')){ toast(izinYokMesaji('ekle'), true); return; }
+    var N = fsvNoUret(), bitti = 0, z = Promise.resolve();
+    liste.forEach(function(x){ z = z.then(function(){
+      return fsvIrsaliyeAc(Object.assign({}, x.f, { id: x.id }), x.p.irs, N.al(), 'Fatura ' + (x.f.faturaNo || '') + ' yerine sevk (resmî fatura kesilmedi; sonra faturalanacak)').then(function(){ bitti++; }); }); });
+    z.then(N.yaz).then(function(){ toast('✓ ' + bitti + ' sevk irsaliyesi açıldı. Tüm İrsaliyeler\'de ve Özet › Sevkiyat & fatura\'da "faturalanmadı" görünür.'); })
+      .catch(function(e){ N.yaz(); toast('Durdu (' + bitti + ' / ' + liste.length + ' açıldı): ' + dbErrMsg(e), true); });
+  }
+  function fsvGecmisOnay(liste){
+    if (!liste.length) return;
+    onayIste((liste.length === 1 ? 'Fatura ' + (liste[0].f.faturaNo || '') + ' için' : liste.length + ' fatura için') + ' sevk irsaliyesi açılsın mı?\n\n' +
+      liste.slice(0, 8).map(function(x){ return '• ' + kvTarihTR(x.f.tarih) + ' · ' + (musteriAdiById(x.f.musteriId) || '—') + ' · ' + fsvAdetYazi(x.p.irs); }).join('\n') + (liste.length > 8 ? '\n• … ' + (liste.length - 8) + ' tane daha' : '') +
+      '\n\nİrsaliye faturanın tarihiyle "Sevk edildi" olarak açılır, mal stoktan düşer. Şirket kurulunca Satış Faturaları › + Yeni fatura\'da bu irsaliyeleri seçip fatura kesersiniz.', 'Sevk irsaliyesi aç', function(){ fsvGecmisAcToplu(liste); });
+  }
   function faturaSevkeBlokCiz(){
     var el = byId('fSevkeBlok'); if (!el) return;
-    var l = faturaSevkeAdaylar(); el.hidden = !l.length;
-    if (!l.length){ setHtmlIdle(el, ''); return; }
-    var V = sevkFaturaVerisi(), yetki = izinVar('duzenle') && izinVar('ekle'), P = l.map(function(f){ return { f: f, p: faturaSevkPlani(f, V) }; }), olur = P.filter(function(x){ return !x.p.engel; });
+    var l = faturaSevkeAdaylar(), G = fsvGecmisAdaylar(); el.hidden = !l.length && !G.length;
+    if (el.hidden){ setHtmlIdle(el, ''); return; }
+    var V = l.length ? sevkFaturaVerisi() : null, yetki = izinVar('duzenle') && izinVar('ekle'), P = l.map(function(f){ return { f: f, p: faturaSevkPlani(f, V) }; }), olur = P.filter(function(x){ return !x.p.engel; });
+    var GP = G.map(function(x){ return Object.assign({ p: fsvGecmisPlan(x) }, x); }), gOlur = GP.filter(function(x){ return x.p.irs && x.p.irs.length && !x.p.uyari && !x.p.engel; });
     var tutar = function(f){ return pbFmt(belgePB(f) !== 'EUR' && f.belgeTutar ? f.belgeTutar.genelToplam : f.genelToplam, belgePB(f)); };
-    setHtmlIdle(el, '<div class="block-head"><h3>Resmî olmayan faturalar → sevk <span class="pill">' + l.length + '</span> ' +
-      infoIco('Şirket kuruluşundan (' + kvTarihTR(virgoKurulusTarihi()) + ', Tanımlar › Şirket) önce "Kesildi" görünen satış faturaları resmî değildir: faturayı kesecek şirket yok. Sevke çevrilince fatura iptal edilir (silinmez, "İptal" olarak kalır; KDV\'ye, alacağa ve muhasebeye sayılmaz), mal sevk olarak kalır ve şirket kurulunca o sevkten fatura kesilir.\n\nFatura irsaliye yerine geçiyorsa aynı kalemlerle sevk irsaliyesi açılır, stok değişmez. Sevk kaydı olmayan siparişsiz malda sevk irsaliyesi açılır (mal stoktan düşer). Siparişe bağlı ve sevkiyatı girilmemiş faturada sevkiyatı Sipariş Sevkiyatları\'ndan girin.\n\nTahsilat bağlı, e-belge gönderilmiş ya da kilitli dönemdeki fatura çevrilmez.') + '</h3>' +
-      '<div class="bh-actions">' + (yetki && olur.length > 1 ? '<button type="button" class="btn small" data-fsvhepsi="1">Hepsini sevke çevir (' + olur.length + ')</button>' : '') + '</div></div>' +
-      '<div class="block-body"><div class="helper" style="margin:0 0 8px">Şirket henüz kurulmadığı için bu ' + l.length + ' fatura resmî değil. Fatura olarak kalırlarsa KDV, cari alacak ve muhasebe kayıtlarına giriyorlar; sevke çevirince yalnız sevk olarak kalır, sonra faturalanır.</div>' +
+    var h = '<div class="block-head"><h3>Resmî olmayan faturalar → sevk <span class="pill">' + (l.length + G.length) + '</span> ' +
+      infoIco('Şirket kuruluşundan (' + kvTarihTR(virgoKurulusTarihi()) + ', Tanımlar › Şirket) önceki satış faturaları resmî değildir: faturayı kesecek şirket yok. Mal sevk (irsaliye) olarak kaydedilir, şirket kurulunca o sevkten fatura kesilir.\n\nKesildi görünen fatura: "Sevke çevir" faturayı iptal eder (silinmez, "İptal" olarak kalır; KDV\'ye, alacağa ve muhasebeye sayılmaz). İrsaliye yerine geçen faturada aynı kalemlerle sevk irsaliyesi açılır, stok değişmez; sevk kaydı olmayan siparişsiz malda sevk irsaliyesi açılır (mal stoktan düşer).\n\nSilinen / iptal edilen fatura: sevki kayıtlı değilse aynı tarih, müşteri ve kalemlerle sevk irsaliyesi açılır (mal stoktan düşer; fatura silinirken stoğa geri girmişti).\n\nSiparişe bağlı ve sevkiyatı girilmemiş faturada sevkiyatı Sipariş Sevkiyatları\'ndan girin. Tahsilat bağlı, e-belge gönderilmiş ya da kilitli dönemdeki fatura çevrilmez.') + '</h3>' +
+      '<div class="bh-actions">' + (yetki && olur.length > 1 ? '<button type="button" class="btn small" data-fsvhepsi="1">Hepsini sevke çevir (' + olur.length + ')</button>' : '') + '</div></div><div class="block-body">';
+    if (P.length) h += '<div class="helper" style="margin:0 0 8px">Şirket henüz kurulmadığı için bu ' + l.length + ' fatura resmî değil. Fatura olarak kalırlarsa KDV, cari alacak ve muhasebe kayıtlarına giriyorlar; sevke çevirince yalnız sevk olarak kalır, sonra faturalanır.</div>' +
       '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Fatura</th><th>Tarih</th><th>Müşteri</th><th class="num">Tutar</th><th>Sevke çevrilince</th><th></th></tr></thead><tbody>' +
       P.map(function(x){ var f = x.f;
         return '<tr><td><span class="chip" data-git="faturalar|' + escAttr(f.id) + '" title="Faturayı aç">' + esc(f.faturaNo || '—') + '</span></td><td style="white-space:nowrap">' + esc(kvTarihTR(f.tarih)) + '</td><td>' + esc(musteriAdiById(f.musteriId) || '—') + '</td>' +
           '<td class="num">' + esc(tutar(f)) + '</td><td style="font-size:12px">' + (x.p.engel ? '<span class="neg">Çevrilmez: ' + esc(x.p.engel) + '</span>' : esc(x.p.not)) + '</td>' +
-          '<td>' + (yetki && !x.p.engel ? '<button type="button" class="btn secondary small" data-fsvtek="' + escAttr(f.id) + '">Sevke çevir</button>' : '') + '</td></tr>'; }).join('') +
-      '</tbody></table></div></div>');
+          '<td>' + (yetki && !x.p.engel ? '<button type="button" class="btn secondary small" data-fsvtek="' + escAttr(f.id) + '">Sevke çevir</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (GP.length) h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:' + (P.length ? '16px' : '0') + ' 0 6px"><h4 style="margin:0;font-size:13px">Silinen / iptal edilen faturalar — sevki girilmemiş</h4>' +
+        (yetki && gOlur.length > 1 ? '<button type="button" class="btn small" data-fsvgechepsi="1">Hepsini sevk olarak gir (' + gOlur.length + ')</button>' : '') + '</div>' +
+      '<div class="helper" style="margin:0 0 8px">Bu faturalar silindi ya da iptal edildi. Mal gönderildiyse aynı tarih ve kalemlerle sevk irsaliyesi açın; şirket kurulunca Satış Faturaları › + Yeni fatura\'da bu irsaliyeleri seçip fatura kesersiniz. Silinenler 30 gün listede kalır.</div>' +
+      '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Fatura</th><th>Tarih</th><th>Müşteri</th><th class="num">Tutar</th><th>Durum</th><th>Ne yapılır</th><th></th></tr></thead><tbody>' +
+      GP.map(function(x){ var f = x.f, p = x.p;
+        var btn = !yetki ? '' : p.irs && p.irs.length && !p.engel ? '<button type="button" class="btn ' + (p.uyari ? 'secondary ' : '') + 'small" data-fsvgec="' + escAttr(x.id) + '">Sevk irsaliyesi aç</button>' : p.siparis && sekmeIzinli('sevkiyat') ? '<button type="button" class="btn secondary small" data-fsvsip="1">Sipariş Sevkiyatları</button>' : '';
+        return '<tr><td>' + esc(f.faturaNo || '—') + '</td><td style="white-space:nowrap">' + esc(kvTarihTR(f.tarih)) + '</td><td>' + esc(musteriAdiById(f.musteriId) || '—') + '</td><td class="num">' + esc(tutar(f)) + '</td>' +
+          '<td style="font-size:12px" class="muted">' + esc(x.durum) + '</td><td style="font-size:12px">' + (p.engel ? '<span class="neg">' + esc(p.engel) + '</span>' : (p.var ? '<span class="pos">✓ </span>' : '') + esc(p.not) + (p.uyari ? '<div class="neg">⚠ ' + esc(p.uyari) + '</div>' : '')) + '</td><td>' + btn + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    setHtmlIdle(el, h + '</div>');
     if (el.dataset.bagli) return; el.dataset.bagli = '1';
     el.addEventListener('click', function(e){
-      var b = e.target.closest('[data-fsvtek], [data-fsvhepsi]'); if (!b) return; b.blur();
+      var b = e.target.closest('[data-fsvtek], [data-fsvhepsi], [data-fsvgec], [data-fsvgechepsi], [data-fsvsip]'); if (!b) return; b.blur();
+      if (b.dataset.fsvsip){ gitSekme('sevkiyat'); return; }
+      if (b.dataset.fsvgec || b.dataset.fsvgechepsi){
+        var L2 = fsvGecmisAdaylar().map(function(x){ return Object.assign({ p: fsvGecmisPlan(x) }, x); }).filter(function(x){ return x.p.irs && x.p.irs.length && !x.p.engel; });
+        fsvGecmisOnay(b.dataset.fsvgec ? L2.filter(function(x){ return x.id === b.dataset.fsvgec; }) : L2.filter(function(x){ return !x.p.uyari; })); return;
+      }
       var V2 = sevkFaturaVerisi(), L = faturaSevkeAdaylar().map(function(f){ return { f: f, p: faturaSevkPlani(f, V2) }; }).filter(function(x){ return !x.p.engel; });
       if (b.dataset.fsvtek) L = L.filter(function(x){ return x.f.id === b.dataset.fsvtek; });
       faturaSevkeOnay(L);
