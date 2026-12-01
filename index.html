@@ -1562,6 +1562,7 @@
   details.by-nasil summary { cursor:pointer; font-size:12.5px; font-weight:600; color:var(--ink-soft); }
   details.by-nasil ol { margin:6px 0 0 18px; padding:0; font-size:12.5px; line-height:1.5; } details.by-nasil li { margin:3px 0; }
   .by-dugme { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .block.by-virgo { border-left:3px solid var(--steel); font-size:13px; line-height:1.55; }
   .block.by-kart { scroll-margin-top:80px; } .block.by-kart.flash { animation: flashbg 1.6s ease-out; }
   /* r401: Mesai gün gün (tarih + saat aralığı) */
   .mk-form { border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:12px; background:var(--surface-alt); }
@@ -2131,7 +2132,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r413</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r414</div>
     </div>
   </nav>
   <main>
@@ -2451,6 +2452,7 @@ Dikkat edilmesi gereken 2 nokta:
           <div class="helper" id="fMsg"></div>
         </div>
       </div>
+      <div class="block" id="fSevkeBlok" hidden></div>
       <div class="block">
         <div class="block-head"><h3>Fatura geçmişi</h3><button class="btn small" id="fSerbestBtn" title="Siparişe bağlı olmayan ya da özel çeşit fatura: ihracat, ihraç kayıtlı, istisna, hizmet, hurda, fiyat farkı; kalem bazında KDV">+ Yeni fatura (tüm çeşitler)</button></div>
         <div class="block-body" id="faturaListesi"></div>
@@ -7954,7 +7956,99 @@ Dikkat edilmesi gereken 2 nokta:
     if (m === (Number((state.config || {}).faturaSayac) || 0)){ bitti(); return; }
     configWrite({ faturaSayac: m }).then(bitti).catch(function(e){ toast('Sayaç kaydedilemedi: ' + dbErrMsg(e), true); });
   }
+  // ---------- r414: Resmî olmayan faturayı sevke çevir ----------
+  // (kullanıcı: "fatura kestim ama fatura olmasın, sadece sevk girelim; sevkleri sonra faturalandıracağız, resmî bir fatura yok")
+  // Şirket kuruluşundan önce "Kesildi" görünen satış faturaları resmî değildir (faturayı kesecek şirket yok). Satış Faturaları'nın üstünde listelenir.
+  // "Sevke çevir" faturayı iptal eder (silinmez, "İptal" olarak kalır; KDV'ye, alacağa, muhasebeye sayılmaz), mal sevk olarak kalır, sonra o sevkten faturalanır:
+  //  · Bağlı irsaliye / sipariş sevkiyatı faturanın malını karşılıyorsa: yalnız fatura iptal; bağlı irsaliyeler yeniden faturalanabilir olur.
+  //  · Fatura irsaliye yerine geçiyorsa (stoktan o düştü): aynı kalemlerle "Satış sevk irsaliyesi (siparişsiz)" açılır, sonra fatura iptal edilir:
+  //    irsaliye stoktan düşer, iptal faturanın düştüğünü geri koyar — stok değişmez.
+  //  · Siparişsiz ve sevkle karşılanmayan kalemler için de sevk irsaliyesi açılır (mal stoktan düşer: o güne kadar düşülmemişti).
+  //  · Siparişe bağlı, sevkiyatı girilmemiş kalem: irsaliye açılmaz (sipariş açık kalsın); fatura iptal edilir, sevkiyat Sipariş Sevkiyatları'ndan girilir.
+  //  Tahsilat bağlı, e-belge gönderilmiş ya da kilitli dönemdeki fatura çevrilmez (nedeni yazılır).
+  var SEVKE_NEDEN = 'Resmî fatura kesilmedi (şirket kuruluşundan önce) — sevk olarak kaldı, sonra faturalanacak';
+  function faturaSevkeAdaylar(){
+    var k = virgoKurulusTarihi();
+    return state.faturalar.filter(function(f){ return f.durum === 'Kesildi' && /^\d{4}-\d{2}-\d{2}/.test(f.tarih || '') && f.tarih < k; })
+      .sort(function(a, b){ return String(a.tarih).localeCompare(String(b.tarih)) || String(a.faturaNo || '').localeCompare(String(b.faturaNo || '')); });
+  }
+  function fsvKalem(k, q){ return { stokId: k.stokId || '', ad: sfUrunAdi(k), miktar: q != null ? q : Number(k.miktar) || 0, birim: k.birim || 'adet', lotNo: k.lotNo || '' }; }
+  function fsvAdetYazi(l){ return l.map(function(k){ return fmt2(k.miktar) + ' ' + (k.birim || 'adet') + ' ' + k.ad; }).join(', '); }
+  function faturaSevkPlani(f, V){
+    var tah = state.tahsilatlar.filter(function(t){ return t.faturaId === f.id; });
+    if (tah.length) return { engel: tah.length + ' tahsilat bu faturayı kapatıyor: Cari Hesap\'ta tahsilatın "Kapanan fatura" alanını boşaltın' };
+    if (f.eBelgeDurumu && f.eBelgeDurumu !== 'Gönderilmedi') return { engel: 'e-belge olarak gönderilmiş (' + f.eBelgeDurumu + '): resmî faturadır, çevrilmez' };
+    if (donemKilitli(f.tarih)) return { engel: kilitMesaji(f.tarih) };
+    var kal = (f.kalemler || []).filter(function(k){ return Number(k.miktar) > 0 && (k.stokId || k.ad); });
+    if (f.irsaliyeYerine){ var t = kal.map(function(k){ return fsvKalem(k); }); return { irs: t, not: 'İrsaliye yerine geçiyordu: aynı kalemlerle sevk irsaliyesi açılır (' + fsvAdetYazi(t) + '); stok değişmez' }; }
+    var sevk = V.gonderimler.filter(function(g){ return g.tab !== 'faturalar' && g.fat.some(function(b){ return b.f.id === f.id; }); }).map(function(g){ return g.no || '?'; });
+    var a = V.ayrik.find(function(x){ return x.f.id === f.id; }), eksik = a ? a.kalemler.filter(function(x){ return x.miktar > 1e-9; }) : [];
+    if (!eksik.length) return { irs: [], not: sevk.length ? 'Sevki var (' + sevk.join(', ') + '): yalnız fatura iptal edilir, sevk faturalanmamış olarak kalır' : 'Adetli kalemi yok: yalnız fatura iptal edilir' };
+    var eksikYazi = eksik.map(function(x){ return fmt2(x.miktar) + ' ' + x.ad; }).join(', ');
+    if (f.siparisId) return { irs: [], siparis: true, not: 'Siparişe bağlı, sevkiyatı girilmemiş (' + eksikYazi + '): fatura iptal edilir; sevkiyatı Sipariş Sevkiyatları\'ndan girin' + (sevk.length ? ' (kısmen sevkli: ' + sevk.join(', ') + ')' : '') };
+    var kalan = {}; eksik.forEach(function(x){ kalan[x.ad] = (kalan[x.ad] || 0) + x.miktar; });
+    var irs = []; kal.forEach(function(k){ var ad = sfUrunAdi(k), q = Math.min(Number(k.miktar) || 0, kalan[ad] || 0); if (q > 1e-9){ kalan[ad] -= q; irs.push(fsvKalem(k, q)); } });
+    return { irs: irs, not: (sevk.length ? 'Kısmen sevkli (' + sevk.join(', ') + '); kalan ' : 'Sevk kaydı yok: ') + fsvAdetYazi(irs) + ' için sevk irsaliyesi açılır (mal stoktan düşer)' };
+  }
+  // Tek faturayı çevirir: (gerekirse) sevk irsaliyesi → fatura iptal → faturanın stok etkisi geri → bağlı irsaliyeler serbest
+  function faturaSevkeCevir(f, p, irsNo){
+    var irsP = Promise.resolve(null);
+    if (p.irs && p.irs.length){
+      var veri = { tip: 'Satış sevk irsaliyesi (siparişsiz)', no: irsNo, tarih: f.tarih, sevkTarihi: f.tarih, sevkSaati: '', cariId: f.musteriId || '', adres: '', kaynakDepo: '', hedefDepo: '',
+        durum: 'Sevk edildi', eIrsaliye: 'Kâğıt', resmiNo: '', ettn: '', ilgiliBelge: f.faturaNo || '', kaynakFaturaId: f.id,
+        not_: 'Fatura ' + (f.faturaNo || '') + ' sevke çevrildi: resmî fatura kesilmedi, sonra faturalanacak', kalemler: p.irs };
+      irsP = kayitEkle('irsaliyeler', veri).then(function(res){ var r = Object.assign({ id: res && res.id }, veri); return irsaliyeStokUygula(r, 1).then(function(){ return r; }); });
+    }
+    return irsP.then(function(r){
+      return kayitGuncelle('faturalar', f.id, Object.assign({ durum: 'İptal', iptalNedeni: SEVKE_NEDEN, sevkeCevrildi: { tarih: todayISO(), irsaliyeId: r ? r.id || '' : '', irsaliyeNo: r ? r.no : '' } }, iptalBilgisi()))
+        .then(function(){ return belgeStokEsitle('fatura', f.id, f.faturaNo, {}, 'Fatura sevke çevrildi (stoğa geri; sevk irsaliyede)'); })
+        .then(function(){ faturaIrsaliyeleriniBirak(f.id); return r; });
+    });
+  }
+  function faturaSevkeCevirToplu(liste){
+    if (!izinVar('duzenle') || !izinVar('ekle')){ toast(izinYokMesaji(izinVar('duzenle') ? 'ekle' : 'duzenle'), true); return; }
+    var nIrs = liste.filter(function(x){ return x.p.irs.length; }).length, kb = nIrs ? nextKodBilgisi('ird') : null, i = 0, bitti = 0;
+    var on = kb ? kb.kod.slice(0, kb.kod.lastIndexOf('-') + 1) : '', bas = kb ? kb.kod.length - on.length : 0;
+    var sayacYaz = function(){ if (!kb || !i) return Promise.resolve(); var pl = {}; pl[kb.sayacKey] = kb.sira + i - 1; return configWrite(pl).catch(function(){}); };
+    var z = Promise.resolve();
+    liste.forEach(function(x){ z = z.then(function(){ var no = x.p.irs.length ? on + String(kb.sira + (i++)).padStart(bas, '0') : ''; return faturaSevkeCevir(x.f, x.p, no).then(function(){ bitti++; }); }); });
+    z.then(sayacYaz).then(function(){ toast('✓ ' + bitti + ' fatura sevke çevrildi' + (i ? '; ' + i + ' sevk irsaliyesi açıldı' : '') + '. Sevkler Özet › Sevkiyat & fatura\'da "faturalanmadı" görünür.'); })
+      .catch(function(e){ sayacYaz(); toast('Durdu (' + bitti + ' / ' + liste.length + ' fatura çevrildi): ' + dbErrMsg(e) + '. Kalanları yeniden deneyin.', true); });
+  }
+  function faturaSevkeOnay(liste){
+    if (!liste.length) return;
+    var nIrs = liste.filter(function(x){ return x.p.irs.length; }).length, sip = liste.filter(function(x){ return x.p.siparis; }).length;
+    onayIste((liste.length === 1 ? 'Fatura ' + (liste[0].f.faturaNo || '') : liste.length + ' fatura') + ' sevke çevrilsin mi?\n\n• Fatura iptal edilir (silinmez, "İptal" olarak kalır; KDV\'ye, alacağa ve muhasebeye sayılmaz).' +
+      (nIrs ? '\n• ' + nIrs + ' sevk irsaliyesi açılır (stok: irsaliye yerine geçen faturada değişmez, sevk kaydı olmayanda mal stoktan düşer).' : '') +
+      (sip ? '\n• ' + sip + ' fatura siparişe bağlı ve sevkiyatı yok: sevkiyatı Sipariş Sevkiyatları\'ndan girin.' : '') +
+      '\n• Mal sevk olarak kalır; şirket kurulunca o sevkten fatura kesilir.', 'Sevke çevir', function(){ faturaSevkeCevirToplu(liste); });
+  }
+  function faturaSevkeBlokCiz(){
+    var el = byId('fSevkeBlok'); if (!el) return;
+    var l = faturaSevkeAdaylar(); el.hidden = !l.length;
+    if (!l.length){ setHtmlIdle(el, ''); return; }
+    var V = sevkFaturaVerisi(), yetki = izinVar('duzenle') && izinVar('ekle'), P = l.map(function(f){ return { f: f, p: faturaSevkPlani(f, V) }; }), olur = P.filter(function(x){ return !x.p.engel; });
+    var tutar = function(f){ return pbFmt(belgePB(f) !== 'EUR' && f.belgeTutar ? f.belgeTutar.genelToplam : f.genelToplam, belgePB(f)); };
+    setHtmlIdle(el, '<div class="block-head"><h3>Resmî olmayan faturalar → sevk <span class="pill">' + l.length + '</span> ' +
+      infoIco('Şirket kuruluşundan (' + kvTarihTR(virgoKurulusTarihi()) + ', Tanımlar › Şirket) önce "Kesildi" görünen satış faturaları resmî değildir: faturayı kesecek şirket yok. Sevke çevrilince fatura iptal edilir (silinmez, "İptal" olarak kalır; KDV\'ye, alacağa ve muhasebeye sayılmaz), mal sevk olarak kalır ve şirket kurulunca o sevkten fatura kesilir.\n\nFatura irsaliye yerine geçiyorsa aynı kalemlerle sevk irsaliyesi açılır, stok değişmez. Sevk kaydı olmayan siparişsiz malda sevk irsaliyesi açılır (mal stoktan düşer). Siparişe bağlı ve sevkiyatı girilmemiş faturada sevkiyatı Sipariş Sevkiyatları\'ndan girin.\n\nTahsilat bağlı, e-belge gönderilmiş ya da kilitli dönemdeki fatura çevrilmez.') + '</h3>' +
+      '<div class="bh-actions">' + (yetki && olur.length > 1 ? '<button type="button" class="btn small" data-fsvhepsi="1">Hepsini sevke çevir (' + olur.length + ')</button>' : '') + '</div></div>' +
+      '<div class="block-body"><div class="helper" style="margin:0 0 8px">Şirket henüz kurulmadığı için bu ' + l.length + ' fatura resmî değil. Fatura olarak kalırlarsa KDV, cari alacak ve muhasebe kayıtlarına giriyorlar; sevke çevirince yalnız sevk olarak kalır, sonra faturalanır.</div>' +
+      '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Fatura</th><th>Tarih</th><th>Müşteri</th><th class="num">Tutar</th><th>Sevke çevrilince</th><th></th></tr></thead><tbody>' +
+      P.map(function(x){ var f = x.f;
+        return '<tr><td><span class="chip" data-git="faturalar|' + escAttr(f.id) + '" title="Faturayı aç">' + esc(f.faturaNo || '—') + '</span></td><td style="white-space:nowrap">' + esc(kvTarihTR(f.tarih)) + '</td><td>' + esc(musteriAdiById(f.musteriId) || '—') + '</td>' +
+          '<td class="num">' + esc(tutar(f)) + '</td><td style="font-size:12px">' + (x.p.engel ? '<span class="neg">Çevrilmez: ' + esc(x.p.engel) + '</span>' : esc(x.p.not)) + '</td>' +
+          '<td>' + (yetki && !x.p.engel ? '<button type="button" class="btn secondary small" data-fsvtek="' + escAttr(f.id) + '">Sevke çevir</button>' : '') + '</td></tr>'; }).join('') +
+      '</tbody></table></div></div>');
+    if (el.dataset.bagli) return; el.dataset.bagli = '1';
+    el.addEventListener('click', function(e){
+      var b = e.target.closest('[data-fsvtek], [data-fsvhepsi]'); if (!b) return; b.blur();
+      var V2 = sevkFaturaVerisi(), L = faturaSevkeAdaylar().map(function(f){ return { f: f, p: faturaSevkPlani(f, V2) }; }).filter(function(x){ return !x.p.engel; });
+      if (b.dataset.fsvtek) L = L.filter(function(x){ return x.f.id === b.dataset.fsvtek; });
+      faturaSevkeOnay(L);
+    });
+  }
   function renderFaturaListesi(){
+    try { faturaSevkeBlokCiz(); } catch(e){ renderHatasi('sevke çevrilecek faturalar', e); } // r414
     var wrap = document.getElementById('faturaListesi');
     if (state.faturalar.length === 0){ wrap.innerHTML = '<div class="empty">Henüz fatura oluşturulmadı</div>'; return; }
     var iadeKaynak = sekmeIzinli('satisiade') ? iadeIrsaliyeleri() : null; // "↩ İade al": faturaya bağlı satış irsaliyesi varsa
@@ -17331,6 +17425,12 @@ Dikkat edilmesi gereken 2 nokta:
     { ad: 'SGK primleri', hesap: '361', gun: function(ay){ return muhAySonu(muhAyEkle(ay, 1)); } },
     { ad: 'Geçici vergi', hesap: '193', gun: function(ay){ return muhAyEkle(ay, 2) + '-17'; } }
   ];
+  // r414 (kullanıcı: "şirket henüz kurulmadı, faturalar resmî olarak kesilmedi, personel Virgo'nun SGK'sında"): şirket kuruluşundan önceki aylarda
+  // iş Virgo Hidrolik üzerinden yürür; işveren ve fatura kesen Virgo, KDV / muhtasar / SGK / geçici vergi Virgo'nun beyannamesinde. Şirketin o aylar
+  // için vergi / SGK yükümlülüğü yoktur: Vergi & SGK borçları, Takvim, Uyarılar (muhasebe uyarıları dahil), Onayınızı bekleyen işler ve Beyan rehberi
+  // bu ayları atlar (ödeme girilmiş ay görünür). Kuruluş tarihi Tanımlar › Şirket › Vergi ve mevzuat'ta (boşsa plan varsayılanı 01.01.2028).
+  function sirketKurulusAy(){ return String(virgoKurulusTarihi() || '').slice(0, 7); }
+  function sirketYukumlu(ay){ var k = sirketKurulusAy(); return !/^\d{4}-\d{2}$/.test(k) || String(ay || '').slice(0, 7) >= k; }
   function vergiOdemeleri(){ return (state.tanimKayitlari||[]).filter(function(t){ return t.tur === 'vergiOdeme'; }); }
   function vergiDonemAdi(v){ return v.kalem === 'Geçici vergi' ? (Number(String(v.donem).slice(5, 7)) / 3) + '. dönem ' + String(v.donem).slice(0, 4) : muhAyAdi(v.donem || '0000-01'); }
   function vergiStopaj(ay){
@@ -17355,7 +17455,7 @@ Dikkat edilmesi gereken 2 nokta:
   }
   // Son 12 ayın borç tablosu (yalnız tutarı ya da ödemesi olanlar)
   function vergiBorclari(){
-    var refs = [muhTumFisler(), state.tanimKayitlari, state.alisFaturalari], c = _vergiCache;
+    var refs = [muhTumFisler(), state.tanimKayitlari, state.alisFaturalari, state.config], c = _vergiCache;
     if (c.refs && refs.every(function(r, i){ return r === c.refs[i]; }) && c.gun === todayISO()) return c.l;
     var l = [], od = vergiOdemeleri(), bu = todayISO().slice(0, 7);
     for (var i = 12; i >= 1; i--){
@@ -17363,6 +17463,7 @@ Dikkat edilmesi gereken 2 nokta:
       VERGI_KALEMLER.forEach(function(k){
         var t = vergiTahakkuk(k.ad, ay), o = muhR2(toplamla(od.filter(function(x){ return x.kalem === k.ad && x.donem === ay; }), function(x){ return x.tutar; }));
         if (t < 0.005 && o < 0.005) return;
+        if (o < 0.005 && !sirketYukumlu(ay)) return; // r414: kuruluştan önce şirketin borcu yok (Virgo'nun beyannamesinde)
         l.push({ kalem: k.ad, ay: ay, son: k.gun(ay), tahakkuk: t, odenen: o, kalan: muhR2(t - o) });
       });
     }
@@ -17433,6 +17534,7 @@ Dikkat edilmesi gereken 2 nokta:
             '<td class="num ' + (x.kalan >= 0.01 ? 'neg' : (x.kalan <= -0.01 ? '' : 'pos')) + '">' + (Math.abs(x.kalan) < 0.01 ? '✓' : muhTutar(x.kalan)) + '</td>' +
             '<td>' + (x.kalan >= 0.01 ? '<button class="btn small" data-vergiode="' + escAttr(x.kalem) + '|' + x.ay + '|' + x.kalan + '">Öde</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table>' : '<div class="empty">Son 12 ayda vergi / SGK borcu görünmüyor.</div>') +
+      (sirketKurulusAy() > muhAyEkle(todayISO().slice(0, 7), -12) ? '<div class="helper" style="margin-top:8px">Şirket kuruluşundan (' + esc(kvTarihTR(virgoKurulusTarihi())) + ') önceki aylar listede yok: o dönemin vergi ve SGK\'sı Virgo Hidrolik\'in beyannamesinde. Tarih Tanımlar › Şirket\'te.</div>' : '') +
       (uyari.length ? '<div class="neg" style="margin-top:8px">KDV mahsup fişi yapılmamış ay: ' + uyari.map(esc).join(', ') + '. Ödemeden önce Dönem Sonu İşlemleri\'nde KDV mahsubunu yapın (yoksa 360 hesabı ters bakiye verir).</div>' : '') +
       '</div></div>';
   }
@@ -17517,7 +17619,8 @@ Dikkat edilmesi gereken 2 nokta:
   function onayIsleri(){
     var l = [], bu = thisMonthKey(), bugun = todayISO(), kapali = onayKapaliListe(), aylar = [];
     for (var i = ONAY_AY_GERI; i >= 1; i--) aylar.push(muhAyEkle(bu, -i));
-    var bordroAylar = aylar.slice(); if (tarihEkle(bugun, 3) > muhAySonu(bu)) bordroAylar.push(bu); // bu ayın bordrosu ayın son 3 gününde hazırlanır
+    aylar = aylar.filter(sirketYukumlu); // r414: kuruluştan önce bordro ve vergiler Virgo'nun
+    var bordroAylar = aylar.slice(); if (tarihEkle(bugun, 3) > muhAySonu(bu) && sirketYukumlu(bu)) bordroAylar.push(bu); // bu ayın bordrosu ayın son 3 gününde hazırlanır
     var bekleyenBordro = {};
     if (sekmeIzinli('bordro')){
       bordroAylar.forEach(function(ay){
@@ -17852,6 +17955,7 @@ Dikkat edilmesi gereken 2 nokta:
     var vergiGit = function(k){ return sekmeIzinli('beyan') ? 'beyan' : vergiSayfa ? 'vergiodeme' : (k === 'kdv' || k === 'kdv2') && maliyetGorur() ? 'ozkdv' : (k === 'muhtasar' || k === 'sgk') && sekmeIzinli('bordro') ? 'bordro' : ''; };
     var vergi = function(k, kalem, p, son){
       if (!vergiGor || !ac[k] || !icinde(son)) return;
+      if (!sirketYukumlu(p) && odenen(kalem, p) < 0.005) return; // r414: kuruluştan önce Virgo'nun
       var t = p <= bu ? vergiTahakkuk(kalem, p) : 0, o = odenen(kalem, p), kalan = muhR2(t - o);
       if (k === 'kdv2' && t < 0.005 && o < 0.005) return;
       if (son < A.baslangic && kalan < 0.01) return;
@@ -17874,7 +17978,7 @@ Dikkat edilmesi gereken 2 nokta:
       // ay sonu kayıtları: ertesi ayın 15'i (yalnız biten ya da süren aylar)
       var kSon = s1 + '-15';
       if (p <= bu && icinde(kSon) && kSon >= A.baslangic){
-        if (ac.bordro && sekmeIzinli('bordro')){
+        if (ac.bordro && sekmeIzinli('bordro') && sirketYukumlu(p)){ // r414: kuruluştan önce bordro Virgo'nun
           var kisi = (state.personel || []).filter(function(x){ return KV_MODEL.kistOran(p, x.iseGiris, x.istenCikis, 0) > 0 && (personelNetTL(x) > 0 || personelIsverenTL(x) > 0); }).length;
           var bGir = bordrolar().some(function(b){ return b.ay === p; }), mGir = (state.giderler || []).some(function(g){ return g.tur === 'Maaş' && ayda(g, p) && !ozetBordroylaCakisir(g, ozetBordroIlkAy()); });
           if (kisi || bGir) ekle({ anahtar: 'bordro:' + p, seri: 'bordro', tarih: kSon, baslik: tur.bordro.ad, donem: muhAyAdi(p), tab: 'bordro',
@@ -17890,18 +17994,18 @@ Dikkat edilmesi gereken 2 nokta:
         }
       }
       // muhasebe: KDV mahsubu (KDV son günü), e-Defter beratı (4. ayın 14'ü)
-      if (ac.kdvmahsup && p <= bu && icinde(kdvSon) && kdvSon >= A.baslangic && sekmeIzinli('donemsonu')){
+      if (ac.kdvmahsup && sirketYukumlu(p) && p <= bu && icinde(kdvSon) && kdvSon >= A.baslangic && sekmeIzinli('donemsonu')){
         if (!kdvAylar){ kdvAylar = {}; muhKdvAylar(bu).forEach(function(x){ if (x.I > 0.004 || x.H > 0.004) kdvAylar[x.ay] = 1; }); }
         if (kdvAylar[p]){ var mf = !!muhKaynakFisi('kdv:' + p); ekle({ anahtar: 'kdvmahsup:' + p, seri: 'kdvmahsup', tarih: kdvSon, baslik: tur.kdvmahsup.ad, donem: muhAyAdi(p), tab: 'donemsonu', oto: mf ? { yapildi: true, not: 'mahsup fişi yapıldı' } : null }); }
       }
       var brSon = muhBeratSonGun(p);
-      if (ac.berat && p < bu && icinde(brSon) && brSon >= A.baslangic && sekmeIzinli('edefter')){
+      if (ac.berat && sirketYukumlu(p) && p < bu && icinde(brSon) && brSon >= A.baslangic && sekmeIzinli('edefter')){
         if (!fisAy){ fisAy = {}; muhTumFisler().forEach(function(f){ fisAy[String(f.tarih || '').slice(0, 7)] = 1; }); }
         if (fisAy[p]){ var br = muhEdefterDurum()[p]; ekle({ anahtar: 'berat:' + p, seri: 'berat', tarih: brSon, baslik: tur.berat.ad, donem: muhAyAdi(p), tab: 'edefter', oto: br ? { yapildi: true, not: 'berat alındı' } : null }); }
       }
     }
     // Kurumlar vergisi: önceki yılın beyannamesi 30 Nisan
-    if (ac.kurumlar && vergiGor) for (var y = Number(bas.slice(0, 4)) - 1; y <= Number(bit.slice(0, 4)) - 1; y++){
+    if (ac.kurumlar && vergiGor) for (var y = Math.max(Number(bas.slice(0, 4)) - 1, Number(sirketKurulusAy().slice(0, 4)) || 0); y <= Number(bit.slice(0, 4)) - 1; y++){
       var kv = takvimIsGunu((y + 1) + '-04-30');
       if (icinde(kv) && kv >= A.baslangic) ekle({ anahtar: 'kurumlar:' + y, seri: 'kurumlar', tarih: kv, baslik: tur.kurumlar.ad, donem: y + ' yılı', git: vergiSayfa ? 'vergiodeme' : '', alt: 'yıllık beyanname ve ödeme' });
     }
@@ -18157,7 +18261,7 @@ Dikkat edilmesi gereken 2 nokta:
   function byGit(tab, ad, id){ return sekmeIzinli(tab) || tab === 'ozkdv' ? '<button type="button" class="btn secondary small" data-bygit="' + escAttr(tab + '|' + (id || '')) + '">' + esc(ad) + '</button>' : ''; }
   function byVergiDugme(){ return byGit('vergiodeme', 'Vergi & SGK Ödemeleri › Öde'); }
   // --- Kartlar ---
-  function byBordroKart(ay, PT){
+  function byBordroKart(ay, PT, virgo){
     var bu = todayISO().slice(0, 7), P = kvParam(), MH = aylikMesaiHarita(), son = muhAyEkle(ay, 1) + '-15', b = bordrolar().find(function(x){ return x.ay === ay; });
     var kisiler = (state.personel || []).filter(function(p){ return KV_MODEL.kistOran(ay, p.iseGiris, p.istenCikis, 0) > 0; });
     var T = { hak: 0, avans: 0, mesai: 0 };
@@ -18170,6 +18274,15 @@ Dikkat edilmesi gereken 2 nokta:
     var tablo = '<div class="by-kisi-wrap"><table class="by-tablo by-kisi"><thead><tr><th>Personel</th><th class="num">Gün</th><th>Eksik gün / saat</th><th class="num">Mesai (sa)</th><th class="num">Avans</th><th class="num">Hak edilen net</th></tr></thead><tbody>' + satir +
       '<tr class="by-top"><td>Toplam · ' + kisiler.length + ' kişi</td><td></td><td></td><td class="num">' + (T.mesai ? fmt2(T.mesai) : '-') + '</td><td class="num">' + (T.avans ? byTl(T.avans) : '-') + '</td><td class="num">' + byTl(T.hak) + '</td></tr></tbody></table></div>';
     var K = [];
+    if (virgo){ // r414: kuruluştan önce işveren Virgo Hidrolik
+      if (PT.maassiz.length) K.push(byKontrol('uyari', 'Net maaşı girilmemiş: ' + esc(PT.maassiz.join(', ')) + ' (Tanımlar › Personel).'));
+      if (PT.giren.length || PT.cikan.length) K.push(byKontrol('bilgi', [PT.giren.length ? 'İşe giren: ' + esc(PT.giren.join(', ')) : '', PT.cikan.length ? 'Ayrılan: ' + esc(PT.cikan.join(', ')) : ''].filter(Boolean).join(' · ') + '. Giriş / çıkış bildirgesini Virgo\'nun müşaviri verir.'));
+      K.push(byKontrol('bilgi', 'İşveren Virgo Hidrolik: bordroyu, SGK ve muhtasarı Virgo\'nun müşaviri hazırlar. Bu tablo ona gidecek bilgilerdir; programa Bordro Özeti girilmez.'));
+      return { k: 'bordro', tek: true, baslik: 'Bordro — Virgo\'nun müşavirine gidecek bilgiler', donem: muhAyAdi(ay), durum: { c: 'ok', y: 'Virgo Hidrolik' }, tablo: tablo, kontrol: K,
+        ozet: [byOzetParca('Çalışan', kisiler.length + ' kişi'), T.mesai ? byOzetParca('Mesai', fmt2(T.mesai) + ' sa') : '', T.avans ? byOzetParca('Avans', byTl(T.avans)) : '', byOzetParca('Hak edilen net', byTl(T.hak))],
+        nasil: ['Ay bitince tablodakileri (gelmediği günler ve nedeni, fazla mesai, avanslar, işe giriş / çıkış) Virgo Hidrolik\'in müşavirine iletin.', 'Şirket kurulunca (Tanımlar › Şirket › kuruluş tarihi) bordro, SGK ve muhtasar bu sayfada şirketin işi olarak görünür.'],
+        dugme: [byGit('puantaj', 'İK & İzin')] };
+    }
     if (PT.giren.length) K.push(byKontrol('bilgi', 'İşe giren: ' + esc(PT.giren.join(', ')) + '. SGK işe giriş bildirgesi işe başlamadan önce verilmiş olmalı; müşavire teyit ettirin.'));
     if (PT.cikan.length) K.push(byKontrol('bilgi', 'İşten ayrılan: ' + esc(PT.cikan.join(', ')) + '. Çıkış bildirgesi 10 gün içinde; kıdem / ihbar / kalan izin ücreti bordroya girer.'));
     if (PT.maassiz.length) K.push(byKontrol('uyari', 'Net maaşı girilmemiş: ' + esc(PT.maassiz.join(', ')) + ' (Tanımlar › Personel). Bu kişiler tahmine girmedi.'));
@@ -18301,6 +18414,7 @@ Dikkat edilmesi gereken 2 nokta:
   function beyanKartlari(ay){
     _byOnay = {}; try { onayIsleri().forEach(function(x){ _byOnay[x.id] = 1; }); } catch(e){}
     var PT = beyanPersonelAy(ay), l = [];
+    if (!sirketYukumlu(ay)) return maliyetGorur() && PT.kisi ? [byBordroKart(ay, PT, true)] : []; // r414: kuruluştan önce yükümlülükler Virgo'nun
     if (maliyetGorur() && (PT.kisi || bordrolar().some(function(b){ return b.ay === ay; }))) l.push(byBordroKart(ay, PT));
     l.push(byMuhtasarKart(ay, PT), byKdvKart(ay));
     if (vergiTahakkuk(BY_KALEM.kdv2, ay) > 0.004 || beyanOdenen(BY_KALEM.kdv2, ay).tutar > 0.004) l.push(byKdv2Kart(ay));
@@ -18315,11 +18429,13 @@ Dikkat edilmesi gereken 2 nokta:
     if (ay < muhAyEkle(bu, -12)) sec.unshift('<option value="' + ay + '" selected>' + esc(muhAyAdi(ay)) + '</option>');
     var ozet = [say('hata') ? '<span class="by-durum hata">' + say('hata') + ' gecikti / hatalı</span>' : '', say('uyari') ? '<span class="by-durum uyari">' + say('uyari') + ' kontrol edin</span>' : '',
       say('bekliyor') ? '<span class="by-durum bekliyor">' + say('bekliyor') + ' bekliyor</span>' : '', say('ok') ? '<span class="by-durum ok">' + say('ok') + ' tamam</span>' : ''].filter(Boolean).join(' ');
+    var oncesi = !sirketYukumlu(ay) ? '<div class="block by-virgo"><div class="block-body"><b>' + esc(muhAyAdi(ay)) + ' şirket kuruluşundan (' + esc(kvTarihTR(virgoKurulusTarihi())) + ') önce:</b> iş Virgo Hidrolik üzerinden yürüyor. İşveren ve fatura kesen Virgo; bu ayın KDV, muhtasar, SGK ve geçici vergisi Virgo\'nun beyannamesinde, Virgo\'nun müşaviri verir. <b>Şirketin bu ay için yapacağı bir vergi / SGK işi yok.</b> Kuruluş tarihi Tanımlar › Şirket › Vergi ve mevzuat\'ta; şirket kurulunca o tarihi yazın.' +
+      (faturaSevkeAdaylar().length && sekmeIzinli('faturalar') ? '<div style="margin-top:8px">Programda kuruluştan önce kesilmiş görünen ' + faturaSevkeAdaylar().length + ' satış faturası var; resmî olmadıkları için <a href="#" data-bygit-link="faturalar">Satış Faturaları</a>\'nda sevke çevirebilirsiniz.</div>' : '') + '</div></div>' : '';
     return '<div class="by-ust"><button type="button" class="btn secondary small" data-byay="-1" aria-label="Önceki ay">‹</button>' +
       '<label class="muted" style="font-size:12.5px">Dönem <select id="byAySec">' + sec.join('') + '</select></label>' +
       '<button type="button" class="btn secondary small" data-byay="1" aria-label="Sonraki ay"' + (ay >= bu ? ' disabled' : '') + '>›</button><span class="by-ust-ozet">' + ozet + '</span></div>' +
-      '<div class="helper" style="margin:0 0 12px">' + esc(muhAyAdi(ay)) + ' döneminin beyan ve ödemeleri ' + esc(muhAyAdi(muhAyEkle(ay, 1))) + ' ayında yapılır. "Olması gereken" tutarlar programdaki kayıtlardan hesaplanır (Vergi & SGK Ödemeleri\'yle aynı); kesin tutar müşavirin tahakkuk fişidir. Fark çıkarsa kontroller nedenini gösterir.</div>' +
-      l.map(byKartHtml).join('');
+      (!sirketYukumlu(ay) ? '' : '<div class="helper" style="margin:0 0 12px">' + esc(muhAyAdi(ay)) + ' döneminin beyan ve ödemeleri ' + esc(muhAyAdi(muhAyEkle(ay, 1))) + ' ayında yapılır. "Olması gereken" tutarlar programdaki kayıtlardan hesaplanır (Vergi & SGK Ödemeleri\'yle aynı); kesin tutar müşavirin tahakkuk fişidir. Fark çıkarsa kontroller nedenini gösterir.</div>') +
+      oncesi + l.map(byKartHtml).join('');
   }
   function renderBeyan(){
     var host = byId('beyanIcerik'); if (!host) return;
@@ -18331,6 +18447,7 @@ Dikkat edilmesi gereken 2 nokta:
     host.addEventListener('click', function(e){
       var t = e.target, od = t.closest('button, a'); if (od && od.blur) od.blur();
       var a = t.closest('[data-byay]'); if (a && !a.disabled){ _byAy = muhAyEkle(_byAy, Number(a.dataset.byay)); if (_byAy > todayISO().slice(0, 7)) _byAy = todayISO().slice(0, 7); renderBeyan(); return; }
+      var gl = t.closest('[data-bygit-link]'); if (gl){ e.preventDefault(); gitSekme(gl.dataset.bygitLink); return; }
       var g = t.closest('[data-bygit]'); if (g){ var p = g.dataset.bygit.split('|'); if (p[0] === 'ozkdv'){ ozetDetay('kdv'); return; } if (p[1]) gitKayit(p[0], p[1]); else gitSekme(p[0]); }
     });
     host.addEventListener('change', function(e){ if (e.target.id === 'byAySec' && /^\d{4}-\d{2}$/.test(e.target.value)){ _byAy = e.target.value; e.target.blur(); renderBeyan(); } });
@@ -23587,15 +23704,17 @@ Dikkat edilmesi gereken 2 nokta:
   // Ay ay devreden KDV: ilk hareketli aydan itibaren. r375: bütün aylar liste olarak (Özet › KDV kartı da kullanır)
   var _muhKdvAylar = null;
   function muhKdvAylar(sonAy){
-    var fl = muhTumFisler(); if (_muhKdvAylar && _muhKdvAylar.fl === fl && _muhKdvAylar.ay === sonAy) return _muhKdvAylar.l;
+    var fl = muhTumFisler(); if (_muhKdvAylar && _muhKdvAylar.fl === fl && _muhKdvAylar.ay === sonAy && _muhKdvAylar.kur === sirketKurulusAy()) return _muhKdvAylar.l;
     var ilk = null; fl.some(function(f){ if (!muhKdvFisiMi(f) && f.satirlar.some(function(s){ return /^[13]91/.test(s.hesap); })){ ilk = f.tarih.slice(0, 7); return true; } return false; });
     var devreden = 0, l = [];
+    var kurAy = sirketKurulusAy(); // r414: şirketin KDV'si kuruluş ayında sıfırdan başlar (önceki aylar Virgo'nun; devredeni şirkete geçmez)
     if (ilk && ilk <= sonAy) for (var a = ilk; a <= sonAy; a = muhAyEkle(a, 1)){
+      if (a === kurAy) devreden = 0;
       var k = muhKdvAy(a), net = muhR2(k.H - k.I - devreden);
       var s = Object.assign(k, { ay: a, devreden: muhR2(devreden), odenecek: net > 0 ? net : 0, sonrakiDevreden: net < 0 ? -net : 0 });
       l.push(s); devreden = s.sonrakiDevreden;
     }
-    _muhKdvAylar = { fl: fl, ay: sonAy, l: l };
+    _muhKdvAylar = { fl: fl, ay: sonAy, kur: kurAy, l: l };
     return l;
   }
   function muhKdvDonem(ay){
@@ -24504,13 +24623,14 @@ Dikkat edilmesi gereken 2 nokta:
     (state.muhasebeFisleri || []).forEach(function(d){ var f = muhElleFis(d); var b = toplamla(f.satirlar, function(s){ return s.borc; }), a = toplamla(f.satirlar, function(s){ return s.alacak; }); if (Math.abs(b - a) >= 0.01) ekle('kritik', 'Dengesiz muhasebe fişi: ' + (d.no || '') + ' (' + kvTarihTR(d.tarih) + ') borç ₺' + muhTutar(b) + ' ≠ alacak ₺' + muhTutar(a), 'muhfis', d.id); });
     if (gun >= 18 && gun <= 28){
       var k = muhKdvAy(gecenAy);
-      if ((k.H || k.I) && !muhKaynakFisi('kdv:' + gecenAy)){ var d2 = muhKdvDonem(gecenAy); ekle(gun >= 25 ? 'kritik' : 'uyari', 'KDV beyannamesi son gün ' + kvTarihTR(bugun.slice(0, 7) + '-28') + ': ' + muhAyAdi(gecenAy) + ' ' + (d2.odenecek ? 'ödenecek KDV ₺' + muhTutar(d2.odenecek) : 'devreden KDV ₺' + muhTutar(d2.sonrakiDevreden)) + ' (mahsup fişi yok)', 'kdvbeyan', ''); }
+      if ((k.H || k.I) && sirketYukumlu(gecenAy) && !muhKaynakFisi('kdv:' + gecenAy)){ var d2 = muhKdvDonem(gecenAy); ekle(gun >= 25 ? 'kritik' : 'uyari', 'KDV beyannamesi son gün ' + kvTarihTR(bugun.slice(0, 7) + '-28') + ': ' + muhAyAdi(gecenAy) + ' ' + (d2.odenecek ? 'ödenecek KDV ₺' + muhTutar(d2.odenecek) : 'devreden KDV ₺' + muhTutar(d2.sonrakiDevreden)) + ' (mahsup fişi yok)', 'kdvbeyan', ''); }
     }
     // VUK 231/5: fatura malın tesliminden itibaren 7 gün içinde düzenlenir
     state.siparisler.forEach(function(sp){
       var q = toplamla(siparisFaturaKalemleri(sp, 'sevk'), function(x){ return x.q; }); if (q <= 0.0001) return;
       var sonFtr = state.faturalar.filter(function(f){ return f.siparisId === sp.id && f.durum === 'Kesildi'; }).map(function(f){ return f.tarih || ''; }).sort().pop() || '';
       var irs = state.sevkiyatlar.filter(function(i){ return i.siparisId === sp.id && i.durum !== 'İptal' && (i.tarih || '') > sonFtr; }).sort(function(a, b){ return (a.tarih || '').localeCompare(b.tarih || ''); })[0];
+      if (irs && !sirketYukumlu(irs.tarih)) return; // r414: kuruluştan önce fatura Virgo'nun
       if (irs && gunFarki(irs.tarih, bugun) > 7) ekle('kritik', 'Faturası kesilmemiş sevkiyat: ' + irs.irsaliyeNo + ' · ' + musteriAdiById(sp.musteriId) + ' (' + gunFarki(irs.tarih, bugun) + ' gün; VUK 231: teslimden itibaren 7 gün içinde fatura)', 'faturalar', '');
       else if (irs && gunFarki(irs.tarih, bugun) >= 5) ekle('uyari', 'Fatura süresi doluyor: ' + irs.irsaliyeNo + ' · ' + musteriAdiById(sp.musteriId) + ' (sevk ' + kvTarihTR(irs.tarih) + ', son gün ' + kvTarihTR(tarihEkle(irs.tarih, 7)) + ')', 'faturalar', '');
     });
@@ -24519,17 +24639,17 @@ Dikkat edilmesi gereken 2 nokta:
     var kesin = muhKesinAylar();
     Object.keys(kesin).forEach(function(ka){ var sp = muhSapma(ka); if (sp && sp.length) ekle('kritik', muhAyAdi(ka) + ' kesinleştikten sonra belgeler değişti (' + sp.length + ' hesapta fark) — açık bir aya düzeltme fişi girin', 'edefter', ''); });
     for (var j = 1; j <= 4; j++){
-      var ka = muhAyEkle(bugun.slice(0, 7), -j); if (kesin[ka]) continue;
+      var ka = muhAyEkle(bugun.slice(0, 7), -j); if (kesin[ka] || !sirketYukumlu(ka)) continue;
       var sinir = tarihEkle(muhAySonu(ka), 45);
       if (!muhCanliFisler().some(function(f){ return f.tarih.slice(0, 7) === ka; })) continue;
       if (sinir < bugun) ekle('uyari', muhAyAdi(ka) + ' kayıtları 45 günü geçti (VUK 219) — e-Defter sayfasından ayı kesinleştirin', 'edefter', '');
       else if (sinir <= tarihEkle(bugun, 10)) ekle('bilgi', muhAyAdi(ka) + ' en geç ' + kvTarihTR(sinir) + ' kesinleştirilmeli (VUK 219, 45 gün)', 'edefter', '');
     }
-    [gecenAy, muhAyEkle(gecenAy, -1)].forEach(function(ka){ var n = kfOneri(ka).filter(function(g){ return Math.abs(g.eksik) >= 0.01; }).length; if (n) ekle('uyari', muhAyAdi(ka) + ': ' + n + ' kur farkı faturası oluşturulmadı', 'kurfarki', ''); });
+    [gecenAy, muhAyEkle(gecenAy, -1)].filter(sirketYukumlu).forEach(function(ka){ var n = kfOneri(ka).filter(function(g){ return Math.abs(g.eksik) >= 0.01; }).length; if (n) ekle('uyari', muhAyAdi(ka) + ': ' + n + ' kur farkı faturası oluşturulmadı', 'kurfarki', ''); });
     var durum = muhEdefterDurum();
     for (var i = 2; i <= 6; i++){
       var ay = muhAyEkle(bugun.slice(0, 7), -i), son = muhBeratSonGun(ay);
-      if (durum[ay] || son < tarihEkle(bugun, -60)) continue;
+      if (durum[ay] || son < tarihEkle(bugun, -60) || !sirketYukumlu(ay)) continue;
       if (!muhTumFisler().some(function(f){ return f.tarih.slice(0, 7) === ay; })) continue;
       if (son < bugun) ekle('kritik', 'e-Defter beratı süresi geçti: ' + muhAyAdi(ay) + ' (son gün ' + kvTarihTR(son) + ')', 'edefter', '');
       else if (son <= tarihEkle(bugun, 20)) ekle('uyari', 'e-Defter beratı son gün ' + kvTarihTR(son) + ': ' + muhAyAdi(ay), 'edefter', '');
@@ -26036,8 +26156,9 @@ Dikkat edilmesi gereken 2 nokta:
       ['cumartesiZam', 'Cumartesi mesai zammı', 'num', '%'],
       ['pazarZam', 'Pazar mesai zammı', 'num', '%'], ['imalatTesvik', 'İmalat SGK 5 puan teşviki', 'bool', ''],
       ['asgariDestek', 'Asgari ücret desteği', 'num', '₺/kişi/ay'], ['asgariDestekSonYil', 'Asgari ücret desteği son yılı', 'num', 'yıl']], 'sirketPersonel'],
-    ['Vergi ve mevzuat', 'Yasal oranlar; mevzuat değişince güncelleyin.', [
-      ['asgariBrut', 'Asgari ücret (brüt)', 'num', '₺/ay'], ['kdvOrani', 'KDV', 'num', '%'], ['kvOrani', 'Kurumlar vergisi', 'num', '%']], 'sirketVergi']
+    ['Vergi ve mevzuat', 'Yasal oranlar; mevzuat değişince güncelleyin.\n\nŞirket kuruluş tarihi: bundan önceki aylarda iş Virgo Hidrolik üzerinden yürür (işveren ve fatura kesen Virgo); o ayların KDV, muhtasar, SGK, geçici vergi uyarısı, onayı ve borcu çıkmaz. Şirket kurulunca vergi dairesine kayıt (işe başlama) tarihini yazın.', [
+      ['asgariBrut', 'Asgari ücret (brüt)', 'num', '₺/ay'], ['kdvOrani', 'KDV', 'num', '%'], ['kvOrani', 'Kurumlar vergisi', 'num', '%'],
+      ['kurulusTarihi', 'Şirket kuruluş tarihi', 'date', 'vergi / SGK başlangıcı']], 'sirketVergi']
   ];
   var SIRKET_ANAHTAR = []; SIRKET_ALANLAR.forEach(function(g){ g[2].forEach(function(f){ SIRKET_ANAHTAR.push(f[0]); }); });
   function sirketDeger(k){ var s = (state.config && state.config.sirket) || {}; var v = s[k]; return (v === undefined || v === null || v === '') ? undefined : v; }
@@ -26057,6 +26178,7 @@ Dikkat edilmesi gereken 2 nokta:
           g[2].map(function(f){
             var v = sirketDeger(f[0]); if (v === undefined) v = sirketOneri(f[0]);
             var inp = f[2] === 'bool' ? '<select data-sirket="' + f[0] + '" data-tip="bool"><option value="1"' + (v ? ' selected' : '') + '>Evet</option><option value="0"' + (!v ? ' selected' : '') + '>Hayır</option></select>'
+              : f[2] === 'date' ? '<input type="date" data-sirket="' + f[0] + '" data-tip="date" value="' + escAttr(/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '') + '">' // r414
               : '<input type="number" step="any" min="0" data-sirket="' + f[0] + '" value="' + escAttr(v == null ? '' : v) + '"' + (/^₺/.test(f[3]) ? ' data-para="TRY"' : '') + '>';
             return '<div class="field"><label>' + esc(f[1]) + (f[3] && f[2] !== 'bool' ? ' <span class="muted">(' + esc(f[3]) + ')</span>' : '') + '</label>' + inp + (f[2] === 'bool' && f[3] ? '<div class="muted" style="font-size:11px">' + esc(f[3]) + '</div>' : '') + '</div>';
           }).join('') + '</div></div></div>';
@@ -26064,7 +26186,7 @@ Dikkat edilmesi gereken 2 nokta:
     // öneriyle dolan alanlar henüz kayıtlı değil: kaydet düğmesi açık gelsin
     if (bos && typeof tanimDurumCiz === 'function'){ TANIM_KIRLI.sirket = true; tanimDurumCiz(); }
   }
-  function sirketFormDeger(k){ var el = document.querySelector('#panel-tanimlar [data-sirket="' + k + '"]'); if (!el) return sirketDeger(k); return el.dataset.tip === 'bool' ? el.value === '1' : (Number(el.value) || 0); }
+  function sirketFormDeger(k){ var el = document.querySelector('#panel-tanimlar [data-sirket="' + k + '"]'); if (!el) return sirketDeger(k); return el.dataset.tip === 'bool' ? el.value === '1' : el.dataset.tip === 'date' ? (/^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : '') : (Number(el.value) || 0); }
   function sirketKayitVerisi(){
     var o = Object.assign({}, (state.config && state.config.sirket) || {}); SIRKET_ANAHTAR.forEach(function(k){ o[k] = sirketFormDeger(k); });
     return { sirket: o };
