@@ -322,6 +322,16 @@
   .row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
   .empty { color: var(--ink-soft); font-size: 12.5px; padding: 14px 0; text-align:center; }
   .pill { display:inline-block; padding: 2px 7px; border-radius: 2px; font-size: 11px; background: var(--steel-soft); color: var(--steel); }
+  /* r412: Özet › Onayınızı bekleyen işler */
+  .onay-blok { border-left: 3px solid var(--warn-strong, #c77700); }
+  .onay-tablo td { vertical-align: top; }
+  .onay-yakin { color: var(--warn-strong, #c77700); font-weight: 600; }
+  .onay-ozet { display:flex; flex-wrap:wrap; gap:6px 18px; margin: 0 0 10px; font-size: 13px; }
+  .onay-neden { margin: 4px 0 12px; padding-left: 20px; line-height: 1.6; font-size: 13px; }
+  .onay-neden li { margin-bottom: 4px; }
+  .onay-h4 { margin: 14px 0 2px; font-size: 13px; }
+  .onay-alanlar { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 12px; margin: 10px 0 4px; padding: 10px; background: var(--steel-soft); border-radius: 4px; }
+  .onay-alanlar label { display:flex; flex-direction:column; gap:3px; font-size: 12px; margin:0; }
   .navlabel { font-size: 12px; font-weight: 600; color: var(--side-muted); padding: 12px 10px 3px 10px; }
   .navlabel:first-of-type { padding-top: 4px; }
   .badge-taslak { color: var(--ink-soft); }
@@ -2121,7 +2131,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r411</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r413</div>
     </div>
   </nav>
   <main>
@@ -2144,6 +2154,7 @@
       <!-- r391: düzen modu çubuğu ve bölümler. Bölümlerin yeri m25_ozet_duzen.js'te (ozetDuzenUygula): sıralı liste, tam / sol / sağ -->
       <div class="oz-duzen-cubuk" id="ozetDuzenCubuk" hidden><span>Bölümleri oklarla taşıyın: <b>↑ ↓</b> sıra, <b>← →</b> sol / sağ sütun, <b>⇔</b> tam genişlik; <b>Gizle</b> ile kaldırın. Ayar sizin için, bu tarayıcıda saklanır.</span><span class="oz-duzen-cubuk-btn"><button type="button" class="btn secondary small" data-ozduzen="sifirla">Varsayılana dön</button><button type="button" class="btn small" data-ozduzen="bitir">✓ Bitti</button></span></div>
       <div id="ozetAlan">
+      <div class="block onay-blok" id="ozetOnay" hidden></div>
       <div class="block ozet-serit" id="ozetDonemSerit"><div class="block-body" id="ozetDonemSeritIc"></div></div>
       <div class="cards ozet-kpi" id="ozetCards"></div>
       <div class="block" id="ozetMakineler">
@@ -5084,6 +5095,16 @@ Dikkat edilmesi gereken 2 nokta:
     Promise.all(l.map(function(v){ var tl = muhR2(virgoUrunPb(v) === '₺' ? Number(v.fiyat) : Number(v.fiyat) * kur); return kayitGuncelle('stok', v.stokId, { fasonUcretTl: tl }); }))
       .then(function(){ toast('✓ ' + l.length + ' stok kartına fiyat yazıldı'); }).catch(function(e){ toast('Yazılamadı: ' + dbErrMsg(e), true); });
   }
+  // r411: Özet'in ürün listesi: aktif mamul / yarı mamul kartları + üretim kaydı olup sonradan pasif yapılan (ya da listede olmayan) ürünler.
+  // Eskiden yalnız aktif kartlar sayılıyordu: ürün pasif yapılınca geçmiş ayların üretim karşılığı (Kazanç) düşüyor, dönem şeridi ve
+  // grafiklerle (kayıt kayıt fiyatlanır) tutmuyordu.
+  function ozetUrunleri(){
+    var l = urunListesi(), gor = {}, idler = {};
+    l.forEach(function(u){ gor[urunStokId(u.id) || u.id] = 1; });
+    ozetUretimHam().forEach(function(k){ if (k.urunId) idler[k.urunId] = 1; });
+    Object.keys(idler).forEach(function(id){ var key = urunStokId(id) || id; if (gor[key]) return; var u = urunBul(id); if (!u) return; gor[key] = 1; l.push(u); });
+    return l;
+  }
   function ozetUrunKatki(u){
     var adet = urunAdedBuAy(u.id), f = ozetUrunFiyat(u);
     return { u: u, adet: adet, fiyat: f.fiyat, kaynak: f.kaynak, top: adet * f.fiyat };
@@ -5091,9 +5112,23 @@ Dikkat edilmesi gereken 2 nokta:
   // r273: bu ay girilen işletme gideri (₺): Virgo Hesabı'ndaki ödenmiş harcamalar, yatırım (makine vb.) hariç — Virgo'daki "İşletme gideri" ile aynı
   // r345: gider ERP'den: Giderler + Alış Faturaları (KDV hariç ₺); yatırım (makine, demirbaş, tesisat / sabit kıymet alımı), iptal ve eski r289 "[Virgo]" kayıtları hariç
   var OZET_YATIRIM_GIDER = ['Yatırım (makine)', 'Demirbaş', 'Tesisat / tadilat', 'Taşıma / montaj'];
+  // r411: Bordro Özeti'nin ilk girildiği aydan itibaren maaş gideri yalnız bordrodan gelir. O aylardaki Giderler › "Maaş" / "SGK / vergi"
+  // kayıtları (Hesap Defteri'nden aktarılan "Maaş & SGK" harcamaları, bordrodan önce girilmiş maaş / SGK ödemeleri) gidere girmez:
+  // bordro brüt + işveren payını zaten sayıyor, ikisi birden maaşı iki kez gider yapıyordu. Gider ayrıntısında ayrıca listelenir.
+  // (Giderler formu da bordro varken Maaş / SGK gideri girdirmiyor; Raporlar'daki gelir–gider de bordrolu ayda bunları saymıyor.)
+  function ozetBordroIlkAy(){ var a = ''; bordrolar().forEach(function(b){ if (/^\d{4}-\d{2}$/.test(b.ay || '') && (!a || b.ay < a)) a = b.ay; }); return a; }
+  function ozetBordroylaCakisir(g, ilk){ return !!ilk && (g.tur === 'Maaş' || g.tur === 'SGK / vergi') && String(g.tarih || '').slice(0, 7) >= ilk; }
+  function ozetBordroDisiGiderler(){ var ilk = ozetBordroIlkAy(); return (state.giderler || []).filter(function(g){ return ozetDonemde(g.tarih) && !virgoErpEskiMi(g) && ozetBordroylaCakisir(g, ilk); }); }
+  function ozetBordroDisiNot(){
+    var l = ozetBordroDisiGiderler(); if (!l.length) return '';
+    var tl = function(g){ return belgeTL(g, 'tutar', 'belgeTutar'); };
+    return '<div class="helper" style="margin-top:8px"><b>Gidere eklenmeyen ' + l.length + ' kayıt: ' + tlEur(toplamla(l, tl)) + '</b>. Bordro Özeti ' + esc(muhAyAdi(ozetBordroIlkAy())) + ' ve sonrasında girildiği için bu aylardaki Giderler › Maaş / SGK kayıtları sayılmadı; maaş gideri bordrodan (brüt + işveren payı) geliyor, ikisi birden maaşı iki kez gider yapardı.<br>' +
+      l.slice().sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')); }).map(function(g){ return '<a href="#giderler/' + escAttr(g.id) + '">' + esc(kvTarihTR(g.tarih) + ' · ' + g.tur + (g.aciklama ? ' · ' + g.aciklama : '')) + '</a> ' + tlEur(tl(g)); }).join('<br>') +
+      '<br>Bunlar bordrodaki maaşın ödemesiyse Giderler\'den silip ödemeyi <b>Bordro Özeti › Maaşı öde</b> ile girin: muhasebe fişinde de maaş şu an iki kez gider yazılıyor.</div>';
+  }
   function ozetGiderKayitlari(){
-    var l = [];
-    (state.giderler || []).forEach(function(g){ if (!ozetDonemde(g.tarih) || virgoErpEskiMi(g) || OZET_YATIRIM_GIDER.indexOf(g.tur) > -1) return;
+    var l = [], ilkB = ozetBordroIlkAy();
+    (state.giderler || []).forEach(function(g){ if (!ozetDonemde(g.tarih) || virgoErpEskiMi(g) || OZET_YATIRIM_GIDER.indexOf(g.tur) > -1 || ozetBordroylaCakisir(g, ilkB)) return;
       l.push({ tarih: g.tarih, tur: 'Gider · ' + (g.tur || ''), aciklama: [g.aciklama, g.cariId ? cariAdi(g.cariId) : ''].filter(Boolean).join(' · '), tl: belgeTL(g, 'tutar', 'belgeTutar'), kdv: belgeTL(g, 'kdvTutar', 'belgeKdv'), git: 'giderler/' + g.id, grup: ozetGiderGrup(g.tur) }); });
     (state.alisFaturalari || []).forEach(function(f){ if (!ozetDonemde(f.tarih) || f.durum === 'İptal' || virgoErpEskiMi(f) || /Sabit kıymet/i.test(f.faturaTipi || '') || OZET_YATIRIM_GIDER.indexOf(f.giderTuru) > -1) return;
       // r407: faturada ödenen KDV (ihraç kayıtlı alışta ödenmez; gümrükte ödenen KDV eklenir) — Elde kalacak nakit kartı için
@@ -5101,7 +5136,8 @@ Dikkat edilmesi gereken 2 nokta:
       l.push({ tarih: f.tarih, tur: 'Alış faturası' + (f.faturaTipi ? ' · ' + f.faturaTipi : ''), aciklama: [cariAdi(f.tedarikciId), f.faturaNo].filter(function(x){ return x && x !== '-'; }).join(' · '), tl: belgeTL(f, 'araToplam', 'araToplam'),
         kdv: (f.faturaTipi === 'İhraç kayıtlı alış' ? 0 : belgeTL(f, 'kdvTutar', 'kdvTutar')) + gk, git: 'alisfatura/' + f.id, grup: ozetGiderGrup(f.giderTuru) }); });
     // r348: maaşlar Bordro Özeti'nden (ücret gideri = brüt + işveren SGK / işsizlik payı; ayın son günü)
-    bordrolar().forEach(function(b){ if (!/^\d{4}-\d{2}$/.test(b.ay || '')) return; var t = muhAySonu(b.ay); if (!ozetDonemde(t)) return;
+    // r411: bordro ayın son gününe yazılır; genel toplamda bu ayın bordrosu (tarihi bugünden ileri) düşüyordu, tahmini maaş da girmiyordu
+    bordrolar().forEach(function(b){ if (!/^\d{4}-\d{2}$/.test(b.ay || '')) return; var t = muhAySonu(b.ay); if (ozetGenel() ? b.ay > thisMonthKey() : b.ay !== ozetDonem()) return;
       l.push({ tarih: t, tur: 'Bordro · ' + muhAyAdi(b.ay), aciklama: (b.kisi ? b.kisi + ' kişi · ' : '') + 'brüt + işveren payı', tl: bordroHesap(b).maliyet, git: 'bordro/' + b.id, grup: 'maas' }); });
     return l.concat(ozetTahminiGiderler());
   }
@@ -5118,7 +5154,7 @@ Dikkat edilmesi gereken 2 nokta:
   // ("Kira" adlı ya da Şahıstan (stopajlı) türündeki; stopajlıda brüt); o ay Giderler'de ya da alış faturasında "Kira" türü varsa girmez.
   // r357: her ay tam ay (içinde bulunulan ay da; kullanıcı isteği): maaş puantajdaki gelmediği gün / eksik saat ve mesai girildikçe kendiliğinden revize olur.
   function ozetTahminiGiderler(){
-    var bu = thisMonthKey(), l = [], plan = kpPlan(), P = kvParam(), MH = aylikMesaiHarita();
+    var bu = thisMonthKey(), l = [], plan = kpPlan(), P = kvParam(), MH = aylikMesaiHarita(), ilkB = ozetBordroIlkAy();
     var aylar = ozetGenel() ? ozetAylar() : [ozetDonem()];
     var kiraKalem = plan.giderler.filter(function(g){ return Number(g.tutar) > 0 && (g.tur === 'stopaj' || /^kira/i.test(String(g.ad || '').trim())); });
     var ayda = function(r, a){ return String(r.tarih || '').slice(0, 7) === a && !virgoErpEskiMi(r); };
@@ -5126,7 +5162,7 @@ Dikkat edilmesi gereken 2 nokta:
       if (ay > bu) return;
       var tarih = muhAySonu(ay), oranYazi = ay === bu ? ' · tam ay; gelmediği gün / mesai girildikçe güncellenir' : '';
       var gitYer = sekmeIzinli('bordro') ? 'bordro' : 'kapasiteplan';
-      if (!bordrolar().some(function(b){ return b.ay === ay; }) && !(state.giderler || []).some(function(g){ return g.tur === 'Maaş' && ayda(g, ay); })){
+      if (!bordrolar().some(function(b){ return b.ay === ay; }) && !(state.giderler || []).some(function(g){ return g.tur === 'Maaş' && ayda(g, ay) && !ozetBordroylaCakisir(g, ilkB); })){
         var top = 0, kisi = 0;
         (state.personel || []).forEach(function(p){
           var b = personelAyBordroTL(p, ay, P), m = b.net > 0 ? (personelAyMesai(p, ay, MH).tutar || 0) * b.maliyet / b.net : 0;
@@ -5269,7 +5305,7 @@ Dikkat edilmesi gereken 2 nokta:
   // r406 (kullanıcı isteği): bugün de üretim günü. Bugün çalışma günüyse bugünün planı da eklenir; bugün şimdiye kadar girilen üretim o plandan
   // düşülür (iki kez sayılmasın): ay sonu = bugüne kadar girilen + bugün ve sonraki günlerin planı − bugün girilen (planı aşmadıkça).
   // Ayın son günü de böylece boş kalmaz. Plan yoksa hız: dünkü akşama kadarki iş günü ortalaması, bugün ve kalan günler için.
-  function ozetBugunUretimTl(){ var bugun = todayISO(); return toplamla(urunListesi(), function(u){ var adet = ozetKayitlari().filter(function(k){ return k.tarih === bugun && urunEsit(k.urunId, u.id) && sonOperasyonKaydiMi(k); }).reduce(function(a, k){ return a + (Number(k.adet) || 0); }, 0); return adet ? adet * (Number(ozetUrunFiyat(u).fiyat) || 0) : 0; }); }
+  function ozetBugunUretimTl(){ var bugun = todayISO(); return toplamla(ozetUrunleri(), function(u){ var adet = ozetKayitlari().filter(function(k){ return k.tarih === bugun && urunEsit(k.urunId, u.id) && sonOperasyonKaydiMi(k); }).reduce(function(a, k){ return a + (Number(k.adet) || 0); }, 0); return adet ? adet * (Number(ozetUrunFiyat(u).fiyat) || 0) : 0; }); }
   function ozetTahmin(ciro, gider){
     var plan = kpPlan(), kh = kpHesap(thisMonthKey(), plan), ks = kh.ks, gunler = ks.gunler || [], gs = ks.gunSaat || {}, bugun = todayISO();
     var gv = kpSayi((plan.duzen || {}).geceVerim, 100) / 100, etkin = function(g){ var x = gs[g] || { d: 0, n: 0 }; return x.d + x.n * gv; };
@@ -5292,7 +5328,7 @@ Dikkat edilmesi gereken 2 nokta:
   function tlEur(v){ var kur = ozetKur(); return (v < -0.004 ? '−₺' : '₺') + fmt(Math.abs(v)) + (kur ? ' <span class="muted">(≈ ' + (v < -0.004 ? '−' : '') + '€' + fmt(Math.abs(v) / kur) + ')</span>' : ''); }
   function renderOzet(){
     var kur = ozetKur();
-    var katkilar = urunListesi().map(ozetUrunKatki), toplamCiro = toplamla(katkilar, function(x){ return x.top; });
+    var katkilar = ozetUrunleri().map(ozetUrunKatki), toplamCiro = toplamla(katkilar, function(x){ return x.top; });
     var gider = ozetGiderTl(), kazanc = toplamCiro - gider, th = ozetTahmin(toplamCiro, gider), tlY = function(v){ return (v < -0.004 ? '−₺' : '₺') + fmt(Math.abs(v)); }, eurYazi = function(v){ return kur ? '≈ ' + (v < -0.004 ? '−' : '') + '€' + fmt(Math.abs(v) / kur) : ''; };
     // r244: üretim / kalite kartları da aynı şeritte (eskiden ayrı satırdı)
     var oka = ozetKayitlari(), fire = toplamla(oka, function(k){ return k.fireAdet; }), iyi = toplamla(oka, function(k){ return k.adet; });
@@ -5312,7 +5348,7 @@ Dikkat edilmesi gereken 2 nokta:
     try { cards.push(ozetStokKart()); } catch(e){ renderHatasi('Stok kartı', e); }
     // r392: alt satır alt alta: Faturalı / Kira / Maaş (tahmini olan işaretli); € karşılığı toplamın yanında
     var gg = ozetGiderGruplari();
-    cards.push({label:'Gider', value: '₺'+fmt(gider) + (kur ? ' <span class="oz-deger-eur">' + eurYazi(gider) + '</span>' : ''), cls:'yetki-maliyet', detay:'gider', sub: [['fatura', 'Faturalı', 'Giderler + alış faturaları (kira ve maaş hariç)'], ['kira', 'Kira', 'Giderler / alış faturasında Kira; yoksa Aylık Kapasite\'deki kira (tahmini)'], ['maas', 'Maaş', 'Bordro Özeti + Giderler\'de Maaş / SGK; bordro yoksa personel kartından (tahmini)']].map(function(r){
+    cards.push({label:'Gider', value: '₺'+fmt(gider) + (kur ? ' <span class="oz-deger-eur">' + eurYazi(gider) + '</span>' : ''), cls:'yetki-maliyet', detay:'gider', sub: [['fatura', 'Faturalı', 'Giderler + alış faturaları (kira ve maaş hariç)'], ['kira', 'Kira', 'Giderler / alış faturasında Kira; yoksa Aylık Kapasite\'deki kira (tahmini)'], ['maas', 'Maaş', 'Bordro Özeti (ilk bordro ayından itibaren yalnız bordro; öncesinde Giderler\'de Maaş / SGK); bordro yoksa personel kartından (tahmini)']].map(function(r){
       var k = gg[r[0]], tah = k.tahmini > 0.5 ? (Math.abs(k.tl - k.tahmini) > 0.5 ? ' (₺' + fmt(k.tahmini) + ' tahmini)' : ' (tahmini)') : '';
       return '<div class="oz-kirilim" title="' + escAttr(r[2]) + '"><span>' + r[1] + tah + '</span><b>' + tlY(k.tl) + '</b></div>';
     }).join('')});
@@ -5342,6 +5378,7 @@ Dikkat edilmesi gereken 2 nokta:
     // r391: "Ürün bazında karşılık" Özet'ten Üretim Kayıtları'nın altına taşındı (ay seçmeli: renderKayitKarsilik)
 
     renderOzetMakineTablo();
+    try { renderOzetOnay(); } catch(e){ renderHatasi('Onay bekleyen işler', e); } // r412
     try { renderOzetDonemSerit(); } catch(e){ renderHatasi('dönem şeridi', e); }
     renderOzetTrendGrafik();
     try { renderOzetVirgoBorc(); } catch(e){ renderHatasi('Virgo borcu', e); }
@@ -5473,7 +5510,7 @@ Dikkat edilmesi gereken 2 nokta:
     var FA = function(a){ return fAy[a] = fAy[a] || { ay: a, tl: 0, kaynak: {}, kayitsiz: 0, diger: 0, iade: 0 }; };
     var gun = {}; // ürün → tarih → adet (son operasyon / mamul girişi; Özet'in üretilen adediyle aynı kayıtlar)
     ozetUretimHam().forEach(function(k){ if (!k.tarih || !k.urunId || !sonOperasyonKaydiMi(k)) return; var a = Number(k.adet) || 0; if (a <= 0) return; var g = gun[sid(k.urunId)] = gun[sid(k.urunId)] || {}; g[k.tarih] = (g[k.tarih] || 0) + a; });
-    urunListesi().forEach(function(u){
+    ozetUrunleri().forEach(function(u){
       var key = sid(u.id); if (urunler[key]) return;
       var fiyat = ozetUrunFiyat(u).fiyat, g = gun[key] || {};
       var l = Object.keys(g).sort().map(function(t){ return { tarih: t, adet: g[t], kalan: g[t] }; });
@@ -5903,7 +5940,7 @@ Dikkat edilmesi gereken 2 nokta:
     var ai = aylar.indexOf(ay), onceki = host.parentNode.querySelector('[data-kkay="1"]'), sonraki = host.parentNode.querySelector('[data-kkay="-1"]');
     if (onceki) onceki.disabled = !ay || ai >= aylar.length - 1; if (sonraki) sonraki.disabled = !ay || ai <= 0;
     var kay = ozetUretimHam().filter(function(k){ return sonOperasyonKaydiMi(k) && k.tarih && k.tarih <= bugun && (!ay || String(k.tarih).slice(0, 7) === ay); });
-    var l = urunListesi().map(function(u){
+    var l = ozetUrunleri().map(function(u){
       var adet = toplamla(kay.filter(function(k){ return urunEsit(k.urunId, u.id); }), function(k){ return k.adet; }), f = ozetUrunFiyat(u), fy = Number(f.fiyat) || 0;
       return { u: u, adet: adet, fiyat: fy, kaynak: f.kaynak || '', top: adet * fy };
     }).filter(function(x){ return x.adet > 0.0001; }).sort(function(a, b){ return b.top - a.top || b.adet - a.adet; });
@@ -14241,14 +14278,14 @@ Dikkat edilmesi gereken 2 nokta:
     sirala: function(a, b){ return (b.ay||'').localeCompare(a.ay||''); },
     rowFn: function(b){
       var h = bordroHesap(b), o = b.maasOdeme;
-      return { title: esc(muhAyAdi(b.ay)) + ' bordrosu · ' + (b.kisi || '?') + ' kişi · ' + (b.netGiris ? 'net <b>₺' + muhTutar(h.net) + '</b> <span class="pill">net girişi</span>' : 'brüt <b>₺' + muhTutar(b.brut) + '</b>'),
+      return { title: esc(muhAyAdi(b.ay)) + ' bordrosu · ' + (b.kisi || '?') + ' kişi' + (b.otomatik ? ' <span class="pill" title="' + escAttr((b.aciklama || '') + (b.onaylayan ? ' · onaylayan ' + b.onaylayan : '')) + '">program hesapladı</span>' : '') + ' · ' + (b.netGiris ? 'net <b>₺' + muhTutar(h.net) + '</b> <span class="pill">net girişi</span>' : 'brüt <b>₺' + muhTutar(b.brut) + '</b>'),
         sub: (b.netGiris ? 'Net ödenen ₺' + muhTutar(h.net) : 'Net maaş ₺' + muhTutar(h.net)) + ' · SGK ₺' + muhTutar(h.sgk) + ' · ' + (b.netGiris ? 'muhtasar' : 'gelir + damga v.') + ' ₺' + muhTutar(h.vergi) + ' · şirkete maliyeti (gider) <b>₺' + muhTutar(h.maliyet) + '</b><br>' +
           (o ? '<span class="pos">✓ Net maaş ödendi ' + kvTarihTR(o.tarih) + ' · ₺' + muhTutar(o.tutar) + ' · ' + esc(hesapAdi(o.hesapId)) + '</span>' + (Math.abs(muhR2(h.net - o.tutar)) >= 0.01 ? ' <span class="neg">(net maaştan ₺' + muhTutar(h.net - o.tutar) + ' fark)</span>' : '')
             : '<span class="' + (muhAyEkle(b.ay, 1) + '-' + String(Math.min(31, Number(sirketDeger('maasOdemeGunu')) || 5)).padStart(2, '0') < todayISO() ? 'neg' : 'muted') + '">Net maaş ödenmedi</span>') +
           (function(){ var ik = avansAyToplam(b.ay), bv = Number(b.avans) || 0; return Math.abs(ik - bv) > 0.5 ? ' · <span class="neg" title="Avanslar İK & İzin › Avans\'tan girilir; bordrodaki Avans kesintisi aynı olmalı ki 196 Personel Avansları kapansın">avans kesintisi ₺' + muhTutar(bv) + ', İK\'da girilen avans ₺' + muhTutar(ik) + '</span>' : ''; })() +
           ' · SGK ve muhtasar: <a href="#" data-gitvergi="1">Vergi & SGK Ödemeleri</a>' };
     },
-    ekAksiyon: function(b){ return b.maasOdeme ? '<button class="btn secondary small" data-bordrogeri="' + b.id + '">Ödemeyi geri al</button>' : '<button class="btn small" data-bordroode="' + b.id + '">Maaşı öde</button>'; },
+    ekAksiyon: function(b){ return (Array.isArray(b.kisiler) && b.kisiler.length ? '<button class="btn secondary small" data-bordrokisi="' + b.id + '">Kişi kişi</button> ' : '') + (b.maasOdeme ? '<button class="btn secondary small" data-bordrogeri="' + b.id + '">Ödemeyi geri al</button>' : '<button class="btn small" data-bordroode="' + b.id + '">Maaşı öde</button>'); },
     sonra: function(host){
       host.querySelectorAll('[data-bordroode]').forEach(function(x){ if (x.dataset.bagli) return; x.dataset.bagli = 1; x.addEventListener('click', function(){
         var b = bordrolar().find(function(y){ return y.id === x.dataset.bordroode; }); if (!b) return;
@@ -14266,6 +14303,7 @@ Dikkat edilmesi gereken 2 nokta:
         onayIste(muhAyAdi(b.ay) + ' maaş ödemesi geri alınsın mı?', 'Geri al', function(){ kayitGuncelle('tanimKayitlari', b.id, { maasOdeme: null }).then(function(){ toast('Ödeme geri alındı'); }); });
       }); });
       host.querySelectorAll('[data-gitvergi]').forEach(function(x){ if (x.dataset.bagli) return; x.dataset.bagli = 1; x.addEventListener('click', function(e){ e.preventDefault(); gitSekme('vergiodeme'); }); });
+      host.querySelectorAll('[data-bordrokisi]').forEach(function(x){ if (x.dataset.bagli) return; x.dataset.bagli = 1; x.addEventListener('click', function(){ var b = bordrolar().find(function(y){ return y.id === x.dataset.bordrokisi; }); if (b) bordroKisiDetay(b); }); }); // r412
     }
   };
   EK_RENDER.bordro = function(){ crudBolumler('bordro', [BORDRO_TANIM]); };
@@ -17413,6 +17451,294 @@ Dikkat edilmesi gereken 2 nokta:
     var vl = byId('vergiListe'); if (vl && !vl.dataset.kuruldu){ vl.dataset.kuruldu = '1'; vl.innerHTML = '<div id="bolum-vergiOdeme"></div>'; }
     crudRender(VERGI_ODEME_TANIM, byId('bolum-vergiOdeme'));
   };
+  // ---------- r412: Onayınızı bekleyen işler (kullanıcı isteği) ----------
+  // "Bordroları sen hesapla, otomatik olması gereken şekilde hazırla, bana sun; onaylarsam işle. Bütün vergi işlemleri böyle olsun: KDV, muhtasar…
+  // hepsini gününde hazırla, olması gerekeni nedenleriyle yaz." Program her işi döneminin bittiği gün hazırlar ve Özet'in en üstünde nedenleriyle
+  // gösterir; onaylanmayan hiçbir şey kaydedilmez:
+  //   · Bordro (ayın son 3 gününden itibaren): kişi kişi netten brüte → onayla Bordro Özeti kaydı + muhasebe fişi (bordroFisleri)
+  //   · Net maaş ödemesi (bordro onaylanınca): onayla bordroya ödeme (335 B / kasa-banka A)
+  //   · KDV (ay bitince): KDV Beyanı'ndaki hesap → onayla KDV mahsup fişi (yoksa) + ödeme kaydı; ödenecek yoksa yalnız mahsup fişi (devreden)
+  //   · KDV-2, muhtasar (ücret GV + DV + stopaj), SGK primleri, geçici vergi: Vergi & SGK borcu → onayla ödeme kaydı (tutar değiştirilebilir)
+  // Son 3 ay bakılır (daha eskisi Vergi & SGK Ödemeleri sayfasında). "Listeden kaldır" denen iş bir daha sorulmaz (config.onayKapali).
+  var ONAY_AY_GERI = 3;
+  function onayKapaliListe(){ var l = state.config && state.config.onayKapali; return Array.isArray(l) ? l : []; }
+  function onayMaasGunu(ay){ return muhAyEkle(ay, 1) + '-' + String(Math.min(28, Math.max(1, Number(sirketDeger('maasOdemeGunu')) || 5))).padStart(2, '0'); }
+  // Bordroyu kişi kişi hesaplar (₺). Net maaş Tanımlar › Personel'den (sözleşme net); ay 30 gün: Puantaj / İzinler'deki ücretsiz izin, rapor,
+  // devamsızlık ve eksik saat (1/225) ile işe giriş / çıkış günleri düşülür (kıst). Mesai İK & İzin'den: net ÷ 225 × (1 + zam) × saat.
+  // Netten brüte (KV_MODEL.bordro): SGK işçi %14, işsizlik %1; gelir vergisi yıl başından birikimli matrahla dilim dilim, asgari ücret istisnası
+  // düşülür; damga vergisi asgari ücreti aşan brütün binde 7,59'u; işveren SGK (imalat teşvikiyle) + işsizlik %2 − asgari ücret desteği.
+  // Önceki ayların matrahı onaylı bordrodaki kişi satırından (kisiler), yoksa aynı hesapla.
+  var BORDRO_OTO_ALAN = ['brut', 'sgkIsci', 'issizIsci', 'matrah', 'gv', 'dv', 'isvSgk', 'isvIssiz', 'destek', 'maliyet', 'sgkToplam'];
+  function bordroOtoHesap(ay){
+    var P = kvParam(), yil = Number(ay.slice(0, 4)), ayNo = Number(ay.slice(5, 7)), yp = KV_MODEL.yilParam(P, yil), MH = aylikMesaiHarita();
+    var onceki = {}; bordrolar().forEach(function(b){ if (b.ay && b.ay.slice(0, 4) === ay.slice(0, 4) && b.ay < ay) onceki[b.ay] = b; });
+    var kisiler = [], uyari = [];
+    (state.personel || []).forEach(function(p){
+      var eh = personelEksikHarita(p), kist = function(a){ return KV_MODEL.kistOran(a, p.iseGiris, p.istenCikis, eh[a] ? eh[a].gun : 0); };
+      var tam = KV_MODEL.kistOran(ay, p.iseGiris, p.istenCikis, 0); if (!(tam > 0)) return; // bu ay kadroda değil
+      var net = personelNetTL(p), ad = p.ad || 'İsimsiz personel';
+      if (!(net > 0)){ uyari.push(ad + ': Tanımlar › Personel\'de net maaş yok, bordroya alınmadı.'); return; }
+      var oran = kist(ay), mes = personelAyMesai(p, ay, MH), mesNet = Number(mes.tutar) || 0;
+      if (!(oran > 0) && !(mesNet > 0)){ uyari.push(ad + ': bu ay bütün günleri ücretsiz izin / rapor / devamsızlık; ücret çıkmadı.'); return; }
+      var kum = 0, kumBordro = 0;
+      for (var m = 1; m < ayNo; m++){
+        var a = yil + '-' + String(m).padStart(2, '0'), ob = onceki[a], ks = ob && Array.isArray(ob.kisiler) ? ob.kisiler.find(function(k){ return k.personelId === p.id; }) : null;
+        if (ks){ kum += Number(ks.matrah) || 0; kumBordro++; }
+        else { var o = kist(a); if (o > 0) kum += KV_MODEL.bordro(net, kum, m, yp, P.imalatTesvik).matrah * o; }
+      }
+      var olc = oran > 0 ? oran : 1, b = KV_MODEL.bordro(oran > 0 ? net + mesNet / oran : mesNet, kum, ayNo, yp, P.imalatTesvik), r = {};
+      BORDRO_OTO_ALAN.forEach(function(k){ r[k] = muhR2((Number(b[k]) || 0) * olc); });
+      r.net = muhR2(r.brut - r.sgkIsci - r.issizIsci - r.gv - r.dv);
+      r.avans = personelAyAvans(p.id, ay); r.kalan = muhR2(r.net - r.avans); // İK & İzin › Avans: bu ayın maaşından düşülecek avans (196 kapanır)
+      if (r.avans > r.net + 0.5) uyari.push(ad + ': avans (₺' + muhTutar(r.avans) + ') hak edilen netten (₺' + muhTutar(r.net) + ') fazla.');
+      kisiler.push(Object.assign(r, { personelId: p.id, ad: ad, rol: p.rol || '', gider: bordroGiderHesabi(p.rol), oran: oran, tam: tam, gun: muhR2(oran * 30), eksik: eh[ay] || null,
+        iseGiris: p.iseGiris || '', istenCikis: p.istenCikis || '', netMaas: net, mesaiSaat: Number(mes.toplamSaat) || 0, mesaiDetay: mes.saat || {}, mesaiNet: muhR2(mesNet),
+        kumOnce: muhR2(kum), kumBordro: kumBordro, girilenMaliyet: personelIsverenTL(p) || 0 }));
+      if (personelIsverenTL(p) > 0) uyari.push(ad + ': Tanımlar\'da işveren maliyeti elle girilmiş (₺' + muhTutar(personelIsverenTL(p)) + '); bordro net maaştan hesaplandı (₺' + muhTutar(r.maliyet) + ').');
+    });
+    var mg = (state.giderler || []).filter(function(g){ return (g.tur === 'Maaş' || g.tur === 'SGK / vergi') && String(g.tarih || '').slice(0, 7) === ay && !virgoErpEskiMi(g); });
+    if (mg.length) uyari.push('Giderler\'de bu ay ' + mg.length + ' Maaş / SGK kaydı var (₺' + muhTutar(toplamla(mg, function(g){ return belgeTL(g, 'tutar', 'belgeTutar'); })) + '). Bordro onaylanırsa Özet maaşı bordrodan sayar; muhasebede ikisi birden gider olmasın diye o kayıtları silin ya da bu bordroyu listeden kaldırın.');
+    var T = {}; BORDRO_OTO_ALAN.concat(['net', 'avans', 'kalan']).forEach(function(k){ T[k] = muhR2(toplamla(kisiler, function(x){ return x[k]; })); });
+    var dg = { p720: 0, p730: 0, p760: 0, p770: 0 }; kisiler.forEach(function(x){ dg[x.gider] += x.maliyet; });
+    var dTop = dg.p720 + dg.p730 + dg.p760 + dg.p770, dag = {};
+    if (dTop > 0.5){ var en = 'p720', topR = 0; Object.keys(dg).forEach(function(k){ dag[k] = Math.round(dg[k] / dTop * 100); topR += dag[k]; if (dg[k] > dg[en]) en = k; }); dag[en] += 100 - topR; }
+    else dag = bordroDagilimOnerisi();
+    return { ay: ay, kisiler: kisiler, uyari: uyari, T: T, dag: dag, yp: yp, P: P };
+  }
+  function bordroOtoKayit(h){
+    var T = h.T;
+    return Object.assign({ tur: 'bordro', ay: h.ay, tarih: muhAySonu(h.ay), kisi: h.kisiler.length, belgeNo: '', netOdenen: 0, sgkToplam: 0, muhtasar: 0,
+      brut: T.brut, sgkIsci: T.sgkIsci, issizIsci: T.issizIsci, gv: T.gv, dv: T.dv, sgkIsveren: muhR2(T.isvSgk - T.destek), issizIsveren: T.isvIssiz, avans: T.avans, digerKesinti: 0,
+      aciklama: 'Program hesapladı · ' + kvTarihTR(todayISO()) + ' onaylandı', otomatik: true, onaylayan: aktifKullaniciAdi() || '', onayTarihi: nowISO(),
+      kisiler: h.kisiler.map(function(x){ var o = { personelId: x.personelId, ad: x.ad, rol: x.rol, gun: x.gun, netMaas: x.netMaas, mesaiSaat: x.mesaiSaat, mesaiNet: x.mesaiNet, net: x.net, avans: x.avans, kalan: x.kalan };
+        BORDRO_OTO_ALAN.forEach(function(k){ o[k] = x[k]; }); return o; }) }, h.dag);
+  }
+  // Bekleyen işler (son günü yakın olan önce)
+  function onayIsleri(){
+    var l = [], bu = thisMonthKey(), bugun = todayISO(), kapali = onayKapaliListe(), aylar = [];
+    for (var i = ONAY_AY_GERI; i >= 1; i--) aylar.push(muhAyEkle(bu, -i));
+    var bordroAylar = aylar.slice(); if (tarihEkle(bugun, 3) > muhAySonu(bu)) bordroAylar.push(bu); // bu ayın bordrosu ayın son 3 gününde hazırlanır
+    var bekleyenBordro = {};
+    if (sekmeIzinli('bordro')){
+      bordroAylar.forEach(function(ay){
+        if (bordrolar().some(function(b){ return b.ay === ay; })) return;
+        var h = bordroOtoHesap(ay); if (!h.kisiler.length) return;
+        bekleyenBordro[ay] = 1;
+        l.push({ id: 'bordro:' + ay, tur: 'bordro', ay: ay, son: onayMaasGunu(ay), baslik: muhAyAdi(ay) + ' bordrosu', tutar: h.T.maliyet, tutarAd: 'şirkete maliyeti',
+          alt: h.kisiler.length + ' kişi · net ₺' + muhTutar(h.T.net) + (h.T.avans > 0.004 ? ' (avans ₺' + muhTutar(h.T.avans) + ' düşülünce ₺' + muhTutar(h.T.kalan) + ')' : '') + ' · SGK ₺' + muhTutar(h.T.sgkToplam) + ' · gelir + damga v. ₺' + muhTutar(h.T.gv + h.T.dv) + (h.uyari.length ? ' · <span class="neg">' + h.uyari.length + ' uyarı</span>' : ''), h: h });
+      });
+      bordrolar().forEach(function(b){
+        if (!b.ay || bordroAylar.indexOf(b.ay) < 0 || (b.maasOdeme && Number(b.maasOdeme.tutar) > 0)) return;
+        var net = bordroHesap(b).net; if (!(net > 0.5)) return;
+        l.push({ id: 'maas:' + b.ay, tur: 'maas', ay: b.ay, b: b, son: onayMaasGunu(b.ay), baslik: muhAyAdi(b.ay) + ' net maaş ödemesi', tutar: net, tutarAd: 'çalışanlara', alt: (b.kisi || '?') + ' kişi · bordrodaki net ücretler (335)' });
+      });
+    }
+    if (sekmeIzinli('vergiodeme')){
+      vergiBorclari().forEach(function(x){
+        if (aylar.indexOf(x.ay) < 0 || x.kalan < 0.5) return;
+        if ((x.kalem === 'SGK primleri' || /^Muhtasar/.test(x.kalem)) && bekleyenBordro[x.ay]) return; // bordro onaylanınca hazırlanır
+        l.push({ id: 'vergi:' + x.kalem + ':' + x.ay, tur: 'vergi', kalem: x.kalem, ay: x.ay, x: x, son: x.son, baslik: (x.kalem === 'Geçici vergi' ? 'Geçici vergi · ' + (Number(x.ay.slice(5, 7)) / 3) + '. dönem ' + x.ay.slice(0, 4) : x.kalem + ' · ' + muhAyAdi(x.ay)),
+          tutar: x.kalan, tutarAd: 'ödenecek', alt: onayVergiAlt(x) });
+      });
+      aylar.forEach(function(ay){
+        var k = muhKdvDonem(ay); if (!(k.H || k.I) || muhKaynakFisi('kdv:' + ay) || k.odenecek > 0.5) return;
+        l.push({ id: 'kdvfis:' + ay, tur: 'kdvfis', ay: ay, son: muhAyEkle(ay, 1) + '-28', baslik: 'KDV beyanı · ' + muhAyAdi(ay), tutar: k.sonrakiDevreden, tutarAd: 'devreden', alt: 'ödenecek KDV yok; mahsup fişi kesilecek, ₺' + muhTutar(k.sonrakiDevreden) + ' sonraki aya devreder' });
+      });
+    }
+    var bas = takvimAyar().baslangic; // Takvim'le aynı: başlangıçtan önce son günü olan iş sorulmaz (Takvim › Ayarlar)
+    return l.filter(function(x){ return kapali.indexOf(x.id) < 0 && !(x.son < bas); }).sort(function(a, b){ return String(a.son).localeCompare(String(b.son)) || String(a.id).localeCompare(String(b.id)); });
+  }
+  function onayVergiAlt(x){
+    if (x.kalem === 'KDV'){ var k = muhKdvDonem(x.ay); return 'satışta alınan ₺' + muhTutar(k.H) + ' − alışta ödenen ₺' + muhTutar(k.I) + (k.devreden ? ' − devreden ₺' + muhTutar(k.devreden) : '') + (muhKaynakFisi('kdv:' + x.ay) ? '' : ' · mahsup fişi de kesilecek'); }
+    if (/^Muhtasar/.test(x.kalem)){ var b = bordrolar().find(function(y){ return y.ay === x.ay; }), st = vergiStopaj(x.ay); return [b ? 'ücretlerin gelir + damga v. ₺' + muhTutar(bordroHesap(b).vergi) : '', st ? 'stopaj ₺' + muhTutar(st) : ''].filter(Boolean).join(' + '); }
+    if (x.kalem === 'SGK primleri') return 'bordrodaki işçi + işveren payı, işsizlik dahil';
+    if (x.kalem === 'Geçici vergi') return 'yıl başından dönem sonuna kâr × kurumlar vergisi oranı − önceki dönemler';
+    if (x.kalem === 'KDV-2 (tevkifat)') return 'alış faturalarında sorumlu sıfatıyla kesilen KDV';
+    return '';
+  }
+  function onaySonYazi(son){
+    var g = Math.round((new Date(son + 'T12:00:00') - new Date(todayISO() + 'T12:00:00')) / 864e5);
+    return '<span class="' + (g < 0 ? 'neg' : g <= 5 ? 'onay-yakin' : 'muted') + '">' + kvTarihTR(son) + ' · ' + (g < 0 ? (-g) + ' gün geçti' : g === 0 ? 'bugün' : g + ' gün kaldı') + '</span>';
+  }
+  function renderOzetOnay(){
+    var el = byId('ozetOnay'); if (!el) return;
+    var l = []; try { l = onayIsleri(); } catch(e){ renderHatasi('Onay bekleyen işler', e); }
+    el.hidden = !l.length;
+    setHtmlIdle(el, !l.length ? '' : '<div class="block-head"><h3>Onayınızı bekleyen işler <span class="pill">' + l.length + '</span> ' +
+      infoIco('Bordro, net maaş ödemesi, KDV, muhtasar, SGK ve geçici vergi gününde program tarafından hazırlanır. "İncele ve onayla" ile hesabı ve nedenlerini görün; onaylarsanız kayıt oluşur (bordro, ödeme, muhasebe fişi). Onaylamadığınız hiçbir şey kaydedilmez. Son 3 ay gösterilir; daha eskisi Vergi & SGK Ödemeleri sayfasında.') + '</h3></div>' +
+      '<div class="block-body"><div class="tablewrap"><table class="onay-tablo"><thead><tr><th>İş</th><th class="num">Tutar</th><th>Son gün</th><th></th></tr></thead><tbody>' +
+      l.map(function(x){ return '<tr><td><b>' + esc(x.baslik) + '</b><div class="muted" style="font-size:11.5px">' + x.alt + '</div></td><td class="num"><b>₺' + muhTutar(x.tutar) + '</b><div class="muted" style="font-size:11px">' + esc(x.tutarAd || '') + '</div></td><td>' + onaySonYazi(x.son) + '</td>' +
+        '<td class="num"><button type="button" class="btn small" data-onayac="' + escAttr(x.id) + '">İncele ve onayla</button></td></tr>'; }).join('') + '</tbody></table></div></div>');
+  }
+  document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-onayac]'); if (b){ e.preventDefault(); onayDetay(b.dataset.onayac); } });
+  function onayKaldir(id, kapat){
+    onayIste('Bu iş listeden kaldırılsın mı? Kaydedilmez ve bir daha sorulmaz (ilgili sayfadan elle girebilirsiniz).', 'Kaldır', function(){
+      configWrite({ onayKapali: onayKapaliListe().concat([id]).slice(-300) }).then(function(){ toast('Listeden kaldırıldı'); if (kapat) kapat(); renderOzetOnay(); }).catch(function(er){ toast('Kaydedilemedi: ' + dbErrMsg(er), true); });
+    });
+  }
+  // Ödeme alanları (tarih, hesap, tutar, belge no): vergi ve maaş onayında
+  function onayOdemeAlanlari(tutar, hesapId){
+    var hs = hesaplar().filter(function(h){ return h.hesapTuru !== 'Kredi kartı'; });
+    return '<div class="onay-alanlar"><label>Ödeme tarihi<input type="date" data-onayalan="tarih" value="' + todayISO() + '"></label>' +
+      '<label>Ödendiği hesap<select data-onayalan="hesapId">' + (hs.length ? hs.map(function(h){ return '<option value="' + escAttr(h.id) + '"' + (h.id === hesapId ? ' selected' : '') + '>' + esc(h.ad + ' (' + (h.hesapTuru || '') + ')') + '</option>'; }).join('') : '<option value="">Kasa & Banka\'da hesap yok</option>') + '</select></label>' +
+      '<label>Tutar (₺)<input type="number" step="0.01" min="0" data-onayalan="tutar" value="' + muhR2(tutar) + '"></label>' +
+      '<label>Tahakkuk / dekont no<input type="text" data-onayalan="belgeNo" placeholder="isteğe bağlı"></label></div>';
+  }
+  function onayAlanOku(el){ var v = {}; el.querySelectorAll('[data-onayalan]').forEach(function(x){ v[x.dataset.onayalan] = x.value; }); v.tutar = muhR2(Number(String(v.tutar || '').replace(',', '.')) || 0); return v; }
+  function onaySonHesap(kalem){
+    var l = vergiOdemeleri().filter(function(v){ return !kalem || v.kalem === kalem; }).sort(function(a, b){ return String(b.tarih || '').localeCompare(String(a.tarih || '')); });
+    return (l[0] && l[0].hesapId) || (hesaplar().find(function(h){ return h.hesapTuru === 'Banka'; }) || {}).id || '';
+  }
+  function onayNedenler(l){ return '<ol class="onay-neden">' + l.filter(Boolean).map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol>'; }
+  function onayTl(v){ return '₺' + muhTutar(v); }
+  function onayKisiNot(x, ay){
+    var n = [], e = x.eksik;
+    if (x.iseGiris && x.iseGiris.slice(0, 7) === ay) n.push('işe giriş ' + kvTarihTR(x.iseGiris));
+    if (x.istenCikis && x.istenCikis.slice(0, 7) === ay) n.push('işten çıkış ' + kvTarihTR(x.istenCikis));
+    if (e && e.tamGun) n.push(e.tamGun + ' gün ' + [e.ucretsiz ? e.ucretsiz + ' ücretsiz izin' : '', e.rapor ? e.rapor + ' rapor' : '', e.devamsiz ? e.devamsiz + ' devamsız' : ''].filter(Boolean).join(', ') + ' düşüldü');
+    if (e && e.saat) n.push(fmt2(e.saat) + ' sa eksik saat düşüldü');
+    if (x.mesaiSaat) n.push(fmt2(x.mesaiSaat) + ' sa mesai (' + MESAI_TURLERI.filter(function(t){ return Number(x.mesaiDetay[t.k]) > 0; }).map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' ' + fmt2(x.mesaiDetay[t.k]) + ' sa %' + fmt2(mesaiZam(t)); }).join(', ') + ' zamlı)');
+    n.push('GV matrahı yıl başından ' + onayTl(x.kumOnce) + (x.kumBordro ? ' (önceki onaylı bordrolardan)' : ' (önceki aylar aynı hesapla)'));
+    return n.join(' · ');
+  }
+  function onayBordroHtml(h, ozet){
+    var T = h.T, yp = h.yp, P = h.P, ay = h.ay, tesvik = !!P.imalatTesvik, isvO = tesvik ? 16.75 : 21.75;
+    var dil = yp.oran.map(function(o, i){ return '%' + o + ' (' + (i ? '₺' + fmt(yp.dil[i - 1]) : '₺0') + (i < yp.dil.length ? ' – ₺' + fmt(yp.dil[i]) : ' üzeri') + ')'; }).join(', ');
+    var mesVar = h.kisiler.some(function(x){ return x.mesaiNet > 0; }), ms = function(a, v){ return mesVar ? a.concat([v]) : a; };
+    var avVar = T.avans > 0.004, av = function(a, v){ return avVar ? a.concat(v) : a; };
+    var hucre = function(v, ip){ return '<span title="' + escAttr(ip) + '">' + onayTl(v) + '</span>'; };
+    var sat = h.kisiler.map(function(x){ return ms(['<b>' + esc(x.ad) + '</b>' + (x.rol ? ' <span class="muted">' + esc(x.rol) + '</span>' : '') + '<div class="muted" style="font-size:11px;white-space:normal;min-width:220px;max-width:360px">' + esc(onayKisiNot(x, ay)) + '</div>',
+      fmt2(x.gun), onayTl(x.netMaas)], x.mesaiNet ? onayTl(x.mesaiNet) : '—').concat(av(['<b>' + onayTl(x.net) + '</b>'], [x.avans ? '−' + onayTl(x.avans) : '—', '<b>' + onayTl(x.kalan) + '</b>'])).concat([onayTl(x.brut), hucre(x.sgkIsci + x.issizIsci, 'SGK %14 ₺' + muhTutar(x.sgkIsci) + ' + işsizlik %1 ₺' + muhTutar(x.issizIsci)),
+      hucre(x.gv + x.dv, 'gelir vergisi ₺' + muhTutar(x.gv) + ' + damga vergisi ₺' + muhTutar(x.dv)), hucre(x.isvSgk + x.isvIssiz - x.destek, 'SGK ₺' + muhTutar(x.isvSgk) + ' + işsizlik %2 ₺' + muhTutar(x.isvIssiz) + (x.destek ? ' − asgari ücret desteği ₺' + muhTutar(x.destek) : '')), '<b>' + onayTl(x.maliyet) + '</b>']); });
+    var tablo = ozetDetayTablo(ms(['Personel', 'Gün', 'Net maaş'], 'Mesai').concat(av(['Hak edilen net'], ['Avans', 'Kalan ödenecek'])).concat(['Brüt', 'İşçi SGK', 'Gelir + damga v.', 'İşveren SGK', 'Maliyet']), sat,
+      ms(['Toplam', '', ''], '').concat(av([onayTl(T.net)], ['−' + onayTl(T.avans), onayTl(T.kalan)])).concat([onayTl(T.brut), onayTl(T.sgkIsci + T.issizIsci), onayTl(T.gv + T.dv), onayTl(T.isvSgk + T.isvIssiz - T.destek), onayTl(T.maliyet)])) +
+      '<div class="muted" style="font-size:11px;margin-top:4px">İşçi SGK = SGK %14 + işsizlik %1 · İşveren SGK = SGK + işsizlik %2 − destek · tutarın üzerine gelince ayrıntı</div>';
+    var dagY = BORDRO_GIDER.filter(function(g){ return Number(h.dag[g[0]]) > 0; }).map(function(g){ return g[1] + ' %' + h.dag[g[0]]; }).join(', ');
+    return (h.uyari.length ? '<div class="helper neg" style="margin:0 0 8px">' + h.uyari.map(esc).join('<br>') + '</div>' : '') +
+      '<div class="onay-ozet"><span>Çalışanlara net <b>' + onayTl(T.net) + '</b>' + (avVar ? ' (avans düşülünce ' + onayTl(T.kalan) + ')' : '') + '</span><span>SGK\'ya <b>' + onayTl(T.sgkToplam) + '</b></span><span>Vergi dairesine (muhtasar, ücret) <b>' + onayTl(T.gv + T.dv) + '</b></span><span>Şirkete maliyeti <b>' + onayTl(T.maliyet) + '</b></span></div>' +
+      tablo + (ozet ? '' : '<h4 class="onay-h4">Nasıl hesaplandı</h4>' + onayNedenler([
+        '<b>Net maaş</b> Tanımlar › Personel kartından (anlaşma net). Ay 30 gün sayılır; Puantaj ve İzinler\'deki ücretsiz izin, rapor, devamsızlık günleri ve işe giriş / çıkıştan önceki / sonraki günler düşülür (her gün 1/30); eksik saat 1/225.',
+        '<b>Mesai</b> İK & İzin › Mesai\'den: net saat ücreti = net maaş ÷ 225, türüne göre zamlı (' + MESAI_TURLERI.map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' %' + fmt2(mesaiZam(t)); }).join(', ') + ').',
+        '<b>Netten brüte:</b> SGK işçi payı %14 ve işsizlik %1 brütten kesilir. <b>Gelir vergisi</b> yıl başından birikimli matrahla dilim dilim (' + esc(dil) + '); asgari ücretin (brüt ' + onayTl(yp.asgari) + ') vergisi istisna, düşülür. <b>Damga vergisi</b> asgari ücreti aşan brütün binde 7,59\'u.',
+        '<b>İşveren payı:</b> SGK %' + fmt2(isvO) + (tesvik ? ' (%21,75 − imalat sektörü 5 puan teşvik)' : '') + ' + işsizlik %2' + (yp.destek ? ' − asgari ücret desteği kişi başı ' + onayTl(yp.destek) : '') + '. Oranlar ve asgari ücret Tanımlar › Vergi & bordro\'dan.',
+        '<b>Gider dağılımı</b> görevden: ' + esc(dagY || '770 %100') + ' (operatör 720, usta / kalite / depo 730, satış 760, ofis 770).',
+        '<b>Onaylarsanız:</b> Bordro Özeti\'ne ' + muhAyAdi(ay) + ' bordrosu kaydedilir ve muhasebe fişi oluşur (ücret gideri borç; 335 net ücret, 361 SGK, 360 gelir + damga vergisi alacak). Ardından net maaş ödemesi, muhtasar (son gün ' + kvTarihTR(muhAyEkle(ay, 1) + '-26') + ') ve SGK (son gün ' + kvTarihTR(muhAySonu(muhAyEkle(ay, 1))) + ') onay listesine gelir.',
+        '<b>Avans</b> İK & İzin › Avans\'ta bu ayın maaşından düşülecek diye girilenlerden; bordroda kesinti olur (196 Personel Avansları kapanır), net maaş ödemesi kalan tutardır.',
+        'Mali müşavirin resmî bordrosu farklı çıkarsa onaydan sonra Bordro Özeti\'nde düzeltebilirsiniz; icra, sendika gibi diğer kesintiler de oradan girilir.'
+      ]));
+  }
+  function onayVergiNeden(x){
+    var ay = x.ay, son = kvTarihTR(x.son);
+    if (x.kalem === 'KDV'){
+      var k = muhKdvDonem(ay), d = muhKdvBelgeleri(ay), sS = d.liste.filter(function(b){ return b.yon === 'S'; }).length, sI = d.liste.filter(function(b){ return b.yon === 'I'; }).length;
+      return onayNedenler([
+        '<b>Satışta alınan (hesaplanan) KDV ' + onayTl(k.H) + '</b>: ' + muhAyAdi(ay) + '\'da kesilen ' + sS + ' satış belgesi. Müşteriden tahsil edildi, devletin parası.',
+        '<b>Alışta ödenen (indirilecek) KDV ' + onayTl(k.I) + '</b>: ' + sI + ' alış faturası / gider belgesi. Satış KDV\'sinden düşülür.',
+        k.devreden ? '<b>Önceki aydan devreden ' + onayTl(k.devreden) + '</b> de düşülür.' : '',
+        '<b>Ödenecek = ' + onayTl(k.H) + ' − ' + onayTl(k.I) + (k.devreden ? ' − ' + onayTl(k.devreden) : '') + ' = ' + onayTl(k.odenecek) + '</b>' + (x.odenen > 0.004 ? '; daha önce ' + onayTl(x.odenen) + ' ödenmiş, kalan ' + onayTl(x.kalan) : '') + '. KDV-1 beyannamesi ve ödemesi son gün ' + son + '.',
+        muhKaynakFisi('kdv:' + ay) ? 'KDV mahsup fişi kesilmiş.' : '<b>Onaylarsanız önce KDV mahsup fişi</b> kesilir (391 ile 191 kapanır, fark 360 Ödenecek vergilere), sonra ödeme kaydı ve fişi (360 borç / banka alacak).',
+        'Bu ayın tarihli alış faturası henüz girilmediyse indirilecek KDV eksik kalır, ödenecek fazla çıkar: e-Fatura kutusunu kontrol edip son güne yakın onaylayın. Ayrıntı KDV Beyanı sayfasında.'
+      ]);
+    }
+    if (/^Muhtasar/.test(x.kalem)){
+      var b = bordrolar().find(function(y){ return y.ay === ay; }), bh = b ? bordroHesap(b) : null, st = (state.alisFaturalari || []).filter(function(f){ return ayAnahtari(f.tarih) === ay && Number((f.belgeTutar || f).stopajTutar); });
+      return onayNedenler([
+        b ? '<b>Ücretlerden kesilen gelir vergisi ' + onayTl(Number(b.gv) || 0) + ' + damga vergisi ' + onayTl(Number(b.dv) || 0) + '</b> (' + muhAyAdi(ay) + ' bordrosu). Çalışanın vergisi, maaşından kesildi; şirket vergi dairesine yatırır.' : 'Bu ay bordro yok.',
+        st.length ? '<b>Stopaj ' + onayTl(vergiStopaj(ay)) + '</b>: ' + st.map(function(f){ return esc(cariAdi(f.tedarikciId) + (f.faturaNo ? ' ' + f.faturaNo : '')); }).join(', ') + ' (şahıstan kira, serbest meslek: ödemeden kesilen vergi).' : '',
+        '<b>Toplam ' + onayTl(x.tahakkuk) + '</b>' + (x.odenen > 0.004 ? '; ödenmiş ' + onayTl(x.odenen) + ', kalan ' + onayTl(x.kalan) : '') + '. Muhtasar ve prim hizmet beyannamesi ve ödemesi son gün ' + son + '.',
+        'Onaylarsanız ödeme kaydı ve fişi oluşur (360 borç / banka alacak). Müşavirin tahakkukundaki tutar farklıysa aşağıdaki tutarı ona göre düzeltin.'
+      ]);
+    }
+    if (x.kalem === 'SGK primleri'){
+      var b2 = bordrolar().find(function(y){ return y.ay === ay; }) || {}, n = function(k){ return Number(b2[k]) || 0; };
+      return onayNedenler([
+        '<b>İşçi payı</b> SGK ' + onayTl(n('sgkIsci')) + ' + işsizlik ' + onayTl(n('issizIsci')) + ': maaştan kesildi.',
+        '<b>İşveren payı</b> SGK ' + onayTl(n('sgkIsveren')) + ' (teşvik ve asgari ücret desteği düşülmüş) + işsizlik ' + onayTl(n('issizIsveren')) + ': şirketin gideri.',
+        '<b>Toplam ' + onayTl(x.tahakkuk) + '</b>' + (x.odenen > 0.004 ? '; ödenmiş ' + onayTl(x.odenen) + ', kalan ' + onayTl(x.kalan) : '') + '. Son gün ' + son + ' (prim, izleyen ayın sonuna kadar).',
+        'Onaylarsanız ödeme kaydı ve fişi oluşur (361 borç / banka alacak). SGK tahakkuk fişindeki tutar farklıysa aşağıda düzeltin.'
+      ]);
+    }
+    if (x.kalem === 'Geçici vergi'){
+      var yil = ay.slice(0, 4), G = muhGelirTablosu(yil + '-01-01', muhAySonu(ay)), o = muhAyar().kvOrani;
+      return onayNedenler([
+        '<b>' + yil + ' başından ' + kvTarihTR(muhAySonu(ay)) + '\'e dönem kârı ' + onayTl(G.donemKar) + '</b> (Mali Tablolar › gelir tablosu: satışlar − giderler, amortisman dahil).',
+        '× kurumlar vergisi %' + fmt2(o) + ' = ' + onayTl(Math.max(0, G.donemKar) * (Number(o) || 0) / 100) + '; önceki geçici vergi dönemlerinin tutarı düşülür → <b>' + onayTl(x.tahakkuk) + '</b>' + (x.odenen > 0.004 ? '; ödenmiş ' + onayTl(x.odenen) + ', kalan ' + onayTl(x.kalan) : '') + '.',
+        'Beyan ve ödeme son gün ' + son + '. Geçici vergi yıl sonunda kurumlar vergisinden mahsup edilir (193).',
+        'Program kayıtlardaki kârla hesaplar; müşavirin beyanındaki tutar esastır, farklıysa aşağıda düzeltin.'
+      ]);
+    }
+    return onayNedenler(['<b>' + esc(x.kalem) + ' ' + onayTl(x.tahakkuk) + '</b>: alış faturalarında sorumlu sıfatıyla kesilen (tevkif edilen) KDV; satıcı yerine şirket yatırır. Son gün ' + son + '.', 'Onaylarsanız ödeme kaydı ve fişi oluşur.']);
+  }
+  function onayDetay(id){
+    var x = onayIsleri().find(function(y){ return y.id === id; });
+    if (!x){ toast('Bu iş artık bekleyen listede değil.', true); renderOzetOnay(); return; }
+    var alt = '<div class="oz-detay-alt"><button type="button" class="btn secondary small" data-onaykaldir="1">Listeden kaldır</button></div>';
+    var ac = function(baslik, html, etiket, kaydet){
+      modalAc({ title: baslik, genislik: 'tam', kaydetEtiket: etiket, html: '<div class="oz-detay onay-detay">' + html + alt + '</div>',
+        onOpen: function(el, kapat){ var k = el.querySelector('[data-onaykaldir]'); if (k) k.addEventListener('click', function(){ onayKaldir(x.id, kapat); }); },
+        onSave: function(el){ return kaydet(el); } });
+    };
+    if (x.tur === 'bordro'){
+      var h = x.h;
+      ac(x.baslik + ' · program hesabı', onayBordroHtml(h), 'Onayla ve bordroyu işle', function(){
+        if (bordrolar().some(function(b){ return b.ay === h.ay; })){ toast(muhAyAdi(h.ay) + ' bordrosu bu arada girilmiş.', true); return true; }
+        if (donemKilitli(muhAySonu(h.ay))){ toast(kilitMesaji(muhAySonu(h.ay)), true); return false; }
+        kayitEkle('tanimKayitlari', bordroOtoKayit(h)).then(function(){ toast('✓ ' + muhAyAdi(h.ay) + ' bordrosu işlendi; net maaş, muhtasar ve SGK ödemeleri onay listesinde'); }).catch(function(e){ toast('Kaydedilemedi: ' + dbErrMsg(e), true); });
+        return true;
+      });
+      return;
+    }
+    if (x.tur === 'maas'){
+      var b = x.b, bh = bordroHesap(b), son = (bordrolar().filter(function(y){ return y.maasOdeme && y.maasOdeme.hesapId; }).sort(function(p, q){ return String(q.ay).localeCompare(String(p.ay)); })[0] || {}).maasOdeme;
+      ac(x.baslik, onayNedenler([
+          '<b>Çalışanlara ödenecek net ' + onayTl(bh.net) + '</b>: ' + muhAyAdi(b.ay) + ' bordrosundaki brüt ' + onayTl(Number(b.brut) || 0) + ' − SGK ve işsizlik işçi payı ' + onayTl((Number(b.sgkIsci) || 0) + (Number(b.issizIsci) || 0)) + ' − gelir + damga vergisi ' + onayTl(bh.vergi) + ((Number(b.avans) || 0) + (Number(b.digerKesinti) || 0) ? ' − avans / kesinti ' + onayTl((Number(b.avans) || 0) + (Number(b.digerKesinti) || 0)) : '') + '.',
+          '<b>Son gün ' + kvTarihTR(x.son) + '</b> (Şirket bilgilerindeki maaş ödeme günü).',
+          'Onaylarsanız bordroya ödeme işlenir, muhasebe fişi oluşur (335 Personele borçlar borç / banka alacak) ve hesap bakiyesinden düşer. Ödemeyi yaptığınız gün onaylayın.'
+        ]) + (Array.isArray(b.kisiler) && b.kisiler.length ? ozetDetayTablo(['Personel', 'Ödenecek net'], b.kisiler.map(function(k){ return [esc(k.ad), onayTl(k.net)]; }), ['Toplam', onayTl(bh.net)]) : '') + onayOdemeAlanlari(bh.net, (son && son.hesapId) || onaySonHesap('')),
+        'Onayla ve ödemeyi işle', function(el){
+          var v = onayAlanOku(el); if (!v.hesapId){ toast('Hesap seçin.', true); return false; } if (!(v.tutar > 0)){ toast('Tutar girin.', true); return false; }
+          if (donemKilitli(v.tarih)){ toast(kilitMesaji(v.tarih), true); return false; }
+          kayitGuncelle('tanimKayitlari', b.id, { maasOdeme: { tarih: v.tarih || todayISO(), hesapId: v.hesapId, tutar: v.tutar, belgeNo: v.belgeNo || '', onaylayan: aktifKullaniciAdi() || '' } }).then(function(){ toast('✓ Maaş ödemesi işlendi'); }).catch(function(e){ toast('Kaydedilemedi: ' + dbErrMsg(e), true); });
+          return true;
+        });
+      return;
+    }
+    if (x.tur === 'kdvfis'){
+      var k = muhKdvDonem(x.ay);
+      ac(x.baslik, onayNedenler([
+          '<b>Satışta alınan KDV ' + onayTl(k.H) + '</b> − <b>alışta ödenen ' + onayTl(k.I) + '</b>' + (k.devreden ? ' − önceki aydan devreden ' + onayTl(k.devreden) : '') + ' = eksi: <b>ödenecek KDV yok</b>.',
+          '<b>' + onayTl(k.sonrakiDevreden) + ' sonraki aya devreder</b>: gelecek ayların satış KDV\'sinden düşülür (geri gelmeyi bekleyen para). KDV-1 beyannamesi yine verilir, son gün ' + kvTarihTR(x.son) + '.',
+          'Onaylarsanız KDV mahsup fişi kesilir (391 ile 191 kapanır, devreden 190 Devreden KDV\'ye).'
+        ]), 'Onayla ve mahsup fişini kes', function(){
+          var m = muhKdvMahsupSatirlari(x.ay); if (!m) return true;
+          muhSistemFisiYaz('kdv:' + x.ay, muhAySonu(x.ay), 'Dönem sonu', m.aciklama, m.satir);
+          return true;
+        });
+      return;
+    }
+    // vergi / SGK ödemesi
+    ac(x.baslik, onayVergiNeden(x.x) + onayOdemeAlanlari(x.tutar, onaySonHesap(x.kalem)), 'Onayla ve ödemeyi işle', function(el){
+      var v = onayAlanOku(el); if (!v.hesapId){ toast('Hesap seçin.', true); return false; } if (!(v.tutar > 0)){ toast('Tutar girin.', true); return false; }
+      if (donemKilitli(v.tarih)){ toast(kilitMesaji(v.tarih), true); return false; }
+      var once = Promise.resolve(true);
+      if (x.kalem === 'KDV' && !muhKaynakFisi('kdv:' + x.ay)){ var m = muhKdvMahsupSatirlari(x.ay); if (m) once = muhSistemFisiYaz('kdv:' + x.ay, muhAySonu(x.ay), 'Dönem sonu', m.aciklama, m.satir); }
+      once.then(function(ok){
+        if (ok === false && x.kalem === 'KDV'){ toast('KDV mahsup fişi kesilemediği için ödeme işlenmedi.', true); return; }
+        return kayitEkle('tanimKayitlari', { tur: 'vergiOdeme', kalem: x.kalem, donem: x.ay, tarih: v.tarih || todayISO(), tutar: v.tutar, hesapId: v.hesapId, belgeNo: v.belgeNo || '', aciklama: 'Program hazırladı, onaylandı' })
+          .then(function(){ toast('✓ ' + x.kalem + ' ödemesi işlendi'); });
+      }).catch(function(e){ toast('Kaydedilemedi: ' + dbErrMsg(e), true); });
+      return true;
+    });
+  }
+  // Bordro Özeti'nde program hesaplı bordronun kişi kişi dökümü
+  function bordroKisiDetay(b){
+    if (!Array.isArray(b.kisiler) || !b.kisiler.length) return;
+    var sat = b.kisiler.map(function(x){ return [esc(x.ad) + (x.rol ? ' <span class="muted">' + esc(x.rol) + '</span>' : ''), fmt2(x.gun), x.mesaiSaat ? fmt2(x.mesaiSaat) + ' sa' : '—', onayTl(x.net) + (x.avans ? '<div class="muted" style="font-size:11px">avans −' + onayTl(x.avans) + '</div>' : ''), onayTl(x.brut), onayTl((x.sgkIsci || 0) + (x.issizIsci || 0)), onayTl(x.gv), onayTl(x.dv), onayTl((x.isvSgk || 0) + (x.isvIssiz || 0) - (x.destek || 0)), onayTl(x.maliyet)]; });
+    var t = function(k){ return toplamla(b.kisiler, function(x){ return x[k]; }); };
+    modalAc({ title: muhAyAdi(b.ay) + ' bordrosu · kişi kişi', kaydetYok: true, genislik: 'tam', html: '<div class="oz-detay">' + ozetDetayTablo(['Personel', 'Gün', 'Mesai', 'Net', 'Brüt', 'SGK + işsizlik işçi', 'Gelir v.', 'Damga v.', 'İşveren payı', 'Maliyet'], sat,
+      ['Toplam', '', '', onayTl(t('net')), onayTl(t('brut')), onayTl(t('sgkIsci') + t('issizIsci')), onayTl(t('gv')), onayTl(t('dv')), onayTl(t('isvSgk') + t('isvIssiz') - t('destek')), onayTl(t('maliyet'))]) +
+      '<div class="helper">' + esc(b.aciklama || '') + (b.onaylayan ? ' · onaylayan ' + esc(b.onaylayan) : '') + '</div></div>' });
+  }
   // Kırılımsız kayıt uyarısı: kasa / banka hesabı seçilmeden girilmiş eski kayıtlar ana hesaba (100 / 102 / 108 / 309) düşer
   function kirilimUyarilari(ekle){
     var say = {};
@@ -17550,7 +17876,7 @@ Dikkat edilmesi gereken 2 nokta:
       if (p <= bu && icinde(kSon) && kSon >= A.baslangic){
         if (ac.bordro && sekmeIzinli('bordro')){
           var kisi = (state.personel || []).filter(function(x){ return KV_MODEL.kistOran(p, x.iseGiris, x.istenCikis, 0) > 0 && (personelNetTL(x) > 0 || personelIsverenTL(x) > 0); }).length;
-          var bGir = bordrolar().some(function(b){ return b.ay === p; }), mGir = (state.giderler || []).some(function(g){ return g.tur === 'Maaş' && ayda(g, p); });
+          var bGir = bordrolar().some(function(b){ return b.ay === p; }), mGir = (state.giderler || []).some(function(g){ return g.tur === 'Maaş' && ayda(g, p) && !ozetBordroylaCakisir(g, ozetBordroIlkAy()); });
           if (kisi || bGir) ekle({ anahtar: 'bordro:' + p, seri: 'bordro', tarih: kSon, baslik: tur.bordro.ad, donem: muhAyAdi(p), tab: 'bordro',
             alt: bGir || mGir ? '' : kisi + ' personel; girilmeyince Özet\'te maaş tahmini sayılır', oto: bGir ? { yapildi: true, not: 'bordro girildi' } : mGir ? { yapildi: true, not: 'maaş gideri girildi' } : null });
         }
@@ -17778,10 +18104,14 @@ Dikkat edilmesi gereken 2 nokta:
     });
     return r;
   }
+  // r413: Özet › Onayınızı bekleyen işler (r412) ile bağ: kartta o işin "İncele ve onayla" düğmesi (tıklama r412'nin belge dinleyicisinde)
+  var _byOnay = {};
+  function byOnayDugme(id, ad){ return _byOnay[id] ? '<button type="button" class="btn small" data-onayac="' + escAttr(id) + '">' + esc(ad) + '</button>' : ''; }
+  function byOtoNot(b){ return 'Bordroyu program hesapladı' + (b.onaylayan ? ', ' + esc(b.onaylayan) + ' onayladı' : '') + '. Müşavirin tahakkuku (SGK, muhtasar) gelince buradaki rakamlarla karşılaştırın; farklıysa Bordro Özeti\'nde düzeltin.'; }
   function beyanOdenen(kalem, ay){ var l = vergiOdemeleri().filter(function(x){ return x.kalem === kalem && x.donem === ay; }); return { tutar: muhR2(toplamla(l, function(x){ return x.tutar; })), l: l }; }
   function beyanSonGun(kalem, ay){ var k = VERGI_KALEMLER.find(function(x){ return x.ad === kalem; }); return takvimIsGunu(k ? k.gun(ay) : muhAyEkle(ay, 1) + '-28'); }
   // Ödenen ↔ olması gereken
-  function byOdemeKontrol(kalem, ay, gereken, son){
+  function byOdemeKontrol(kalem, ay, gereken, son, onayId){
     var o = beyanOdenen(kalem, ay), bugun = todayISO(), bu = bugun.slice(0, 7), l = [], fark = muhR2(o.tutar - gereken);
     var ne = o.l.map(function(x){ return kvTarihTR(x.tarih) + (x.hesapId ? ' · ' + hesapAdi(x.hesapId) : ''); }).join(', ');
     if (ay >= bu) l.push(byKontrol('bilgi', 'Dönem bitmedi: rakamlar ay sonuna kadar değişir. Beyan ve ödeme ay bitince, son gün ' + kvTarihTR(son) + '.'));
@@ -17789,7 +18119,7 @@ Dikkat edilmesi gereken 2 nokta:
     if (o.tutar < 0.005){
       var n = gunFarki(bugun, son);
       l.push(son < bugun ? byKontrol('hata', '<b>Ödenmedi:</b> son gün ' + kvTarihTR(son) + ' geçti (' + (-n) + ' gün). Gecikme zammı işler; ödeyip Vergi & SGK Ödemeleri\'ne girin.')
-        : ay < bu ? byKontrol(n <= 7 ? 'uyari' : 'bilgi', 'Henüz ödenmedi: son gün <b>' + kvTarihTR(son) + '</b>' + (n === 0 ? ' (bugün)' : ' (' + n + ' gün kaldı)') + '. Ödeyince Vergi & SGK Ödemeleri\'ne girin.') : null);
+        : ay < bu ? byKontrol(n <= 7 ? 'uyari' : 'bilgi', 'Henüz ödenmedi: son gün <b>' + kvTarihTR(son) + '</b>' + (n === 0 ? ' (bugün)' : ' (' + n + ' gün kaldı)') + '. ' + (onayId && _byOnay[onayId] ? 'Program ödemeyi hazırladı: ödeyince aşağıdaki <b>Ödemeyi incele ve onayla</b> ile işleyin.' : 'Ödeyince Vergi & SGK Ödemeleri\'ne girin.')) : null);
       return { l: l.filter(Boolean), odendi: false, odenen: 0 };
     }
     if (Math.abs(fark) < 1) l.push(byKontrol('ok', '<b>Ödendi</b> ' + byTl(o.tutar) + ' (' + esc(ne) + '): olması gerekenle aynı.'));
@@ -17844,11 +18174,13 @@ Dikkat edilmesi gereken 2 nokta:
     if (PT.cikan.length) K.push(byKontrol('bilgi', 'İşten ayrılan: ' + esc(PT.cikan.join(', ')) + '. Çıkış bildirgesi 10 gün içinde; kıdem / ihbar / kalan izin ücreti bordroya girer.'));
     if (PT.maassiz.length) K.push(byKontrol('uyari', 'Net maaşı girilmemiş: ' + esc(PT.maassiz.join(', ')) + ' (Tanımlar › Personel). Bu kişiler tahmine girmedi.'));
     if (!b){
-      if (ay < bu) K.push(byKontrol(todayISO() > son ? 'uyari' : 'bilgi', '<b>Bordro Özeti\'ne girilmedi.</b> Müşavirin bordro icmali gelince girin (son ' + kvTarihTR(son) + '); muhtasar ve SGK tutarları ondan hesaplanır.'));
+      if (_byOnay['bordro:' + ay]) K.push(byKontrol('uyari', '<b>Bordro işlenmedi.</b> Program bu ayın bordrosunu hazırladı: aşağıdaki <b>Bordroyu incele ve onayla</b> ile işleyin. Müşavirin bordrosu farklı çıkarsa Bordro Özeti\'nde düzeltirsiniz.'));
+      else if (ay < bu) K.push(byKontrol(todayISO() > son ? 'uyari' : 'bilgi', '<b>Bordro Özeti\'ne girilmedi.</b> Müşavirin bordro icmali gelince girin (son ' + kvTarihTR(son) + '); muhtasar ve SGK tutarları ondan hesaplanır.'));
     } else {
       var h = bordroHesap(b), bn = muhR2(h.net + (Number(b.avans) || 0));
       K.push(byKontrol('ok', 'Bordro Özeti\'ne girildi: net ' + byTl(bn) + (Number(b.avans) ? ' (avans dahil)' : '') + ', şirkete maliyet ' + byTl(h.maliyet) + '.'));
-      if (T.hak > 0) K.push(byFarkli(bn, T.hak, 3, 100) ? byKontrol('uyari', 'Bordrodaki net ' + byTl(bn) + ', programın hak edilen neti ' + byTl(T.hak) + ' (%' + byYuzde(bn, T.hak) + ' fark). Eksik gün, mesai ya da maaş müşavire farklı gitmiş olabilir; tablodaki satırlarla karşılaştırın.')
+      if (b.otomatik) K.push(byKontrol('bilgi', byOtoNot(b)));
+      else if (T.hak > 0) K.push(byFarkli(bn, T.hak, 3, 100) ? byKontrol('uyari', 'Bordrodaki net ' + byTl(bn) + ', programın hak edilen neti ' + byTl(T.hak) + ' (%' + byYuzde(bn, T.hak) + ' fark). Eksik gün, mesai ya da maaş müşavire farklı gitmiş olabilir; tablodaki satırlarla karşılaştırın.')
         : byKontrol('ok', 'Bordrodaki net, programın hak edilen netiyle uyumlu (' + byTl(T.hak) + ').'));
       if (Number(b.kisi) && Number(b.kisi) !== kisiler.length) K.push(byKontrol('uyari', 'Bordroda ' + b.kisi + ' kişi, programda bu ay çalışan ' + kisiler.length + ' kişi. İşe giriş / çıkış tarihlerini kontrol edin.'));
       var ik = avansAyToplam(ay), bv = Number(b.avans) || 0;
@@ -17858,9 +18190,9 @@ Dikkat edilmesi gereken 2 nokta:
     return { k: 'bordro', tek: true, baslik: 'Bordro — müşavire gidecek bilgiler', donem: muhAyAdi(ay), durum: durum, tablo: tablo, kontrol: K,
       ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Çalışan', kisiler.length + ' kişi'), T.mesai ? byOzetParca('Mesai', fmt2(T.mesai) + ' sa') : '', T.avans ? byOzetParca('Avans', byTl(T.avans)) : '', byOzetParca('Hak edilen net', byTl(T.hak))],
       nasil: ['Ay bitince müşavire tablodakileri iletin: çalışanlar, işe giriş / çıkış tarihleri, gelmediği günler ve nedeni (rapor, ücretsiz izin, devamsızlık; raporların kendisi), fazla mesai saatleri, verilen avanslar, varsa prim / ikramiye.',
-        'Müşavir bordroyu, muhtasar ve SGK tahakkukunu hazırlar. İcmal (toplamlar) gelince <b>Bordro Özeti › + Bordro</b> ile girin: muhtasar ve SGK kartlarındaki "olması gereken" tutarlar oradan gelir.',
-        'Net maaşları ödeyince Bordro Özeti\'nde <b>Maaşı öde</b>. Maaş ödeme günü Tanımlar\'da (varsayılan ayın 5\'i).'],
-      dugme: [byGit('puantaj', 'İK & İzin'), byGit('bordro', 'Bordro Özeti')] };
+        'Program bordroyu ayın son 3 gününden itibaren kişi kişi hesaplar ve <b>Özet › Onayınızı bekleyen işler</b>\'de sunar (bu kartta da düğmesi çıkar); onaylayınca Bordro Özeti\'ne işlenir. Müşavirin icmali farklı çıkarsa Bordro Özeti\'nde düzeltin ya da icmali kendiniz girin.',
+        'Net maaşları ödeyince <b>Net maaş ödemesini onayla</b> (ya da Bordro Özeti › Maaşı öde). Maaş ödeme günü Tanımlar\'da (varsayılan ayın 5\'i).'],
+      dugme: [byOnayDugme('bordro:' + ay, 'Bordroyu incele ve onayla'), byOnayDugme('maas:' + ay, 'Net maaş ödemesini onayla'), byGit('puantaj', 'İK & İzin'), byGit('bordro', 'Bordro Özeti')] };
   }
   function byMuhtasarKart(ay, PT){
     var kalem = BY_KALEM.muhtasar, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), bu = todayISO().slice(0, 7);
@@ -17873,13 +18205,14 @@ Dikkat edilmesi gereken 2 nokta:
     rows.push(['= Olması gereken', gereken, 'by-top']);
     if (PT.kisi) rows.push(['Personel kartlarına göre ücret vergisi <span class="muted">(tahmin)</span>', PT.vergi, 'by-tah']);
     var K = [];
-    if (PT.kisi && !b && ay < bu) K.push(byKontrol('uyari', '<b>Bordro girilmedi:</b> muhtasar programda yalnız stopaj (' + byTl(st) + '). Personel kartlarına göre ücretlerin gelir + damga vergisi ≈ ' + byTl(PT.vergi) + '; müşavirin bordrosu gelince Bordro Özeti\'ne girin.'));
-    if (b && PT.vergi > 0) K.push(byFarkli(bh.vergi, PT.vergi, 15, 300) ? byKontrol('uyari', 'Bordrodaki gelir + damga vergisi ' + byTl(bh.vergi) + ', personel kartlarına göre tahmin ' + byTl(PT.vergi) + ' (%' + byYuzde(bh.vergi, PT.vergi) + ' fark). Maaşlar, kişi sayısı, prim / ikramiye ya da asgari ücret istisnası farklı olabilir; müşavire sorun.')
+    if (PT.kisi && !b && ay < bu) K.push(byKontrol('uyari', '<b>Bordro girilmedi:</b> muhtasar programda yalnız stopaj (' + byTl(st) + '). Personel kartlarına göre ücretlerin gelir + damga vergisi ≈ ' + byTl(PT.vergi) + '; ' + (_byOnay['bordro:' + ay] ? 'Bordro kartındaki <b>Bordroyu incele ve onayla</b> ile işleyin.' : 'müşavirin bordrosu gelince Bordro Özeti\'ne girin.')));
+    if (b && b.otomatik) K.push(byKontrol('bilgi', byOtoNot(b)));
+    else if (b && PT.vergi > 0) K.push(byFarkli(bh.vergi, PT.vergi, 15, 300) ? byKontrol('uyari', 'Bordrodaki gelir + damga vergisi ' + byTl(bh.vergi) + ', personel kartlarına göre tahmin ' + byTl(PT.vergi) + ' (%' + byYuzde(bh.vergi, PT.vergi) + ' fark). Maaşlar, kişi sayısı, prim / ikramiye ya da asgari ücret istisnası farklı olabilir; müşavire sorun.')
       : byKontrol('ok', 'Bordrodaki gelir + damga vergisi (' + byTl(bh.vergi) + ') personel kartlarından yapılan tahminle uyumlu.'));
     var kira = kpPlan().giderler.filter(function(g){ return g.tur === 'stopaj' && Number(g.tutar) > 0 && kpKalemOran(g, ay) > 0; });
     if (kira.length && !(st > 0.004) && ay < bu){ var ks = toplamla(kira, function(g){ return Number(g.tutar) * kpKalemOran(g, ay) / (1 - KP_STOPAJ) * KP_STOPAJ; });
       K.push(byKontrol('uyari', 'Aylık Kapasite\'de şahıstan (stopajlı) kira var ama bu ay stopajlı belge girilmedi: kira stopajı (%20, ≈ ' + byTl(ks) + ') muhtasarla ödenir. Kira, alış faturası / gider pusulası olarak stopaj oranıyla girilince buraya eklenir.')); }
-    var O = byOdemeKontrol(kalem, ay, gereken, son); K = K.concat(O.l);
+    var O = byOdemeKontrol(kalem, ay, gereken, son, 'vergi:' + kalem + ':' + ay); K = K.concat(O.l);
     return { k: 'muhtasar', baslik: 'Muhtasar ve prim hizmet beyannamesi', donem: muhAyAdi(ay), durum: byDurum(K, gereken, O.odendi, son), tablo: byTablo(rows), kontrol: K,
       ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Olması gereken', byTl(gereken)), byOzetParca('Ödenen', byTl(O.odenen), O.odendi ? 'pos' : '')],
       nasil: ['<b>Ne:</b> ücretlerden kesilen gelir vergisi ve damga vergisi + kira, serbest meslek gibi ödemelerden kesilen gelir vergisi stopajı.',
@@ -17887,7 +18220,7 @@ Dikkat edilmesi gereken 2 nokta:
         '<b>Ne zaman:</b> dönemi izleyen ayın 26\'sına kadar beyan ve ödeme (hafta sonu / tatile denk gelirse ilk iş günü).',
         '<b>Nasıl ödenir:</b> İnternet Vergi Dairesi (ivd.gib.gov.tr), internet bankacılığı "vergi ödemesi" ya da banka şubesi: vergi kimlik numarası ve tahakkuk fişiyle.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › Muhtasar satırında <b>Öde</b> (tutar, tarih, hesap).'],
-      dugme: [byVergiDugme(), byGit('bordro', 'Bordro Özeti'), byGit('alisfatura', 'Alış Faturaları')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byVergiDugme(), byGit('bordro', 'Bordro Özeti'), byGit('alisfatura', 'Alış Faturaları')] };
   }
   function bySgkKart(ay, PT){
     var kalem = BY_KALEM.sgk, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), bu = todayISO().slice(0, 7), P = kvParam();
@@ -17899,12 +18232,13 @@ Dikkat edilmesi gereken 2 nokta:
     rows.push(['= Olması gereken', gereken, 'by-top']);
     if (PT.kisi) rows.push(['Personel kartlarına göre <span class="muted">(tahmin' + (P.imalatTesvik ? ', 5 puan teşvikli' : '') + ')</span>', PT.sgk, 'by-tah']);
     var K = [];
-    if (PT.kisi && !b && ay < bu) K.push(byKontrol('uyari', '<b>Bordro girilmedi:</b> SGK primi programda görünmüyor. Personel kartlarına göre ≈ ' + byTl(PT.sgk) + '; müşavirin bordrosu gelince Bordro Özeti\'ne girin.'));
-    if (b && PT.sgk > 0) K.push(byFarkli(bh.sgk, PT.sgk, 10, 300) ? byKontrol('uyari', 'Bordrodaki SGK ' + byTl(bh.sgk) + ', personel kartlarına göre tahmin ' + byTl(PT.sgk) + ' (%' + byYuzde(bh.sgk, PT.sgk) + ' fark). Teşvik (5 puan, asgari ücret desteği) uygulanmamış, eksik gün ya da brüt ücret farklı olabilir; müşavire sorun.')
+    if (PT.kisi && !b && ay < bu) K.push(byKontrol('uyari', '<b>Bordro girilmedi:</b> SGK primi programda görünmüyor. Personel kartlarına göre ≈ ' + byTl(PT.sgk) + '; ' + (_byOnay['bordro:' + ay] ? 'Bordro kartındaki <b>Bordroyu incele ve onayla</b> ile işleyin.' : 'müşavirin bordrosu gelince Bordro Özeti\'ne girin.')));
+    if (b && b.otomatik) K.push(byKontrol('bilgi', byOtoNot(b)));
+    else if (b && PT.sgk > 0) K.push(byFarkli(bh.sgk, PT.sgk, 10, 300) ? byKontrol('uyari', 'Bordrodaki SGK ' + byTl(bh.sgk) + ', personel kartlarına göre tahmin ' + byTl(PT.sgk) + ' (%' + byYuzde(bh.sgk, PT.sgk) + ' fark). Teşvik (5 puan, asgari ücret desteği) uygulanmamış, eksik gün ya da brüt ücret farklı olabilir; müşavire sorun.')
       : byKontrol('ok', 'Bordrodaki SGK primi (' + byTl(bh.sgk) + ') personel kartlarından yapılan tahminle uyumlu.'));
     if (b && Number(b.kisi) && Number(b.kisi) !== PT.kisi) K.push(byKontrol('uyari', 'Bordroda ' + b.kisi + ' kişi, programda bu ay çalışan ' + PT.kisi + ' kişi.'));
     if (PT.eksik.length) K.push(byKontrol('bilgi', 'Eksik günler (prim hizmet bildiriminde eksik gün nedeniyle bildirilir; rapor belgeleri müşavire): ' + esc(PT.eksik.join(' · ')) + '.'));
-    var O = byOdemeKontrol(kalem, ay, gereken, son); K = K.concat(O.l);
+    var O = byOdemeKontrol(kalem, ay, gereken, son, 'vergi:' + kalem + ':' + ay); K = K.concat(O.l);
     if (gereken > 0.004 && !O.odendi && ay < bu) K.push(byKontrol('bilgi', 'Teşviklerden (5 puan, asgari ücret desteği) yararlanmak için prim son günde ödenmiş olmalı; geciken ayın teşviki kaybedilir.'));
     return { k: 'sgk', baslik: 'SGK prim ödemesi', donem: muhAyAdi(ay), durum: byDurum(K, gereken, O.odendi, son), tablo: byTablo(rows), kontrol: K,
       ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Olması gereken', byTl(gereken)), byOzetParca('Ödenen', byTl(O.odenen), O.odendi ? 'pos' : '')],
@@ -17913,7 +18247,7 @@ Dikkat edilmesi gereken 2 nokta:
         '<b>Ödeme:</b> dönemi izleyen ayın son gününe kadar; SGK e-Ödeme ya da bankadan, işyeri sicil numarası / tahakkuk fişiyle.',
         '<b>Dikkat:</b> teşvikler için prim süresinde ödenmeli ve SGK\'ya vadesi geçmiş borç olmamalı. İşe giriş bildirgesi işe başlamadan önce, işten çıkış bildirgesi 10 gün içinde verilir.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › SGK primleri satırında <b>Öde</b>.'],
-      dugme: [byVergiDugme(), byGit('bordro', 'Bordro Özeti'), byGit('puantaj', 'İK & İzin')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byVergiDugme(), byGit('bordro', 'Bordro Özeti'), byGit('puantaj', 'İK & İzin')] };
   }
   function byKdvKart(ay){
     var kalem = BY_KALEM.kdv, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), bu = todayISO().slice(0, 7), k = muhKdvDonem(ay), B = muhKdvBelgeleri(ay);
@@ -17928,8 +18262,8 @@ Dikkat edilmesi gereken 2 nokta:
     if (!(k.H > 0.004) && !(k.I > 0.004) && ay < bu) K.push(byKontrol('bilgi', 'Bu ay programda KDV\'li hareket yok. Beyanname yine verilir (boş beyan); faturalar girilmediyse KDV eksik çıkar.'));
     if (!(gereken > 0.004) && k.sonrakiDevreden > 0.004) K.push(byKontrol('ok', 'Ödenecek KDV yok: indirilecek KDV fazla, ' + byTl(k.sonrakiDevreden) + ' sonraki aya devreder. Beyanname yine ' + kvTarihTR(son) + '\'e kadar verilir.'));
     if (ay < bu && (k.H > 0.004 || k.I > 0.004)) K.push(byKontrol('bilgi', 'Müşavirin beyannamesindeki hesaplanan (' + byTl(k.H) + ') ve indirilecek (' + byTl(k.I) + ') KDV bu rakamlarla aynı olmalı; fark varsa programda eksik / fazla fatura vardır (KDV dökümünde belge belge).'));
-    if (sekmeIzinli('donemsonu') && ay < bu && (k.H > 0.004 || k.I > 0.004) && !muhKaynakFisi('kdv:' + ay)) K.push(byKontrol('bilgi', 'KDV mahsup fişi yapılmadı (Dönem Sonu İşlemleri).'));
-    var O = byOdemeKontrol(kalem, ay, gereken, son); K = K.concat(O.l);
+    if (sekmeIzinli('donemsonu') && ay < bu && (k.H > 0.004 || k.I > 0.004) && !muhKaynakFisi('kdv:' + ay)) K.push(byKontrol('bilgi', 'KDV mahsup fişi yapılmadı' + (_byOnay['vergi:KDV:' + ay] || _byOnay['kdvfis:' + ay] ? ': onaylayınca program keser.' : ' (Dönem Sonu İşlemleri).')));
+    var O = byOdemeKontrol(kalem, ay, gereken, son, 'vergi:' + kalem + ':' + ay); K = K.concat(O.l);
     return { k: 'kdv', baslik: 'KDV beyannamesi', donem: muhAyAdi(ay), durum: byDurum(K, gereken, O.odendi, son), tablo: byTablo(rows), kontrol: K,
       ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca(gereken > 0.004 ? 'Olması gereken' : 'Devreden', byTl(gereken > 0.004 ? gereken : k.sonrakiDevreden || 0)), byOzetParca('Ödenen', byTl(O.odenen), O.odendi ? 'pos' : '')],
       nasil: ['<b>Ne:</b> satışlarda hesaplanan KDV − alış ve giderlerde ödenen (indirilecek) KDV − önceki aydan devreden. Eksi çıkarsa ödeme yok, fark sonraki aya devreder.',
@@ -17938,33 +18272,34 @@ Dikkat edilmesi gereken 2 nokta:
         '<b>Nasıl ödenir:</b> İnternet Vergi Dairesi (ivd.gib.gov.tr) ya da banka: vergi kimlik numarası ve tahakkuk fişiyle.',
         '<b>Kontrol:</b> müşavirin beyannamesini göndermeden önce hesaplanan ve indirilecek KDV\'yi buradaki rakamlarla karşılaştırın; KDV dökümünden belge belge bakabilirsiniz.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › KDV satırında <b>Öde</b>.'],
-      dugme: [byVergiDugme(), maliyetGorur() ? byGit('ozkdv', 'KDV dökümü') : '', byGit('kdvbeyan', 'KDV Beyanı'), byGit('faturalar', 'Satış Faturaları')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byOnayDugme('kdvfis:' + ay, 'KDV mahsubunu onayla'), byVergiDugme(), maliyetGorur() ? byGit('ozkdv', 'KDV dökümü') : '', byGit('kdvbeyan', 'KDV Beyanı'), byGit('faturalar', 'Satış Faturaları')] };
   }
   function byKdv2Kart(ay){
     var kalem = BY_KALEM.kdv2, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), B = muhKdvBelgeleri(ay).kdv2;
-    var K = byOdemeKontrol(kalem, ay, gereken, son), KL = K.l;
+    var K = byOdemeKontrol(kalem, ay, gereken, son, 'vergi:' + kalem + ':' + ay), KL = K.l;
     return { k: 'kdv2', baslik: 'KDV-2 (tevkifat)', donem: muhAyAdi(ay), durum: byDurum(KL, gereken, K.odendi, son),
       tablo: byTablo([['Tevkifatlı alış · ' + (B.adet || 0) + ' fatura', 'matrah ' + byTl(B.matrah)], ['Faturadaki KDV', B.kdv || 0], ['= Sizin ödeyeceğiniz (tevkif edilen)', gereken, 'by-top']]), kontrol: KL,
       ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Olması gereken', byTl(gereken)), byOzetParca('Ödenen', byTl(K.odenen), K.odendi ? 'pos' : '')],
       nasil: ['<b>Ne:</b> tevkifatlı alışta (ör. fason işçilik, temizlik, servis, yemek, güvenlik) satıcının KDV\'sinin bir kısmını siz sorumlu sıfatıyla beyan edip ödersiniz.',
         '<b>Ne zaman:</b> KDV-2 beyannamesi dönemi izleyen ayın 28\'ine kadar; ödeme aynı gün. Müşavir verir.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › KDV-2 satırında <b>Öde</b>.'],
-      dugme: [byVergiDugme(), byGit('alisfatura', 'Alış Faturaları')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byVergiDugme(), byGit('alisfatura', 'Alış Faturaları')] };
   }
   function byGeciciKart(ay){
     var kalem = BY_KALEM.gecici, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), yil = ay.slice(0, 4), A = muhAyar(), oran = Number(A.kvOrani) || 0;
     var G = muhGelirTablosu(yil + '-01-01', muhAySonu(ay)), kar = Number(G.donemKar) || 0, once = 0;
     for (var m = 3; m < Number(ay.slice(5, 7)); m += 3) once += vergiTahakkuk(kalem, yil + '-' + String(m).padStart(2, '0'));
-    var O = byOdemeKontrol(kalem, ay, gereken, son), K = [byKontrol('bilgi', 'Program kârı kendi kayıtlarından (muhasebe fişleri) hesaplar; müşavirin beyandaki matrahı esastır. Fark çoksa girilmemiş fatura / gider ya da dönem sonu kaydı (amortisman, stok) olabilir.')].concat(O.l);
+    var O = byOdemeKontrol(kalem, ay, gereken, son, 'vergi:' + kalem + ':' + ay), K = [byKontrol('bilgi', 'Program kârı kendi kayıtlarından (muhasebe fişleri) hesaplar; müşavirin beyandaki matrahı esastır. Fark çoksa girilmemiş fatura / gider ya da dönem sonu kaydı (amortisman, stok) olabilir.')].concat(O.l);
     return { k: 'gecici', baslik: 'Geçici vergi', donem: (Number(ay.slice(5, 7)) / 3) + '. dönem ' + yil, durum: byDurum(K, gereken, O.odendi, son),
       tablo: byTablo([['Yıl başından ' + esc(muhAyAdi(ay)) + ' sonuna kâr', kar], ['× Kurumlar vergisi %' + fmt2(oran), Math.max(0, kar) * oran / 100], ['− Önceki dönemlerde', once], ['= Olması gereken', gereken, 'by-top']]), kontrol: K,
       ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Olması gereken', byTl(gereken)), byOzetParca('Ödenen', byTl(O.odenen), O.odendi ? 'pos' : '')],
       nasil: ['<b>Ne:</b> yıl başından dönem sonuna kadarki kârın kurumlar vergisi oranıyla vergisi, önceki dönemlerde ödenen düşülerek; yıllık kurumlar vergisinden mahsup edilir.',
         '<b>Dönemler:</b> Ocak–Mart, Nisan–Haziran, Temmuz–Eylül; beyan ve ödeme dönemi izleyen ikinci ayın 17\'si (17 Mayıs, 17 Ağustos, 17 Kasım). Son çeyrek için geçici vergi yok; yıllık beyanname ertesi yılın Nisan sonuna kadar.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › Geçici vergi satırında <b>Öde</b>.'],
-      dugme: [byVergiDugme(), byGit('malitablolar', 'Gelir Tablosu')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byVergiDugme(), byGit('malitablolar', 'Gelir Tablosu')] };
   }
   function beyanKartlari(ay){
+    _byOnay = {}; try { onayIsleri().forEach(function(x){ _byOnay[x.id] = 1; }); } catch(e){}
     var PT = beyanPersonelAy(ay), l = [];
     if (maliyetGorur() && (PT.kisi || bordrolar().some(function(b){ return b.ay === ay; }))) l.push(byBordroKart(ay, PT));
     l.push(byMuhtasarKart(ay, PT), byKdvKart(ay));
@@ -21123,8 +21458,8 @@ Dikkat edilmesi gereken 2 nokta:
     } else if (k === 'gider'){
       var gl = ozetGiderKayitlari().sort(function(a, b){ return (a.tarih || '').localeCompare(b.tarih || ''); });
       var tah = function(v, s){ return v.tahmini ? '<span class="muted">' + s + '</span>' : s; };
-      d = { t: ozetDonemAd() + ' · gider', f: '<b>Giderler</b>, <b>Alış Faturaları</b> ve <b>Bordro Özeti</b>\'ne bu dönemde girilen belgeler, KDV hariç ₺ (bordroda brüt + işveren payı); yatırım (makine, demirbaş, tesisat, sabit kıymet alımı) hariç. Hesap Defteri kullanılmaz.<br><b>Neden KDV hariç:</b> belgeler Virgo Hidrolik adına olduğu için ödenen KDV\'yi Virgo beyannamesinde indirir; satış faturasında alınan KDV\'den düşülür, gider değildir. Nerede beklediği <a href="#" data-ozdetayac="kdv">KDV kartında ›</a>. Fişsiz ya da Virgo adına olmayan belgenin KDV\'si indirilemez: onu KDV oranı 0 ile, ödenen tutarın tamamını yazarak girin; tamamı gider sayılır.<br>Faturası gelmeyen <b>maaş</b> ve <b>kira</b>, belgesi girilmemiş aylarda <b>tahmini</b> girer (soluk satırlar): maaş personel kartındaki net maaştan (o ayın bordrosu girilince yerine o geçer), kira Aylık Kapasite\'deki tutardan, başladığı tarihten itibaren (ilk ay kalan gün kadar; Giderler\'de ya da alış faturasında "Kira" türü girilince yerine o geçer). Her ay tam ay sayılır; bu ayın maaşı İK &amp; İzin\'de gelmediği gün, eksik saat ve mesai girildikçe güncellenir.',
-        h: ozetDetayTablo(['Tarih','Belge','Açıklama','Tutar (KDV hariç)'], gl.map(function(v){ return [tah(v, esc(kvTarihTR(v.tarih))), '<a href="#' + escAttr(v.git) + '"' + (v.tahmini ? ' class="muted"' : '') + '>' + esc(v.tur) + '</a>', tah(v, esc(v.aciklama || '')), tah(v, tlEur(v.tl))]; }), ['Toplam', '', '', tlEur(ozetGiderTl())]),
+      d = { t: ozetDonemAd() + ' · gider', f: '<b>Giderler</b>, <b>Alış Faturaları</b> ve <b>Bordro Özeti</b>\'ne bu dönemde girilen belgeler, KDV hariç ₺ (bordroda brüt + işveren payı); yatırım (makine, demirbaş, tesisat, sabit kıymet alımı) hariç. Hesap Defteri kullanılmaz.<br><b>Maaş:</b> Bordro Özeti\'nin ilk girildiği aydan itibaren yalnız bordrodan; o aylardaki Giderler › Maaş / SGK kayıtları iki kez sayılmasın diye eklenmez (tablonun altında listelenir).<br><b>Neden KDV hariç:</b> belgeler Virgo Hidrolik adına olduğu için ödenen KDV\'yi Virgo beyannamesinde indirir; satış faturasında alınan KDV\'den düşülür, gider değildir. Nerede beklediği <a href="#" data-ozdetayac="kdv">KDV kartında ›</a>. Fişsiz ya da Virgo adına olmayan belgenin KDV\'si indirilemez: onu KDV oranı 0 ile, ödenen tutarın tamamını yazarak girin; tamamı gider sayılır.<br>Faturası gelmeyen <b>maaş</b> ve <b>kira</b>, belgesi girilmemiş aylarda <b>tahmini</b> girer (soluk satırlar): maaş personel kartındaki net maaştan (o ayın bordrosu girilince yerine o geçer), kira Aylık Kapasite\'deki tutardan, başladığı tarihten itibaren (ilk ay kalan gün kadar; Giderler\'de ya da alış faturasında "Kira" türü girilince yerine o geçer). Her ay tam ay sayılır; bu ayın maaşı İK &amp; İzin\'de gelmediği gün, eksik saat ve mesai girildikçe güncellenir.',
+        h: ozetDetayTablo(['Tarih','Belge','Açıklama','Tutar (KDV hariç)'], gl.map(function(v){ return [tah(v, esc(kvTarihTR(v.tarih))), '<a href="#' + escAttr(v.git) + '"' + (v.tahmini ? ' class="muted"' : '') + '>' + esc(v.tur) + '</a>', tah(v, esc(v.aciklama || '')), tah(v, tlEur(v.tl))]; }), ['Toplam', '', '', tlEur(ozetGiderTl())]) + ozetBordroDisiNot(),
         git: 'giderler', gitAd: 'Giderler' };
     } else if (k === 'kdv'){ // r375
       var kv = ozetKdv(), tlK = function(v){ return v > 0.004 ? '₺' + fmt2(v) : '<span class="muted">—</span>'; };
@@ -21186,7 +21521,7 @@ Dikkat edilmesi gereken 2 nokta:
             : '<div class="helper">Sabit kıymet yok: amortisman 0. Makine / demirbaş Alış Faturaları\'nda yatırım gider türüyle girilince ya da Muhasebe › Sabit Kıymet &amp; Amortisman\'da kart açılınca buraya girer.</div>'),
         git: 'kdvbeyan', gitAd: 'KDV Beyanı', git2: 'amortisman', git2Ad: 'Sabit Kıymet & Amortisman' };
     } else if (k === 'kazanc' && sekmeIzinli('faturalar')){ // r382: üretime göre ve faturaya göre yan yana
-      var kc2 = toplamla(urunListesi().map(ozetUrunKatki), function(x){ return x.top; }), kg2 = ozetGiderTl(), fk = ozetFaturaGelir(), fr = kc2 - fk.net;
+      var kc2 = toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), kg2 = ozetGiderTl(), fk = ozetFaturaGelir(), fr = kc2 - fk.net;
       var lnk = function(dk, v){ return '<a href="#" data-ozdetayac="' + dk + '" title="Ayrıntı">' + v + '</a>'; };
       d = { t: ozetDonemAd() + ' · kazanç (üretime göre / faturaya göre)',
         f: '<b>Üretime göre</b> = bu dönemin üretim karşılığı (Üretim Kayıtları × stok kartı fiyatı) − gider. <b>Faturaya göre</b> = bu dönem kesilen satış faturaları (KDV hariç ₺, fatura tarihine göre; taslaklar kesilince girer) − satış iadeleri − gider. ' +
@@ -21211,7 +21546,7 @@ Dikkat edilmesi gereken 2 nokta:
         .concat(fd.iad.slice().sort(trs).map(function(i){ return [esc(kvTarihTR(i.tarih)), '<a href="#satisiade/' + escAttr(i.id) + '">' + esc(i.no || 'iade') + '</a> <span class="muted">satış iadesi</span>', esc(cariAdi(i.cariId)), tlEur(-fd.iTl(i)), '']; }));
       // ürün ürün: bu dönem üretilen ve faturalanan (fark: stokta / sevk bekleyen, önceki dönemden faturalanan, fiyat farkı)
       var ur = {}, urSira = [], urAl = function(key, ad){ if (!ur[key]){ ur[key] = { ad: ad, uA: 0, uT: 0, fA: 0, fT: 0 }; urSira.push(key); } return ur[key]; };
-      urunListesi().map(ozetUrunKatki).forEach(function(x){ if (!x.adet) return; var r = urAl(urunStokId(x.u.id) || x.u.id, x.u.ad); r.uA += x.adet; r.uT += x.top; });
+      ozetUrunleri().map(ozetUrunKatki).forEach(function(x){ if (!x.adet) return; var r = urAl(urunStokId(x.u.id) || x.u.id, x.u.ad); r.uA += x.adet; r.uT += x.top; });
       fd.kes.forEach(function(f){ sfFaturaKalemTL(f).forEach(function(x){ var r = urAl((x.stokId && (urunStokId(x.stokId) || x.stokId)) || ('ad:' + x.ad), x.ad); r.fA += x.miktar; r.fT += x.tl; }); });
       var urSat = urSira.map(function(key){ var r = ur[key], fk2 = r.uT - r.fT; return [esc(r.ad), r.uA ? fmt(r.uA) : '—', r.fA ? fmt2(r.fA) : '—', r.uT ? tlEur(r.uT) : '—', r.fT ? tlEur(r.fT) : '—', Math.abs(fk2) < 0.5 ? '—' : tlEur(fk2)]; });
       d = { t: ozetDonemAd() + ' · faturaya göre gelir',
@@ -21235,13 +21570,13 @@ Dikkat edilmesi gereken 2 nokta:
             ['Toplam', '', '', tlEur(toplamla(urSira, function(key){ return ur[key].uT; })), tlEur(toplamla(urSira, function(key){ return ur[key].fT; })), tlEur(toplamla(urSira, function(key){ return ur[key].uT - ur[key].fT; }))]) : ''),
         git: 'faturalar', gitAd: 'Satış Faturaları' };
     } else if (k === 'kazanc'){
-      var kc = toplamla(urunListesi().map(ozetUrunKatki), function(x){ return x.top; }), kg = ozetGiderTl();
+      var kc = toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), kg = ozetGiderTl();
       d = { t: ozetDonemAd() + ' · kazanç', f: 'Bu dönemin üretim karşılığı (Üretim Kayıtları × stok kartı fiyatı) − bu dönemin gideri (Giderler + Alış Faturaları + Bordro Özeti, KDV hariç, yatırım hariç; belgesi girilmemiş maaş ve kira tahmini).',
         h: ozetDetayTablo(['Hesap','Tutar'], [['<a href="#" data-ozdetayac="ciro" title="Ürün ürün karşılık">Üretim karşılığı ›</a>', tlEur(kc)], ['<a href="#" data-ozdetayac="gider" title="Gider belgeleri ve tahmini maaş / kira">− Gider ›</a>', tlEur(-kg)]], ['Kazanç', tlEur(kc - kg)]) + '<div class="muted" style="font-size:11.5px;margin-top:6px">Satıra tıklayınca o rakamın ayrıntısı açılır.</div>',
         git: 'giderler', gitAd: 'Giderler' };
     } else if (k === 'tahmin'){
       // r400: üretim bugüne kadar gerçekleşen + kalan saat Aylık Kapasite'den; gider Gider kartındaki resmî rakam
-      var tc = toplamla(urunListesi().map(ozetUrunKatki), function(x){ return x.top; }), tg = ozetGiderTl(), tt = ozetTahmin(tc, tg), kh = tt.kh, kap = tt.yontem === 'kapasite';
+      var tc = toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), tg = ozetGiderTl(), tt = ozetTahmin(tc, tg), kh = tt.kh, kap = tt.yontem === 'kapasite';
       var tY2 = function(v){ return (v < -0.004 ? '−₺' : '₺') + fmt(Math.abs(v)); }, sa = function(v){ return fmt(Math.round(v)) + ' sa'; };
       var gg = ozetGiderGruplari(), gTah = function(x){ return x.tahmini > 0.5 ? ' <span class="muted">(' + (Math.abs(x.tl - x.tahmini) > 0.5 ? '₺' + fmt(x.tahmini) + ' ' : '') + 'tahmini)</span>' : ''; };
       var bgT = kvTarihTR(tt.bugun), gunY = function(n){ return n + ' çalışma günü'; };
@@ -21272,7 +21607,7 @@ Dikkat edilmesi gereken 2 nokta:
           '<div style="height:10px"></div>' + ozetDetayTablo(['Gider (resmî)', 'Tutar'], [['Faturalı' + gTah(gg.fatura), tlEur(gg.fatura.tl)], ['Kira' + gTah(gg.kira), tlEur(gg.kira.tl)], ['Maaş' + gTah(gg.maas), tlEur(gg.maas.tl)]], ['Toplam', tlEur(tg)]),
         git: 'kapasiteplan', gitAd: 'Aylık Kapasite' };
     } else if (k === 'ciro'){
-      var lc = urunListesi().map(ozetUrunKatki).filter(function(x){ return x.adet; });
+      var lc = ozetUrunleri().map(ozetUrunKatki).filter(function(x){ return x.adet; });
       d = { t: ozetDonemAd() + ' · üretim karşılığı', f: 'Her ürün için <b>bu dönem üretilen adet × birim fiyat</b> (Üretim Kayıtları, son operasyon); maliyet düşülmez.<br>Birim fiyat <b>stok kartından</b>: fason ücret ₺, yoksa fason ücret € × bugünkü kur, o da yoksa satış fiyatı € × kur. Hesap Defteri fiyat listesi kullanılmaz.' + (lc.some(function(x){ return ozetUrunFiyat(x.u).yok; }) ? '<div class="helper neg" style="margin-top:6px">Fiyatı olmayan ürün var (karşılık 0 sayıldı). Stok kartına fason ücret girin' + (virgoUrunler().some(function(v){ return v.stokId && Number(v.fiyat) > 0; }) ? ' ya da Hesap Defteri\'ndeki fiyatları bir kez stok kartlarına yazın: <button type="button" class="btn small" data-ozfiyatyaz="1">Hesap Defteri fiyatlarını stok kartlarına yaz</button>' : '') + '.</div>' : ''),
         h: ozetDetayTablo(['Ürün','Adet','Birim fiyat','Karşılığı'], lc.map(function(x){ return [esc(x.u.ad), fmt(x.adet), '₺'+fmt2(x.fiyat)+' <span class="muted">('+esc(x.kaynak)+')</span>', tlEur(x.top)]; }), ['Toplam', fmt(toplamla(lc, function(x){ return x.adet; })), '', tlEur(toplamla(lc, function(x){ return x.top; }))]),
         git: 'stok', gitAd: 'Stok Kartları' };
@@ -23300,7 +23635,8 @@ Dikkat edilmesi gereken 2 nokta:
     liste.sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')) || String(a.tur).localeCompare(String(b.tur), 'tr'); });
     return { satis: satis, istisna: istisna, alis: alis, tevkifatli: tevkifatli, kdv2: kdv2, ihracKayitli: ihracKayitli, istisnaKod: istisnaKod, liste: liste };
   }
-  function muhKdvMahsupFisi(ay){
+  // r412: fiş satırları ayrı (Özet › Onayınızı bekleyen işler de kullanır); hareket yoksa null
+  function muhKdvMahsupSatirlari(ay){
     var k = muhKdvDonem(ay), satir = [], aciklama = muhAyAdi(ay) + ' KDV mahsubu';
     function ok(o){ return o === '-' ? '' : '.' + (/^\d+$/.test(o) ? muhOran2(o) : o); }
     Object.keys(k.hesaplanan).forEach(function(o){ var t = muhR2(k.hesaplanan[o]); if (t) satir.push({ hesap: '391' + ok(o), borc: t > 0 ? t : 0, alacak: t < 0 ? -t : 0 }); });
@@ -23308,7 +23644,12 @@ Dikkat edilmesi gereken 2 nokta:
     if (k.devreden) satir.push({ hesap: '190', borc: 0, alacak: k.devreden, aciklama: 'Önceki dönemden devreden KDV' });
     if (k.odenecek) satir.push({ hesap: '360.001', borc: 0, alacak: k.odenecek, aciklama: 'Ödenecek KDV ' + muhAyAdi(ay) });
     if (k.sonrakiDevreden) satir.push({ hesap: '190', borc: k.sonrakiDevreden, alacak: 0, aciklama: 'Sonraki döneme devreden KDV' });
-    if (!satir.length || (!k.H && !k.I)){ toast(muhAyAdi(ay) + ' için KDV hareketi yok; devreden KDV sonraki aya kendiliğinden devreder.', true); return; }
+    if (!satir.length || (!k.H && !k.I)){ toast(muhAyAdi(ay) + ' için KDV hareketi yok; devreden KDV sonraki aya kendiliğinden devreder.', true); return null; }
+    return { k: k, satir: satir, aciklama: aciklama };
+  }
+  function muhKdvMahsupFisi(ay){
+    var m = muhKdvMahsupSatirlari(ay); if (!m) return;
+    var k = m.k, satir = m.satir, aciklama = m.aciklama;
     onayIste(aciklama + ' fişi oluşturulsun mu? ' + (k.odenecek ? 'Ödenecek KDV ₺' + muhTutar(k.odenecek) + ' 360 hesabına alınır.' : 'Sonraki döneme devreden KDV ₺' + muhTutar(k.sonrakiDevreden) + ' 190 hesabına alınır.'), 'Fişi oluştur', function(){
       muhSistemFisiYaz('kdv:' + ay, muhAySonu(ay), 'Dönem sonu', aciklama, satir);
     });
@@ -27974,6 +28315,7 @@ Dikkat edilmesi gereken 2 nokta:
   // "Özeti düzenle" düzen modunu açar: her bölümün üstünde ↑ ↓ ← → ⇔ ve Gizle / Göster düğmeleri. Ayar kullanıcıya özel, bu tarayıcıda saklanır.
   var OZET_DUZEN_KEY = 'ozerp_ozet_duzen_v1';
   var OZET_BIRIMLER = [
+    { k: 'ozetOnay', ad: 'Onayınızı bekleyen işler', yer: 'tam' }, // r412
     { k: 'ozetDonemSerit', ad: 'Dönem şeridi', yer: 'tam' },
     { k: 'ozetCards', ad: 'Kartlar', yer: 'tam' },
     { k: 'ozetMakineler', ad: 'Makineler', yer: 'sol' },
