@@ -2451,7 +2451,6 @@ Dikkat edilmesi gereken 2 nokta:
           <div class="helper" id="fMsg"></div>
         </div>
       </div>
-      <div class="block" id="fSevkeBlok" hidden></div>
       <div class="block">
         <div class="block-head"><h3>Fatura geçmişi</h3><button class="btn small" id="fSerbestBtn" title="Siparişe bağlı olmayan ya da özel çeşit fatura: ihracat, ihraç kayıtlı, istisna, hizmet, hurda, fiyat farkı; kalem bazında KDV">+ Yeni fatura (tüm çeşitler)</button></div>
         <div class="block-body" id="faturaListesi"></div>
@@ -7955,99 +7954,7 @@ Dikkat edilmesi gereken 2 nokta:
     if (m === (Number((state.config || {}).faturaSayac) || 0)){ bitti(); return; }
     configWrite({ faturaSayac: m }).then(bitti).catch(function(e){ toast('Sayaç kaydedilemedi: ' + dbErrMsg(e), true); });
   }
-  // ---------- r414: Resmî olmayan faturayı sevke çevir ----------
-  // (kullanıcı: "fatura kestim ama fatura olmasın, sadece sevk girelim; sevkleri sonra faturalandıracağız, resmî bir fatura yok")
-  // Şirket kuruluşundan önce "Kesildi" görünen satış faturaları resmî değildir (faturayı kesecek şirket yok). Satış Faturaları'nın üstünde listelenir.
-  // "Sevke çevir" faturayı iptal eder (silinmez, "İptal" olarak kalır; KDV'ye, alacağa, muhasebeye sayılmaz), mal sevk olarak kalır, sonra o sevkten faturalanır:
-  //  · Bağlı irsaliye / sipariş sevkiyatı faturanın malını karşılıyorsa: yalnız fatura iptal; bağlı irsaliyeler yeniden faturalanabilir olur.
-  //  · Fatura irsaliye yerine geçiyorsa (stoktan o düştü): aynı kalemlerle "Satış sevk irsaliyesi (siparişsiz)" açılır, sonra fatura iptal edilir:
-  //    irsaliye stoktan düşer, iptal faturanın düştüğünü geri koyar — stok değişmez.
-  //  · Siparişsiz ve sevkle karşılanmayan kalemler için de sevk irsaliyesi açılır (mal stoktan düşer: o güne kadar düşülmemişti).
-  //  · Siparişe bağlı, sevkiyatı girilmemiş kalem: irsaliye açılmaz (sipariş açık kalsın); fatura iptal edilir, sevkiyat Sipariş Sevkiyatları'ndan girilir.
-  //  Tahsilat bağlı, e-belge gönderilmiş ya da kilitli dönemdeki fatura çevrilmez (nedeni yazılır).
-  var SEVKE_NEDEN = 'Resmî fatura kesilmedi (şirket kuruluşundan önce) — sevk olarak kaldı, sonra faturalanacak';
-  function faturaSevkeAdaylar(){
-    var k = virgoKurulusTarihi();
-    return state.faturalar.filter(function(f){ return f.durum === 'Kesildi' && /^\d{4}-\d{2}-\d{2}/.test(f.tarih || '') && f.tarih < k; })
-      .sort(function(a, b){ return String(a.tarih).localeCompare(String(b.tarih)) || String(a.faturaNo || '').localeCompare(String(b.faturaNo || '')); });
-  }
-  function fsvKalem(k, q){ return { stokId: k.stokId || '', ad: sfUrunAdi(k), miktar: q != null ? q : Number(k.miktar) || 0, birim: k.birim || 'adet', lotNo: k.lotNo || '' }; }
-  function fsvAdetYazi(l){ return l.map(function(k){ return fmt2(k.miktar) + ' ' + (k.birim || 'adet') + ' ' + k.ad; }).join(', '); }
-  function faturaSevkPlani(f, V){
-    var tah = state.tahsilatlar.filter(function(t){ return t.faturaId === f.id; });
-    if (tah.length) return { engel: tah.length + ' tahsilat bu faturayı kapatıyor: Cari Hesap\'ta tahsilatın "Kapanan fatura" alanını boşaltın' };
-    if (f.eBelgeDurumu && f.eBelgeDurumu !== 'Gönderilmedi') return { engel: 'e-belge olarak gönderilmiş (' + f.eBelgeDurumu + '): resmî faturadır, çevrilmez' };
-    if (donemKilitli(f.tarih)) return { engel: kilitMesaji(f.tarih) };
-    var kal = (f.kalemler || []).filter(function(k){ return Number(k.miktar) > 0 && (k.stokId || k.ad); });
-    if (f.irsaliyeYerine){ var t = kal.map(function(k){ return fsvKalem(k); }); return { irs: t, not: 'İrsaliye yerine geçiyordu: aynı kalemlerle sevk irsaliyesi açılır (' + fsvAdetYazi(t) + '); stok değişmez' }; }
-    var sevk = V.gonderimler.filter(function(g){ return g.tab !== 'faturalar' && g.fat.some(function(b){ return b.f.id === f.id; }); }).map(function(g){ return g.no || '?'; });
-    var a = V.ayrik.find(function(x){ return x.f.id === f.id; }), eksik = a ? a.kalemler.filter(function(x){ return x.miktar > 1e-9; }) : [];
-    if (!eksik.length) return { irs: [], not: sevk.length ? 'Sevki var (' + sevk.join(', ') + '): yalnız fatura iptal edilir, sevk faturalanmamış olarak kalır' : 'Adetli kalemi yok: yalnız fatura iptal edilir' };
-    var eksikYazi = eksik.map(function(x){ return fmt2(x.miktar) + ' ' + x.ad; }).join(', ');
-    if (f.siparisId) return { irs: [], siparis: true, not: 'Siparişe bağlı, sevkiyatı girilmemiş (' + eksikYazi + '): fatura iptal edilir; sevkiyatı Sipariş Sevkiyatları\'ndan girin' + (sevk.length ? ' (kısmen sevkli: ' + sevk.join(', ') + ')' : '') };
-    var kalan = {}; eksik.forEach(function(x){ kalan[x.ad] = (kalan[x.ad] || 0) + x.miktar; });
-    var irs = []; kal.forEach(function(k){ var ad = sfUrunAdi(k), q = Math.min(Number(k.miktar) || 0, kalan[ad] || 0); if (q > 1e-9){ kalan[ad] -= q; irs.push(fsvKalem(k, q)); } });
-    return { irs: irs, not: (sevk.length ? 'Kısmen sevkli (' + sevk.join(', ') + '); kalan ' : 'Sevk kaydı yok: ') + fsvAdetYazi(irs) + ' için sevk irsaliyesi açılır (mal stoktan düşer)' };
-  }
-  // Tek faturayı çevirir: (gerekirse) sevk irsaliyesi → fatura iptal → faturanın stok etkisi geri → bağlı irsaliyeler serbest
-  function faturaSevkeCevir(f, p, irsNo){
-    var irsP = Promise.resolve(null);
-    if (p.irs && p.irs.length){
-      var veri = { tip: 'Satış sevk irsaliyesi (siparişsiz)', no: irsNo, tarih: f.tarih, sevkTarihi: f.tarih, sevkSaati: '', cariId: f.musteriId || '', adres: '', kaynakDepo: '', hedefDepo: '',
-        durum: 'Sevk edildi', eIrsaliye: 'Kâğıt', resmiNo: '', ettn: '', ilgiliBelge: f.faturaNo || '', kaynakFaturaId: f.id,
-        not_: 'Fatura ' + (f.faturaNo || '') + ' sevke çevrildi: resmî fatura kesilmedi, sonra faturalanacak', kalemler: p.irs };
-      irsP = kayitEkle('irsaliyeler', veri).then(function(res){ var r = Object.assign({ id: res && res.id }, veri); return irsaliyeStokUygula(r, 1).then(function(){ return r; }); });
-    }
-    return irsP.then(function(r){
-      return kayitGuncelle('faturalar', f.id, Object.assign({ durum: 'İptal', iptalNedeni: SEVKE_NEDEN, sevkeCevrildi: { tarih: todayISO(), irsaliyeId: r ? r.id || '' : '', irsaliyeNo: r ? r.no : '' } }, iptalBilgisi()))
-        .then(function(){ return belgeStokEsitle('fatura', f.id, f.faturaNo, {}, 'Fatura sevke çevrildi (stoğa geri; sevk irsaliyede)'); })
-        .then(function(){ faturaIrsaliyeleriniBirak(f.id); return r; });
-    });
-  }
-  function faturaSevkeCevirToplu(liste){
-    if (!izinVar('duzenle') || !izinVar('ekle')){ toast(izinYokMesaji(izinVar('duzenle') ? 'ekle' : 'duzenle'), true); return; }
-    var nIrs = liste.filter(function(x){ return x.p.irs.length; }).length, kb = nIrs ? nextKodBilgisi('ird') : null, i = 0, bitti = 0;
-    var on = kb ? kb.kod.slice(0, kb.kod.lastIndexOf('-') + 1) : '', bas = kb ? kb.kod.length - on.length : 0;
-    var sayacYaz = function(){ if (!kb || !i) return Promise.resolve(); var pl = {}; pl[kb.sayacKey] = kb.sira + i - 1; return configWrite(pl).catch(function(){}); };
-    var z = Promise.resolve();
-    liste.forEach(function(x){ z = z.then(function(){ var no = x.p.irs.length ? on + String(kb.sira + (i++)).padStart(bas, '0') : ''; return faturaSevkeCevir(x.f, x.p, no).then(function(){ bitti++; }); }); });
-    z.then(sayacYaz).then(function(){ toast('✓ ' + bitti + ' fatura sevke çevrildi' + (i ? '; ' + i + ' sevk irsaliyesi açıldı' : '') + '. Sevkler Özet › Sevkiyat & fatura\'da "faturalanmadı" görünür.'); })
-      .catch(function(e){ sayacYaz(); toast('Durdu (' + bitti + ' / ' + liste.length + ' fatura çevrildi): ' + dbErrMsg(e) + '. Kalanları yeniden deneyin.', true); });
-  }
-  function faturaSevkeOnay(liste){
-    if (!liste.length) return;
-    var nIrs = liste.filter(function(x){ return x.p.irs.length; }).length, sip = liste.filter(function(x){ return x.p.siparis; }).length;
-    onayIste((liste.length === 1 ? 'Fatura ' + (liste[0].f.faturaNo || '') : liste.length + ' fatura') + ' sevke çevrilsin mi?\n\n• Fatura iptal edilir (silinmez, "İptal" olarak kalır; KDV\'ye, alacağa ve muhasebeye sayılmaz).' +
-      (nIrs ? '\n• ' + nIrs + ' sevk irsaliyesi açılır (stok: irsaliye yerine geçen faturada değişmez, sevk kaydı olmayanda mal stoktan düşer).' : '') +
-      (sip ? '\n• ' + sip + ' fatura siparişe bağlı ve sevkiyatı yok: sevkiyatı Sipariş Sevkiyatları\'ndan girin.' : '') +
-      '\n• Mal sevk olarak kalır; şirket kurulunca o sevkten fatura kesilir.', 'Sevke çevir', function(){ faturaSevkeCevirToplu(liste); });
-  }
-  function faturaSevkeBlokCiz(){
-    var el = byId('fSevkeBlok'); if (!el) return;
-    var l = faturaSevkeAdaylar(); el.hidden = !l.length;
-    if (!l.length){ setHtmlIdle(el, ''); return; }
-    var V = sevkFaturaVerisi(), yetki = izinVar('duzenle') && izinVar('ekle'), P = l.map(function(f){ return { f: f, p: faturaSevkPlani(f, V) }; }), olur = P.filter(function(x){ return !x.p.engel; });
-    var tutar = function(f){ return pbFmt(belgePB(f) !== 'EUR' && f.belgeTutar ? f.belgeTutar.genelToplam : f.genelToplam, belgePB(f)); };
-    setHtmlIdle(el, '<div class="block-head"><h3>Resmî olmayan faturalar → sevk <span class="pill">' + l.length + '</span> ' +
-      infoIco('Şirket kuruluşundan (' + kvTarihTR(virgoKurulusTarihi()) + ', Tanımlar › Şirket) önce "Kesildi" görünen satış faturaları resmî değildir: faturayı kesecek şirket yok. Sevke çevrilince fatura iptal edilir (silinmez, "İptal" olarak kalır; KDV\'ye, alacağa ve muhasebeye sayılmaz), mal sevk olarak kalır ve şirket kurulunca o sevkten fatura kesilir.\n\nFatura irsaliye yerine geçiyorsa aynı kalemlerle sevk irsaliyesi açılır, stok değişmez. Sevk kaydı olmayan siparişsiz malda sevk irsaliyesi açılır (mal stoktan düşer). Siparişe bağlı ve sevkiyatı girilmemiş faturada sevkiyatı Sipariş Sevkiyatları\'ndan girin.\n\nTahsilat bağlı, e-belge gönderilmiş ya da kilitli dönemdeki fatura çevrilmez.') + '</h3>' +
-      '<div class="bh-actions">' + (yetki && olur.length > 1 ? '<button type="button" class="btn small" data-fsvhepsi="1">Hepsini sevke çevir (' + olur.length + ')</button>' : '') + '</div></div>' +
-      '<div class="block-body"><div class="helper" style="margin:0 0 8px">Şirket henüz kurulmadığı için bu ' + l.length + ' fatura resmî değil. Fatura olarak kalırlarsa KDV, cari alacak ve muhasebe kayıtlarına giriyorlar; sevke çevirince yalnız sevk olarak kalır, sonra faturalanır.</div>' +
-      '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Fatura</th><th>Tarih</th><th>Müşteri</th><th class="num">Tutar</th><th>Sevke çevrilince</th><th></th></tr></thead><tbody>' +
-      P.map(function(x){ var f = x.f;
-        return '<tr><td><span class="chip" data-git="faturalar|' + escAttr(f.id) + '" title="Faturayı aç">' + esc(f.faturaNo || '—') + '</span></td><td style="white-space:nowrap">' + esc(kvTarihTR(f.tarih)) + '</td><td>' + esc(musteriAdiById(f.musteriId) || '—') + '</td>' +
-          '<td class="num">' + esc(tutar(f)) + '</td><td style="font-size:12px">' + (x.p.engel ? '<span class="neg">Çevrilmez: ' + esc(x.p.engel) + '</span>' : esc(x.p.not)) + '</td>' +
-          '<td>' + (yetki && !x.p.engel ? '<button type="button" class="btn secondary small" data-fsvtek="' + escAttr(f.id) + '">Sevke çevir</button>' : '') + '</td></tr>'; }).join('') +
-      '</tbody></table></div></div>');
-    if (el.dataset.bagli) return; el.dataset.bagli = '1';
-    el.addEventListener('click', function(e){
-      var b = e.target.closest('[data-fsvtek], [data-fsvhepsi]'); if (!b) return; b.blur();
-      var V2 = sevkFaturaVerisi(), L = faturaSevkeAdaylar().map(function(f){ return { f: f, p: faturaSevkPlani(f, V2) }; }).filter(function(x){ return !x.p.engel; });
-      if (b.dataset.fsvtek) L = L.filter(function(x){ return x.f.id === b.dataset.fsvtek; });
-      faturaSevkeOnay(L);
-    });
-  }
   function renderFaturaListesi(){
-    try { faturaSevkeBlokCiz(); } catch(e){ renderHatasi('sevke çevrilecek faturalar', e); } // r414
     var wrap = document.getElementById('faturaListesi');
     if (state.faturalar.length === 0){ wrap.innerHTML = '<div class="empty">Henüz fatura oluşturulmadı</div>'; return; }
     var iadeKaynak = sekmeIzinli('satisiade') ? iadeIrsaliyeleri() : null; // "↩ İade al": faturaya bağlı satış irsaliyesi varsa
@@ -17424,12 +17331,9 @@ Dikkat edilmesi gereken 2 nokta:
     { ad: 'SGK primleri', hesap: '361', gun: function(ay){ return muhAySonu(muhAyEkle(ay, 1)); } },
     { ad: 'Geçici vergi', hesap: '193', gun: function(ay){ return muhAyEkle(ay, 2) + '-17'; } }
   ];
-  // r417 (kullanıcı: "vergilere, SGK, muhtasarlara ait uyarılar gitti, personelin bordroları nereye gitti"): r414'te şirket kuruluşundan önceki aylar için
-  // Vergi & SGK borçları, Takvim, Uyarılar, Onayınızı bekleyen işler (otomatik bordro dahil) ve Beyan rehberi gizleniyordu; kuruluş tarihi boşken 01.01.2028
-  // sayıldığından bugünkü aylar da gizleniyordu. Geri alındı: bordro, SGK, muhtasar, KDV, geçici vergi uyarı ve onayları kuruluş tarihinden bağımsız her ay çıkar.
-  // Kuruluştan önce yalnız "Faturası kesilmemiş sevkiyat" (VUK 231) uyarısı çıkmaz: o dönemde resmî fatura yok, sevkler şirket kurulunca faturalanır.
-  function sirketKurulusAy(){ return String(virgoKurulusTarihi() || '').slice(0, 7); }
-  function sirketYukumlu(ay){ var k = sirketKurulusAy(); return !/^\d{4}-\d{2}$/.test(k) || String(ay || '').slice(0, 7) >= k; }
+  // r417 (kullanıcı: "o işlerin tamamı zaten Virgo Hidrolik üzerinden olacaktı, biz şu an Virgo Hidrolik'iz, gitmemesi lazım"): r414'te şirket
+  // kuruluşundan önceki aylar "Virgo'nun işi" sayılıp vergi / SGK / muhtasar / bordro uyarıları, onayları, Beyan rehberi, VUK 231 fatura uyarısı gizleniyordu
+  // ve o dönemin satış faturaları "resmî değil" diye sevke çevrilmek üzere listeleniyordu. Geri alındı: Virgo Hidrolik biziz; bütün yükümlülükler her ay görünür.
   function vergiOdemeleri(){ return (state.tanimKayitlari||[]).filter(function(t){ return t.tur === 'vergiOdeme'; }); }
   function vergiDonemAdi(v){ return v.kalem === 'Geçici vergi' ? (Number(String(v.donem).slice(5, 7)) / 3) + '. dönem ' + String(v.donem).slice(0, 4) : muhAyAdi(v.donem || '0000-01'); }
   function vergiStopaj(ay){
@@ -24610,7 +24514,6 @@ Dikkat edilmesi gereken 2 nokta:
       var q = toplamla(siparisFaturaKalemleri(sp, 'sevk'), function(x){ return x.q; }); if (q <= 0.0001) return;
       var sonFtr = state.faturalar.filter(function(f){ return f.siparisId === sp.id && f.durum === 'Kesildi'; }).map(function(f){ return f.tarih || ''; }).sort().pop() || '';
       var irs = state.sevkiyatlar.filter(function(i){ return i.siparisId === sp.id && i.durum !== 'İptal' && (i.tarih || '') > sonFtr; }).sort(function(a, b){ return (a.tarih || '').localeCompare(b.tarih || ''); })[0];
-      if (irs && !sirketYukumlu(irs.tarih)) return; // r414/r417: kuruluştan önce resmî fatura yok, sevk şirket kurulunca faturalanır
       if (irs && gunFarki(irs.tarih, bugun) > 7) ekle('kritik', 'Faturası kesilmemiş sevkiyat: ' + irs.irsaliyeNo + ' · ' + musteriAdiById(sp.musteriId) + ' (' + gunFarki(irs.tarih, bugun) + ' gün; VUK 231: teslimden itibaren 7 gün içinde fatura)', 'faturalar', '');
       else if (irs && gunFarki(irs.tarih, bugun) >= 5) ekle('uyari', 'Fatura süresi doluyor: ' + irs.irsaliyeNo + ' · ' + musteriAdiById(sp.musteriId) + ' (sevk ' + kvTarihTR(irs.tarih) + ', son gün ' + kvTarihTR(tarihEkle(irs.tarih, 7)) + ')', 'faturalar', '');
     });
@@ -26151,7 +26054,7 @@ Dikkat edilmesi gereken 2 nokta:
       ['cumartesiZam', 'Cumartesi mesai zammı', 'num', '%'],
       ['pazarZam', 'Pazar mesai zammı', 'num', '%'], ['imalatTesvik', 'İmalat SGK 5 puan teşviki', 'bool', ''],
       ['asgariDestek', 'Asgari ücret desteği', 'num', '₺/kişi/ay'], ['asgariDestekSonYil', 'Asgari ücret desteği son yılı', 'num', 'yıl']], 'sirketPersonel'],
-    ['Vergi ve mevzuat', 'Yasal oranlar; mevzuat değişince güncelleyin.\n\nŞirket kuruluş tarihi: bundan önceki aylarda iş Virgo Hidrolik üzerinden yürür. Önceki üretim Virgo hesabında sayılır; önce kesilmiş görünen satış faturaları Satış Faturaları\'nda sevke çevrilebilir, o dönemin sevkleri için "faturası kesilmemiş sevkiyat" uyarısı çıkmaz. Vergi, SGK, muhtasar ve bordro uyarıları bu tarihten bağımsız her ay görünür. Şirket kurulunca vergi dairesine kayıt (işe başlama) tarihini yazın.', [
+    ['Vergi ve mevzuat', 'Yasal oranlar; mevzuat değişince güncelleyin.\n\nŞirket kuruluş tarihi: o güne kadar iş Virgo Hidrolik olarak yürür; önceki üretim Virgo hesabında sayılır. Vergi, SGK, muhtasar, bordro ve fatura uyarıları bu tarihten bağımsız her ay görünür. Şirket kurulunca vergi dairesine kayıt (işe başlama) tarihini yazın.', [
       ['asgariBrut', 'Asgari ücret (brüt)', 'num', '₺/ay'], ['kdvOrani', 'KDV', 'num', '%'], ['kvOrani', 'Kurumlar vergisi', 'num', '%'],
       ['kurulusTarihi', 'Şirket kuruluş tarihi', 'date', 'öncesi Virgo dönemi']], 'sirketVergi']
   ];
