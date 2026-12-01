@@ -2132,7 +2132,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r414</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r416</div>
     </div>
   </nav>
   <main>
@@ -25244,6 +25244,12 @@ Dikkat edilmesi gereken 2 nokta:
     });
     return Promise.all(islemler);
   }
+  // r416 (kullanıcı: "irsaliyede stok adetleri görünmüyor"): kalem satırında stok kartındaki mevcut miktar; çıkışta miktar stoktan fazlaysa kırmızı
+  function irsStokHucre(stokId, miktar, t){
+    var s = stokId ? stokKart(stokId) : null; if (!s) return '<span class="muted">—</span>';
+    var m = Number(s.miktar) || 0, cikis = t && t.yon !== 'Giriş' && !t.stoksuz, az = cikis && Number(miktar) > m + 1e-9;
+    return '<span class="' + (az ? 'neg' : m <= 0 ? 'muted' : '') + '"' + (az ? ' title="Stok yetmiyor: stokta ' + fmt2(m) + ', çıkış ' + fmt2(miktar) + '"' : '') + '>' + fmt2(m) + ' ' + esc(s.birim || 'adet') + (az ? ' ⚠' : '') + '</span>';
+  }
   function irsaliyeEditor(mevcut, on){
     if (!db){ toast('Ortak veri bağlantısı yok.', true); return; }
     if (mevcut && mevcut.durum === 'İptal'){ toast('İptal edilmiş irsaliye düzenlenemez.', true); return; }
@@ -25255,11 +25261,11 @@ Dikkat edilmesi gereken 2 nokta:
     var soruOnay = false;
     function kalemHtml(){
       var t = irsaliyeTipi(d.tipi || d.tip);
-      return '<div class="tablewrap"><table class="edit-tablo"><thead><tr><th>Stok / açıklama</th><th>Miktar</th><th>Birim</th><th>Lot / heat</th><th>Birim fiyat (€)' + (t.maliyet ? ' — maliyet' : ' (bilgi)') + '</th><th>Not</th><th></th></tr></thead><tbody>' +
+      return '<div class="tablewrap"><table class="edit-tablo"><thead><tr><th>Stok / açıklama</th><th>Miktar</th><th class="num" title="Stok kartındaki mevcut miktar (bütün depolar)">Stokta</th><th>Birim</th><th>Lot / heat</th><th>Birim fiyat (€)' + (t.maliyet ? ' — maliyet' : ' (bilgi)') + '</th><th>Not</th><th></th></tr></thead><tbody>' +
         d.kalemler.map(function(k, i){
-          var opt = '<option value="">— serbest kalem —</option>' + state.stok.map(function(s){ return '<option value="' + s.id + '"' + (k.stokId === s.id ? ' selected' : '') + '>' + esc((s.kod ? s.kod + ' · ' : '') + s.ad) + '</option>'; }).join('');
+          var opt = '<option value="">— serbest kalem —</option>' + state.stok.map(function(s){ return '<option value="' + s.id + '"' + (k.stokId === s.id ? ' selected' : '') + '>' + esc((s.kod ? s.kod + ' · ' : '') + s.ad + ' — stok ' + fmt2(Number(s.miktar) || 0) + ' ' + (s.birim || 'adet')) + '</option>'; }).join('');
           return '<tr data-ik="' + i + '"><td><select data-if="stokId" style="min-width:160px">' + opt + '</select><input type="text" data-if="ad" value="' + escAttr(k.ad || '') + '" placeholder="açıklama" style="margin-top:3px"></td>' +
-            '<td><input type="number" step="any" min="0" data-if="miktar" value="' + (k.miktar || '') + '" style="max-width:80px"></td><td><input type="text" data-if="birim" value="' + escAttr(k.birim || 'adet') + '" style="max-width:60px"></td>' +
+            '<td><input type="number" step="any" min="0" data-if="miktar" value="' + (k.miktar || '') + '" style="max-width:80px"></td><td class="num" data-irstok="1" style="white-space:nowrap">' + irsStokHucre(k.stokId, k.miktar, t) + '</td><td><input type="text" data-if="birim" value="' + escAttr(k.birim || 'adet') + '" style="max-width:60px"></td>' +
             '<td><input type="text" data-if="lotNo" value="' + escAttr(k.lotNo || '') + '" style="max-width:100px"></td><td><input type="number" step="any" min="0" data-if="birimFiyat" value="' + (k.birimFiyat || '') + '" style="max-width:90px"></td>' +
             '<td><input type="text" data-if="not" value="' + escAttr(k.not || '') + '"></td><td><button type="button" class="btn secondary small" data-irsil="' + i + '">✕</button></td></tr>';
         }).join('') + '</tbody></table></div><button type="button" class="btn secondary small" data-irekle="1" style="margin-top:6px">+ Kalem</button>';
@@ -25294,14 +25300,19 @@ Dikkat edilmesi gereken 2 nokta:
         '<div class="field"><label>Taşıyıcı firma (kargo / nakliye)</label><input type="text" id="irTasUnvan" value="' + escAttr(d.tasiyiciUnvan || '') + '"></div><div class="field"><label>Taşıyıcı VKN</label><input type="text" id="irTasVkn" value="' + escAttr(d.tasiyiciVkn || '') + '"></div>' +
         '<div class="field"><label>Teslim eden</label><input type="text" id="irTEden" value="' + escAttr(d.teslimEden || '') + '"></div><div class="field"><label>Teslim alan</label><input type="text" id="irTAlan" value="' + escAttr(d.teslimAlan || '') + '"></div>' +
         '</div><div class="form-section">e-İrsaliye</div><div class="grid2">' +
-        '<div class="field"><label>Belge şekli</label><select id="irEbelge">' + ['Kâğıt', 'e-İrsaliye'].map(function(x){ return '<option' + (d.eIrsaliye === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select><span class="field-hint">e-İrsaliyede plaka, şoför adı ve TCKN zorunlu; düzenleme entegratörde yapılır.</span></div>' +
+        '<div class="field"><label>Belge şekli</label><select id="irEbelge">' + ['Kâğıt', 'e-İrsaliye'].map(function(x){ return '<option' + (d.eIrsaliye === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select><span class="field-hint">Plaka, şoför ve TCKN boş bırakılabilir; resmî e-İrsaliye entegratörde düzenlenir, orada zorunludur.</span></div>' +
         '<div class="field"><label>Durum</label><select id="irDurum">' + ['Taslak', 'Sevk edildi', 'Teslim alındı'].map(function(x){ return '<option' + (d.durum === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
         '<div class="field"><label>e-İrsaliye resmi no</label><input type="text" id="irResmi" value="' + escAttr(d.resmiNo || '') + '"></div><div class="field"><label>ETTN</label><input type="text" id="irEttn" value="' + escAttr(d.ettn || '') + '"></div>' +
         '</div><div class="field"><label>Not</label><input type="text" id="irNot" value="' + escAttr(d.not_ || '') + '" style="width:100%"></div>';
       var tipSel = byId('irTip'); if (tipSel) tipSel.onchange = function(){ yakala(el); d.tip = this.value; d._depoAyarli = false; d.cariId = ''; ciz(el); };
+      // r416: geçmiş tarihli sevk girilirken fiili sevk tarihi, elle değiştirilmediyse düzenleme tarihini izler
+      var trT = byId('irTarih'), trS = byId('irSevkT'); if (trT && trS){ trT.dataset.once = trT.value; trT.onchange = function(){ if (!trS.value || trS.value === trT.dataset.once) trS.value = trT.value; trT.dataset.once = trT.value; }; }
       var cs = byId('irCari'); if (cs) cs.onchange = function(){ yakala(el); d.cariId = this.value; var c = state.musteriler.find(function(m){ return m.id === d.cariId; }) || {}; if (!d.adres) d.adres = (String(c.sevkAdresi || '').split('\n')[0] || [c.adres, c.sehir].filter(Boolean).join(', ')); ciz(el); };
       ['irKDepo', 'irHDepo'].forEach(function(id){ var x = byId(id); if (x) x.onchange = function(){ d._depoAyarli = true; }; });
-      el.onchange = function(e){ var s = e.target.closest('[data-if="stokId"]'); if (!s) return; var tr = s.closest('[data-ik]'), k = stokKart(s.value); if (!k) return; tr.querySelector('[data-if="ad"]').value = k.ad || ''; tr.querySelector('[data-if="birim"]').value = k.birim || 'adet'; if (t.maliyet && k.maliyet) tr.querySelector('[data-if="birimFiyat"]').value = k.maliyet; };
+      // r416: Stokta hücresi (ürün seçilince / miktar yazılınca)
+      var stokYaz = function(tr){ var c = tr && tr.querySelector('[data-irstok]'); if (!c) return; var sv = tr.querySelector('[data-if="stokId"]'), mv = tr.querySelector('[data-if="miktar"]'); c.innerHTML = irsStokHucre(sv ? sv.value : '', mv ? Number(mv.value) || 0 : 0, irsaliyeTipi(d.tip)); };
+      el.oninput = function(e){ if (e.target.matches && e.target.matches('[data-if="miktar"]')) stokYaz(e.target.closest('[data-ik]')); };
+      el.onchange = function(e){ var s = e.target.closest('[data-if="stokId"]'); if (!s) return; var tr = s.closest('[data-ik]'), k = stokKart(s.value); stokYaz(tr); if (!k) return; tr.querySelector('[data-if="ad"]').value = k.ad || ''; tr.querySelector('[data-if="birim"]').value = k.birim || 'adet'; if (t.maliyet && k.maliyet) tr.querySelector('[data-if="birimFiyat"]').value = k.maliyet; };
       el.onclick = function(e){ var a = e.target.closest('[data-irekle]'), s = e.target.closest('[data-irsil]'); if (!a && !s) return; yakala(el); if (a) d.kalemler.push({ miktar: 0, birim: 'adet' }); else d.kalemler.splice(Number(s.dataset.irsil), 1); el.querySelector('[data-irkalem]').innerHTML = kalemHtml(); };
     }
     function yakala(el){
@@ -25318,7 +25329,11 @@ Dikkat edilmesi gereken 2 nokta:
       if (!kal.length || kal.some(function(k){ return !k.ad || !(k.miktar > 0); })){ toast('Her kalemde açıklama ve miktar olmalı.', true); return false; }
       if (t.yon === 'Transfer' && t.ad === 'Depolar arası transfer' && (!d.kaynakDepo || !d.hedefDepo || d.kaynakDepo === d.hedefDepo)){ toast('Transferde farklı iki depo seçin.', true); return false; }
       if (donemKilitli(d.tarih)){ toast(kilitMesaji(d.tarih), true); return false; }
-      if (d.eIrsaliye === 'e-İrsaliye' && t.yon !== 'Giriş' && (!d.plaka || !d.soforAd || !tcknGecerli(d.soforTckn))){ toast(d.plaka && d.soforAd && /^\d{11}$/.test(kimlikNoTemiz(d.soforTckn)) ? 'Şoför TCKN geçersiz: kontrol haneleri tutmuyor, bir hane yanlış yazılmış olabilir.' : 'e-İrsaliyede araç plakası, şoför adı ve 11 haneli şoför TCKN zorunlu.', true); return false; }
+      // r416 (kullanıcı: "TCKN girince hata veriyor, boş bırakabileyim"): taşıma bilgileri (plaka, şoför, TCKN) kaydı engellemez; boş bırakılabilir.
+      // Resmî e-İrsaliye entegratörde düzenlenir, orada zorunludur: e-İrsaliye seçiliyse eksikler, TCKN yazılmış ama tutmuyorsa o uyarılır.
+      var tasEksik = d.eIrsaliye === 'e-İrsaliye' && t.yon !== 'Giriş' ? [!d.plaka ? 'araç plakası' : '', !d.soforAd ? 'şoför adı' : '', !d.soforTckn ? 'şoför TCKN' : ''].filter(Boolean) : [];
+      var tasUyari = [d.soforTckn && !tcknGecerli(d.soforTckn) ? 'Şoför TCKN tutmuyor (kontrol haneleri); yine de kaydedildi, kontrol edin.' : '', tasEksik.length ? 'e-İrsaliye entegratörde düzenlenirken ' + tasEksik.join(', ') + ' gerekecek.' : ''].filter(Boolean).join(' ');
+      if (tasUyari) setTimeout(function(){ toast(tasUyari, true); }, 400);
       // düzenleme tarihi sınır dışındaysa sorulur ("Yine de kaydet" formu yeniden kaydeder; düzenlemede yalnız tarih değiştiyse)
       var soruK = tarihKurSorulari({ engel: [], soru: [] }, d, mevcut, { tarihAd: 'Düzenleme tarihi' });
       if (soruK.soru.length && !soruOnay){ kayitKontrolu(soruK, function(){ soruOnay = true; byId('formKaydet').click(); }); return false; }
