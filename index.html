@@ -717,6 +717,13 @@
   .oz-detay th.num, .oz-detay td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .oz-detay tbody tr:hover td { background: var(--surface-alt); }
   .oz-detay tr.oz-detay-top td { background: var(--surface-alt); border-top: 2px solid var(--border); border-bottom: none; font-size: 14.5px; position: sticky; bottom: 0; }
+  /* r422: Kasa & banka ayrıntısı: alt başlık ve kontrol listesi */
+  .oz-detay .oz-alt-baslik { margin: 16px 0 6px; font-size: 13.5px; font-weight: 600; }
+  .oz-kontrol { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.5; }
+  .oz-kontrol > div { display: flex; gap: 8px; align-items: flex-start; padding: 5px 10px; border-radius: 6px; background: var(--surface-alt); }
+  .oz-kontrol > div > span { font-weight: 700; flex: 0 0 auto; }
+  .oz-kontrol .ok > span { color: var(--good); } .oz-kontrol .ok { color: var(--ink-soft); }
+  .oz-kontrol .sorun { background: color-mix(in srgb, var(--bad) 9%, transparent); } .oz-kontrol .sorun > span { color: var(--bad); }
   /* r421: hesap tablosunda bölüm başlığı ve ara toplam satırı (Elde kalacak nakit) */
   .oz-detay tr.oz-bolum td { background: var(--steel-soft); color: var(--ink); font-size: 12.5px; padding-top: 7px; padding-bottom: 7px; border-top: 1px solid var(--border); }
   .oz-detay tr.oz-ara td { background: color-mix(in srgb, var(--surface-alt) 70%, transparent); border-bottom: 2px solid var(--border); }
@@ -2220,7 +2227,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-02-r421</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-02-r422</div>
     </div>
   </nav>
   <main>
@@ -5320,6 +5327,102 @@ Dikkat edilmesi gereken 2 nokta:
     var sat = Object.keys(k.tur).map(function(t){ return '<div class="oz-kirilim"><span>' + esc(t) + '</span><b>' + tY(k.tur[t]) + '</b></div>'; });
     if (k.kartVar && Math.abs(k.kart) > 0.5) sat.push('<div class="oz-kirilim"><span>Kredi kartı</span><b>' + tY(k.kart) + '</b></div>');
     return { label: 'Kasa & banka', value: tY(k.nakit), cls: (k.nakit < -0.004 ? 'bad' : '') + ' yetki-maliyet', detay: 'kasa', sub: sat.join('') + (k.simdi ? '' : kvTarihTR(k.gun) + ' akşamı') };
+  }
+  // r422 (kullanıcı isteği: "kasadaki para doğru mu? satış faturaları, ödemeler vs. ile kontrol et"): Özet › Kasa & banka ayrıntısında
+  // (1) hesap hesap giren / çıkan dökümü (hareket türüne göre adet ve tutar; toplamı bakiye), (2) faturalarla karşılaştırma (kesilen satış
+  // faturası − tahsil edilen; alış faturası + ödenmemiş gider − ödeme; para nereye girdi / nereden çıktı) ve (3) kayıtlardan otomatik
+  // kontroller: hesaba girmemiş tahsilat, hesabı seçilmemiş ödeme / gider, iki kez girilmiş olabilecek kayıt, silinmiş / iptal faturaya
+  // bağlı tahsilat / ödeme, ileri tarihli hareket, para birimi seçilmemiş hesap. Bakiye hesabı (hesapHareketleri) değişmedi.
+  var KASA_TUR_SIRA = ['Tahsilat', 'Çek', 'Senet', 'Virman', 'Kredi', 'Ödeme', 'Gider', 'Maaş', 'Avans', 'Vergi / SGK', 'Kredi taksidi', 'Leasing', 'Gümrük KDV'];
+  function ozetKasaDokum(ks){
+    var sat = [];
+    ks.l.forEach(function(x){
+      var pb = x.pb, g = {};
+      hesapHareketleri(x.h.id).filter(function(m){ return ks.simdi || String(m.tarih || '') <= ks.gun; }).forEach(function(m){
+        var k = m.tur || 'Diğer'; if (k === 'Virman') k = m.tutar >= 0 ? 'Virman (giren)' : 'Virman (çıkan)';
+        var r = g[k] = g[k] || { n: 0, t: 0 }; r.n++; r.t += Number(m.tutar) || 0; });
+      var bas = ['<b>' + esc(x.h.ad) + '</b> <span class="muted">' + esc(x.tur) + ' · ' + esc(pb) + (x.kart ? ' · nakde katılmaz' : '') + '</span>', '', '']; bas.cls = 'oz-bolum'; sat.push(bas);
+      sat.push(['Açılış bakiyesi', '', pbFmt(Number(x.h.acilis) || 0, pb)]);
+      var sira = function(k){ var i = KASA_TUR_SIRA.indexOf(k.replace(/ \((giren|çıkan)\)$/, '')); return i < 0 ? 99 : i; };
+      Object.keys(g).sort(function(a, b){ return (g[b].t >= 0) - (g[a].t >= 0) || sira(a) - sira(b) || a.localeCompare(b, 'tr'); }).forEach(function(k){
+        sat.push([(g[k].t >= 0 ? '+ ' : '− ') + esc(k), fmt(g[k].n), '<span class="' + (g[k].t < 0 ? 'neg' : 'pos') + '">' + pbFmt(g[k].t, pb) + '</span>']); });
+      var son = ['= Bakiye', '', '<b>' + pbFmt(x.bakiye, pb) + '</b>']; son.cls = 'oz-ara'; sat.push(son);
+    });
+    return ozetDetayTablo(['Hesaba giren / çıkan', 'Adet', 'Tutar'], sat);
+  }
+  // giderin KDV dahil ₺ tutarı (kasadan çıkan)
+  function kasaGiderTL(g){ return muhR2(belgeTL(g, 'tutar', 'belgeTutar') + belgeTL(g, 'kdvTutar', 'belgeKdv')); }
+  function ozetKasaFaturalar(gun){
+    var ic = function(t){ return !!t && String(t) <= gun; }, hT = {}, tl = function(v){ return '₺' + fmt(v); };
+    hesaplar().forEach(function(h){ hT[h.id] = String(h.hesapTuru || 'Banka').toLocaleLowerCase('tr'); });
+    var nereye = function(l, f){ var o = {}, sira = []; l.forEach(function(r){ var k = f(r); if (!(k in o)){ o[k] = 0; sira.push(k); } o[k] += r.tl; });
+      return sira.map(function(k){ return (k === 'hesap seçilmemiş' ? '<span class="neg">' + k + '</span>' : k) + ' ' + tl(o[k]); }).join(' · '); };
+    var hedef = function(r){ return cekYontemi(r.yontem) ? 'çek / senet' : r.odeyenOrtak ? 'ortak cebinden' : r.hesapId ? (hT[r.hesapId] || 'silinmiş hesap') : 'hesap seçilmemiş'; };
+    var sf = (state.faturalar || []).filter(function(f){ return f.durum === 'Kesildi' && ic(f.tarih); }), sfT = toplamla(sf, sfFaturaGenelTL);
+    var si = (state.satisIadeleri || []).filter(function(i){ return Number(i.genelToplam) > 0 && ic(i.tarih); }), siT = toplamla(si, function(i){ return muhR2(Number(i.genelToplam) * muhKur(i.tarih, i.kur)); });
+    var th = (state.tahsilatlar || []).filter(function(t){ return ic(t.tarih); }).map(function(t){ return Object.assign({ tl: odemeTL(t) }, t); }), thT = toplamla(th, function(t){ return t.tl; });
+    var af = (state.alisFaturalari || []).filter(function(f){ return f.durum !== 'İptal' && Number(f.genelToplam) > 0 && ic(f.tarih); }), afT = toplamla(af, function(f){ return belgeTL(f, 'genelToplam', 'genelToplam'); });
+    var gd = (state.giderler || []).filter(function(g){ return ic(g.tarih); }).map(function(g){ return Object.assign({ tl: kasaGiderTL(g) }, g); });
+    var gdO = gd.filter(function(g){ return g.odemeDurumu === 'Ödendi' || g.odeyenOrtak; }), gdB = gd.filter(function(g){ return !(g.odemeDurumu === 'Ödendi' || g.odeyenOrtak); });
+    var od = (state.odemeler || []).filter(function(o){ return ic(o.tarih); }).map(function(o){ return Object.assign({ tl: odemeTL(o) }, o); }), odT = toplamla(od, function(o){ return o.tl; });
+    var gdBT = toplamla(gdB, function(g){ return g.tl; }), bolum = function(t){ var r = ['<b>' + t + '</b>', '', '', '']; r.cls = 'oz-bolum'; return r; }, ara = function(r){ r.cls = 'oz-ara'; return r; };
+    var sat = [bolum('Satış: kesilen fatura → tahsilat'),
+      ['Kesilen satış faturaları <span class="muted">(KDV dahil)</span>', fmt(sf.length), tlEur(sfT), '']];
+    if (si.length) sat.push(['− Satış iadeleri', fmt(si.length), tlEur(-siT), '']);
+    sat.push(['− Tahsil edilen', fmt(th.length), tlEur(-thT), th.length ? 'girdiği yer: ' + nereye(th, hedef) : ''],
+      ara(['= Henüz tahsil edilmemiş', '', '<b>' + tlEur(sfT - siT - thT) + '</b>', sfT - siT - thT < -0.5 ? '<span class="neg">tahsilat faturadan fazla: faturası girilmemiş / silinmiş tahsilat ya da avans</span>' : '']),
+      bolum('Alış ve gider: belge → ödeme'),
+      ['Alış faturaları <span class="muted">(KDV dahil)</span>', fmt(af.length), tlEur(afT), ''],
+      gdO.length ? ['Giderler — ödendi olarak girilen <span class="muted">(KDV dahil)</span>', fmt(gdO.length), tlEur(toplamla(gdO, function(g){ return g.tl; })), 'çıktığı yer: ' + nereye(gdO, function(g){ return g.odeyenOrtak ? 'ortak cebinden' : g.hesapId ? (hT[g.hesapId] || 'silinmiş hesap') : 'hesap seçilmemiş'; })] : null,
+      gdB.length ? ['Giderler — ödenmedi <span class="muted">(cariye borç)</span>', fmt(gdB.length), tlEur(gdBT), ''] : null,
+      ['− Ödemeler <span class="muted">(alış faturası / cari borcu için)</span>', fmt(od.length), tlEur(-odT), od.length ? 'çıktığı yer: ' + nereye(od, hedef) : ''],
+      ara(['= Henüz ödenmemiş <span class="muted">(alış faturası + ödenmemiş gider − ödeme)</span>', '', '<b>' + tlEur(afT + gdBT - odT) + '</b>', afT + gdBT - odT < -0.5 ? '<span class="neg">ödeme belgeden fazla: alış faturası girilmemiş ödeme ya da avans</span>' : '']));
+    return ozetDetayTablo(['Belge', 'Adet', 'Tutar (₺)', 'Para nereye girdi / nereden çıktı'], sat.filter(Boolean));
+  }
+  function ozetKasaKontroller(ks){
+    var bugun = todayISO(), K = [], tl = function(v){ return '₺' + fmt(v); };
+    var a = function(tab, id, t){ return '<a href="#' + tab + '/' + escAttr(id) + '">' + t + '</a>'; };
+    var liste = function(l, f){ return l.slice(0, 8).map(f).join(', ') + (l.length > 8 ? ' … +' + (l.length - 8) + ' kayıt' : ''); };
+    var ekle = function(ok, iyi, kotu){ K.push({ ok: ok, t: ok ? iyi : kotu() }); };
+    var thL = state.tahsilatlar || [], odL = state.odemeler || [], gdL = state.giderler || [], afL = state.alisFaturalari || [];
+    var thY = function(t){ return a('carihesap', t.id, esc(kvTarihTR(t.tarih) + ' · ' + musteriAdiById(t.musteriId)) + ' ' + tl(odemeTL(t))); };
+    var odY = function(o){ return a('kasabanka', o.id, esc(kvTarihTR(o.tarih) + ' · ' + cariAdi(o.cariId)) + ' ' + tl(odemeTL(o))); };
+    var gdY = function(g){ return a('giderler', g.id, esc(kvTarihTR(g.tarih) + ' · ' + (g.tur || '') + (g.aciklama ? ' · ' + g.aciklama : '')) + ' ' + tl(kasaGiderTL(g))); };
+    // 1. kasaya / bankaya girmemiş tahsilat
+    var x1 = thL.filter(function(t){ return !t.hesapId && !cekYontemi(t.yontem); });
+    ekle(!x1.length, 'Her tahsilat bir kasa / banka hesabına girilmiş.', function(){ return '<b>' + x1.length + ' tahsilat hiçbir kasa / banka hesabına girmemiş (' + tl(toplamla(x1, odemeTL)) + ')</b>: para alınmış ama kasada / bankada görünmüyor. Açıp hesabı seçin: ' + liste(x1, thY); });
+    // 2. hesabı seçilmemiş ödeme / ödendi gider
+    var x2 = odL.filter(function(o){ return !o.hesapId && !cekYontemi(o.yontem) && !o.odeyenOrtak; });
+    var x3 = gdL.filter(function(g){ return g.odemeDurumu === 'Ödendi' && !g.hesapId && !g.odeyenOrtak; });
+    ekle(!x2.length && !x3.length, 'Her ödeme ve "ödendi" gider bir kasa / banka hesabından ya da ortak cebinden çıkmış.', function(){ return '<b>Hangi hesaptan çıktığı seçilmemiş ' + (x2.length ? x2.length + ' ödeme' : '') + (x2.length && x3.length ? ' ve ' : '') + (x3.length ? x3.length + ' gider' : '') + ' (' + tl(toplamla(x2, odemeTL) + toplamla(x3, kasaGiderTL)) + ')</b>: kasadan düşülmedi. ' + liste(x2.map(function(o){ return odY(o); }).concat(x3.map(gdY)), function(s){ return s; }); });
+    // 3. silinmiş / iptal faturaya bağlı tahsilat / ödeme
+    var fBul = function(id){ return (state.faturalar || []).find(function(f){ return f.id === id; }); }, aBul = function(id){ return afL.find(function(f){ return f.id === id; }); };
+    var x4 = thL.filter(function(t){ if (!t.faturaId) return false; var f = fBul(t.faturaId); return !f || f.durum === 'İptal'; });
+    var x5 = odL.filter(function(o){ if (!o.alisFaturaId) return false; var f = aBul(o.alisFaturaId); return !f || f.durum === 'İptal'; });
+    ekle(!x4.length && !x5.length, 'Tahsilat ve ödemelerin bağlı olduğu faturaların hepsi duruyor.', function(){ return '<b>' + (x4.length + x5.length) + ' kayıt silinmiş / iptal edilmiş bir faturaya bağlı</b>: para kasada sayılıyor ama fatura yok, açık alacak / borç yanlış çıkar. Doğru faturayı seçin ya da kaydı silin: ' + liste(x4.map(thY).concat(x5.map(odY)), function(s){ return s; }); });
+    // 4. iki kez girilmiş olabilecek kayıtlar
+    var cift = [], grupla = function(l, anahtar, yaz){ var m = {}; l.forEach(function(r){ var k = anahtar(r); if (k) (m[k] = m[k] || []).push(r); }); Object.keys(m).forEach(function(k){ if (m[k].length > 1) cift.push(m[k].map(yaz).join(' = ')); }); };
+    grupla(thL, function(t){ return t.musteriId + '|' + t.tarih + '|' + Math.round(odemeTL(t)); }, thY);
+    grupla(odL, function(o){ return o.cariId + '|' + o.tarih + '|' + Math.round(odemeTL(o)); }, odY);
+    grupla(gdL, function(g){ return (g.tur || '') + '|' + (g.cariId || g.aciklama || '') + '|' + g.tarih + '|' + Math.round(kasaGiderTL(g)); }, gdY);
+    gdL.forEach(function(g){ var gt = kasaGiderTL(g); if (!(gt > 0.5)) return;
+      // aynı masraf hem gider hem alış faturası
+      afL.forEach(function(f){ if (f.durum === 'İptal') return; var ayni = (g.cariId && g.cariId === f.tedarikciId) || (g.belgeNo && f.faturaNo && String(g.belgeNo).trim() === String(f.faturaNo).trim());
+        if (ayni && Math.abs(belgeTL(f, 'genelToplam', 'genelToplam') - gt) < 1 && Math.abs(gunFarki(g.tarih, f.tarih)) <= 5) cift.push(gdY(g) + ' = ' + a('alisfatura', f.id, 'alış faturası ' + esc(f.faturaNo || '') + ' ' + tl(belgeTL(f, 'genelToplam', 'genelToplam')))); });
+      // "ödendi" gider + aynı cariye aynı tutarda ödeme
+      if (g.odemeDurumu === 'Ödendi' && g.cariId) odL.forEach(function(o){ if (o.cariId === g.cariId && Math.abs(odemeTL(o) - gt) < 1 && Math.abs(gunFarki(g.tarih, o.tarih)) <= 5) cift.push(gdY(g) + ' (ödendi) = ' + odY(o) + ' (ödeme)'); }); });
+    ekle(!cift.length, 'İki kez girilmiş görünen kayıt yok (aynı gün, aynı kişi, aynı tutar).', function(){ return '<b>İki kez girilmiş olabilecek ' + cift.length + ' kayıt</b> (aynı gün / kişi / tutar; gider hem "ödendi" hem ödeme ya da hem gider hem alış faturası girilmişse para iki kez düşülür): ' + liste(cift, function(s){ return s; }) + '. Gerçekten iki ayrı işse dokunmayın.'; });
+    // 5. ileri tarihli hareket (şu anki bakiyeye dahil)
+    var ileri = [];
+    hesaplar().forEach(function(h){ hesapHareketleri(h.id).forEach(function(m){ if (String(m.tarih || '') > bugun) ileri.push(a(m.tab, m.id, esc(kvTarihTR(m.tarih) + ' · ' + h.ad + ' · ' + (m.aciklama || m.tur))) + ' ' + pbFmt(m.tutar, h.paraBirimi || 'EUR')); }); });
+    ekle(!ileri.length, 'İleri tarihli hareket yok.', function(){ return '<b>' + ileri.length + ' hareketin tarihi bugünden ileride</b>: şu anki bakiyeye dahil sayılıyor. Tarih yanlışsa düzeltin: ' + liste(ileri, function(s){ return s; }); });
+    // 6. para birimi seçilmemiş hesap (€ sayılır)
+    var pbYok = hesaplar().filter(function(h){ return !h.paraBirimi; });
+    ekle(!pbYok.length, 'Her hesabın para birimi seçili.', function(){ return '<b>Para birimi seçilmemiş hesap: ' + pbYok.map(function(h){ return esc(h.ad); }).join(', ') + '</b> — € hesabı sayılıyor; ₺ hesabıysa Kasa &amp; Banka › Hesaplar\'dan para birimini ₺ yapın.'; });
+    // 7. kasa eksiye düşmüş mü
+    var eksi = ks.l.filter(function(x){ return kasaEksiGunu(x.h); });
+    ekle(!eksi.length, 'Kasa hiçbir gün eksiye düşmemiş.', function(){ return eksi.map(function(x){ var e = kasaEksiGunu(x.h); return '<b>' + esc(x.h.ad) + ' ' + kvTarihTR(e.tarih) + ' günü eksiye düşüyor (' + pbFmt(e.bakiye, x.pb) + ')</b>: kasa eksi bakiye veremez; o güne kadar bir giriş (bankadan çekilen para, nakit tahsilat) girilmemiş ya da bir çıkışın tarihi / hesabı yanlış.'; }).join('<br>'); });
+    return K;
   }
   // r420 (kullanıcı isteği): Özet › Kazanç ve Elde kalacak nakit kartlarında "Üretim" satırı yerine "Stok dahil" = dönemde kesilen fatura +
   // ELİMİZDEKİ MAL. Eskiden yalnız seçilen ayda üretilip faturalanmayan mal ekleniyordu: önceki ayda üretilip stokta bekleyen mal hiçbir
@@ -22012,18 +22115,23 @@ Dikkat edilmesi gereken 2 nokta:
           (mg && fyok.length ? '<div class="helper neg" style="margin-top:6px">Stok kartında fiyatı olmayan ürün (değer 0 sayıldı): ' + fyok.map(function(x){ return esc(x.ad); }).join(', ') + '. Stok kartına fason ücret girin.</div>' : ''),
         git: 'stok', gitAd: 'Stok Kartları' };
     } else if (k === 'kasa'){ // r384
-      var ks = ozetKasa(), notlar = [];
+      var ks = ozetKasa(), notlar = [], kontrol = ks.l.length ? ozetKasaKontroller(ks) : [], sorun = kontrol.filter(function(c){ return !c.ok; }).length;
       var satK = ks.l.map(function(x){ return [esc(x.h.ad) + (x.h.banka ? ' <span class="muted">' + esc(x.h.banka) + '</span>' : ''), esc(x.tur) + (x.kart ? ' <span class="muted">(nakde katılmaz)</span>' : ''), pbFmt(x.bakiye, x.pb), x.kurYok ? '<span class="neg">kur yok</span>' : tlEur(x.tl)]; });
-      ks.l.forEach(function(x){ var e = kasaEksiGunu(x.h); if (e) notlar.push('⚠ <b>' + esc(x.h.ad) + '</b> ' + kvTarihTR(e.tarih) + ' günü eksiye düştü (' + pbFmt(e.bakiye, x.pb) + '): kasa eksi bakiye veremez; eksik tahsilat / ortaktan alınan para girilmemiş olabilir.'); });
       if (sekmeIzinli('virgo')) try { var vt = virgoToplam(); if (Math.abs(vt.elde.tl) > 0.5) notlar.push('Hesap Defteri\'nde Virgo\'nun verip henüz harcanmayan para (elimizdeki Virgo parası) <b>' + virgoTl(vt.elde.tl) + '</b>; bir kasa / banka hesabına girilmediyse yukarıdaki toplamda yoktur.'); } catch(e){}
       d = { t: 'Kasa & banka · ' + (ks.simdi ? 'şu an' : kvTarihTR(ks.gun) + ' akşamı'),
         f: '<b>Kasa &amp; Banka › Hesaplar</b>\'daki her hesabın açılış bakiyesi + hareketleri (tahsilat, ödeme, ödenmiş gider, virman, maaş, vergi / SGK ödemesi, kredi, çek tahsili / ödemesi). ' +
           'Bakiye hesabın kendi para biriminde; ₺ karşılığı ' + (ks.simdi ? 'bugünkü' : 'o günkü') + ' kurla. <b>Nakit</b> = kasa + banka + POS; kredi kartı borcu nakde katılmaz.<br>' +
           (ks.simdi ? 'Bu ay ya da genel toplam seçiliyken şu anki bakiye (Kasa &amp; Banka sayfasıyla aynı). Geçmiş bir ay seçilirse o ayın son günündeki bakiye görünür.' : 'Seçilen ayın son günündeki bakiye; şu anki bakiye için dönemden bu ayı seçin.') +
-          '<br>Ortakların kendi cebinden ödediği tutarlar şirket hesabından çıkmadığı için burada görünmez (Hesap Defteri › Ortaklar).',
+          '<br>Ortakların kendi cebinden ödediği tutarlar şirket hesabından çıkmadığı için burada görünmez (Hesap Defteri › Ortaklar).<br>' +
+          '<b>Kontrol</b>: kayıtlar tek tek taranır — kasa / bankaya girmemiş tahsilat, hangi hesaptan çıktığı seçilmemiş ödeme ya da "ödendi" gider, silinmiş / iptal faturaya bağlı tahsilat / ödeme, aynı gün aynı kişiye aynı tutarda iki kayıt (gider hem "ödendi" hem ödeme ya da hem gider hem alış faturası girilmişse para iki kez düşülür), ileri tarihli hareket, para birimi seçilmemiş hesap ve kasanın eksiye düştüğü gün.<br>' +
+          '<b>Faturalarla karşılaştırma</b>: kesilen satış faturaları (KDV dahil; tevkifatlıda ödenecek tutar) − iade − tahsilat = henüz tahsil edilmemiş; alış faturaları + ödenmemiş giderler − ödemeler = henüz ödenmemiş. Tutarlar belge günü kuruyla ₺; dövizli belgede kur farkı kadar sapma olabilir. Tahsilatın / ödemenin para nereye girdiği / nereden çıktığı yanında yazar.',
         h: ks.l.length ? ozetDetayTablo(['Hesap', 'Tür', 'Bakiye', '₺ karşılığı'], satK, ['Nakit (kasa + banka + POS)', '', '', tlEur(ks.nakit)]) +
             (ks.kartVar ? '<div class="muted" style="font-size:11.5px;margin-top:6px">Kredi kartı borcu: ' + tlEur(ks.kart) + '</div>' : '') +
-            (notlar.length ? '<div class="helper" style="margin-top:8px">' + notlar.join('<br>') + '</div>' : '')
+            '<h4 class="oz-alt-baslik">Kontrol ' + (sorun ? '<span class="neg">· ' + sorun + ' konuya bakın</span>' : '<span class="pos">· sorun bulunmadı</span>') + ' <span class="muted">(bugün itibarıyla, bütün kayıtlar)</span></h4>' +
+            '<div class="oz-kontrol">' + kontrol.map(function(c){ return '<div class="' + (c.ok ? 'ok' : 'sorun') + '"><span>' + (c.ok ? '✓' : '⚠') + '</span><div>' + c.t + '</div></div>'; }).join('') + '</div>' +
+            (notlar.length ? '<div class="helper" style="margin-top:8px">' + notlar.join('<br>') + '</div>' : '') +
+            '<h4 class="oz-alt-baslik">Hesaplara ne girdi, ne çıktı <span class="muted">(' + (ks.simdi ? 'bugüne kadar' : kvTarihTR(ks.gun) + ' akşamına kadar') + ')</span></h4>' + ozetKasaDokum(ks) +
+            '<h4 class="oz-alt-baslik">Faturalarla karşılaştırma <span class="muted">(' + (ks.simdi ? 'bugüne kadar' : kvTarihTR(ks.gun) + ' akşamına kadar') + '; ₺, KDV dahil)</span></h4>' + ozetKasaFaturalar(ks.gun)
           : '<div class="empty">Kasa &amp; Banka\'da hesap tanımlı değil. Kasa ve banka hesaplarını açılış bakiyeleriyle açın; tahsilat, ödeme ve giderlerde hesabı seçtikçe bakiye burada görünür.</div>',
         git: 'kasabanka', gitAd: 'Kasa & Banka' };
     } else if (k === 'alacak'){
