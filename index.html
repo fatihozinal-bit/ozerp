@@ -492,6 +492,29 @@
   .islem-menu button.tehlike:hover, .islem-menu button.tehlike:focus { background: var(--bad-soft, #F6DEDC); }
   .islem-menu button:disabled { opacity: .45; cursor: default; background: none; }
   .islem-menu-ayir { height: 1px; background: var(--border); margin: 3px 2px; }
+  /* r418: gider türü seçici — liste her zaman en üstten açılır; önce bu tedarikçide / sık kullanılanlar, "Diğer" en sonda ve uyarılı */
+  .gt-pop { position: fixed; z-index: 900; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 8px 24px rgba(21,32,43,.2); display: flex; flex-direction: column; font-size: 12.5px; overflow: hidden; }
+  .gt-pop .gt-ara { margin: 6px; padding: 5px 8px; font-size: 12.5px; border: 1px solid var(--border); border-radius: 3px; }
+  .gt-pop .gt-liste { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px 4px; overscroll-behavior: contain; }
+  .gt-pop .gt-bas { padding: 7px 8px 3px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); }
+  .gt-pop button { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; border-radius: 3px; padding: 6px 8px; font: inherit; color: var(--ink); cursor: pointer; }
+  .gt-pop button .gt-ad { flex: 1; }
+  .gt-pop button .gt-not { color: var(--ink-soft); font-size: 11px; white-space: nowrap; }
+  .gt-pop button.secili { font-weight: 600; }
+  .gt-pop button.secili .gt-ad::before { content: '✓ '; color: var(--accent); }
+  .gt-pop button.aktif { background: var(--accent-soft); }
+  .gt-pop button.gt-diger { color: var(--warn); }
+  .gt-pop button.gt-diger.aktif { background: var(--warn-soft); }
+  .gt-pop .gt-yok { padding: 8px; color: var(--ink-soft); }
+  select.gt-uyari { border-color: var(--warn-strong) !important; background-color: var(--warn-soft) !important; color: var(--warn); }
+  .gt-uyari-not { margin-top: 6px; border-left: 3px solid var(--warn-strong); background: var(--warn-soft); color: var(--warn); padding: 6px 10px; border-radius: 3px; }
+  .gt-diger-rozet { display: inline-block; padding: 0 6px; border-radius: 3px; background: var(--warn-soft); color: var(--warn); font-weight: 600; white-space: nowrap; }
+  .lf .lf-uyari { border-color: var(--warn-strong); background: var(--warn-soft); color: var(--warn); }
+  /* r418: fatura önizlemesi — önizleme çubuğunda belgeye özel düğmeler (önceki / sonraki, düzenle, kartı aç) */
+  .oniz-ek { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .oniz-ek .oniz-sira { min-width: 48px; text-align: center; color: var(--ink-soft); font-size: 12px; }
+  .oniz-kagit .of-ozet { margin-top: 10px; font-size: 11.5px; }
+  .oniz-kagit .of-diger, #printArea .of-diger { font-weight: 600; }
   .tg-tablo th.tg-is, .tg-tablo td.tg-is { position: sticky; right: 0; width: 34px; min-width: 34px; max-width: 34px; padding: 2px 3px; text-align: center; cursor: default; }
   .tg-tablo td.tg-is { background: var(--surface); box-shadow: inset 1px 0 0 var(--border); z-index: 1; }
   .tg-tablo thead th.tg-is { background: var(--surface-alt); z-index: 3; }
@@ -2131,7 +2154,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r417</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-02-r418</div>
     </div>
   </nav>
   <main>
@@ -3064,6 +3087,9 @@ Dikkat edilmesi gereken 2 nokta:
       var v = vals[f.key];
       if (f.type === 'select'){
         var secenekler = typeof f.options === 'function' ? f.options() : (f.options||[]);
+        // r418: gider türü alanı kendi seçicisiyle açılır (sık kullanılanlar üstte, liste en üstten başlar)
+        if (f.giderSec){ var gci = f.giderCari ? opts.fields.map(function(x){ return x.key; }).indexOf(f.giderCari) : -1;
+          return '<div class="field"><label>'+esc(f.label)+(f.required ? '<span class="zorunlu" title="Zorunlu alan">*</span>' : '')+'</label><select data-ffkey="'+i+'" data-gidersec="1"'+(gci > -1 ? ' data-gidercari="'+gci+'"' : '')+(v === GIDER_DIGER ? ' class="gt-uyari"' : '')+'>'+giderSecenekHtml(v, gci > -1 ? vals[f.giderCari] : '')+'</select></div>'; }
         return '<div class="field"><label>'+esc(f.label)+(f.required ? '<span class="zorunlu" title="Zorunlu alan">*</span>' : '')+'</label><select data-ffkey="'+i+'">'+
           secenekler.map(function(o){
             if (o && typeof o === 'object') return '<option value="'+escAttr(o.value)+'"'+(String(v)===String(o.value)?' selected':'')+'>'+esc(o.label)+'</option>';
@@ -8007,7 +8033,7 @@ Dikkat edilmesi gereken 2 nokta:
           '</div>'+
           '<div class="ftr-alt">'+(f.not_?'<div class="muted">Not: '+esc(f.not_)+'</div>':'')+belgeAkisiHtml({siparisId: f.siparisId})+'</div>'+
         '</div></div>'+
-        '<div class="ractions">'+(tahsilKalan && f.durum === 'Kesildi' && (tahsilKalan[f.id]||0) > 0.01 ? tahsilDugmesi(f.id) : '')+'<button class="btn secondary small" data-detoggle="'+f.id+'">'+(acik?'Kapat':'Detay')+'</button></div></div>';
+        '<div class="ractions">'+(tahsilKalan && f.durum === 'Kesildi' && (tahsilKalan[f.id]||0) > 0.01 ? tahsilDugmesi(f.id) : '')+'<button class="btn secondary small" data-ftronizle="'+f.id+'" title="Önizle">👁</button><button class="btn secondary small" data-detoggle="'+f.id+'">'+(acik?'Kapat':'Detay')+'</button></div></div>';
     }).join('');
     wrap.querySelectorAll('[data-detoggle]').forEach(function(btn){
       btn.addEventListener('click', function(){
@@ -8020,6 +8046,7 @@ Dikkat edilmesi gereken 2 nokta:
         btn.textContent = goster ? 'Kapat' : 'Detay';
       });
     });
+    wrap.querySelectorAll('[data-ftronizle]').forEach(function(btn){ btn.addEventListener('click', function(){ faturaOnizle('faturaListesi', btn.dataset.ftronizle); }); }); // r418
     wrap.querySelectorAll('[data-ftriade]').forEach(function(btn){
       btn.addEventListener('click', function(){ satisIadeFormu({ faturaId: btn.dataset.ftriade }); });
     });
@@ -13584,6 +13611,174 @@ Dikkat edilmesi gereken 2 nokta:
   // ---------- Alış faturaları & ödemeler ----------
   var GIDER_BELGE_TURLERI = ['Fatura','Serbest meslek makbuzu','Gider pusulası','Fiş / makbuz','Dekont','Diğer'];
   var GIDER_TURLERI = ['Hammadde / malzeme','Fason işçilik','Takım / sarf','Kesme sıvısı / yağ','Kira','Elektrik','Su / doğalgaz','İnternet / telefon','Yemek','Personel servisi','Maaş','SGK / vergi','Sigorta','Muhasebe','OSGB / İSG','İş kıyafeti / KKD','Ofis / temizlik','e-Fatura / e-Defter','OSB aidatı','Yazılım / lisans','Kalibrasyon','Doğalgaz','Güvenlik','Araç gideri','Kargo','Reklam','Seyahat','Danışmanlık / hukuk','Vergi / harç','Oda aidatı','Eğitim','Atık bertarafı','Atölye sarfı','Taşıma / montaj','Tesisat / tadilat','Demirbaş','Bakım / onarım','Nakliye','Yakıt','Yatırım (makine)','Banka masrafı / komisyon','Diğer'];
+  // ---------- r418: Gider türü seçici ----------
+  // Kullanıcı: "gider türüne tıklayınca satır en aşağı iniyor, en üstten başlasın, sık kullanılanlar üstte olsun, gider türü Diğer
+  // olanları uyarsın". Seçili tür "Diğer" (listenin son elemanı) iken tarayıcının açılır listesi en alttan açılıyordu. Gider türü
+  // kutuları (alış faturası kalemleri, hızlı giriş, gider fişi) artık kendi listesiyle açılır: her zaman en üstten; önce bu
+  // tedarikçinin faturalarında kullanılanlar, sonra sık kullanılanlar (alış faturaları ve gider fişleri), sonra kalan türler A–Z;
+  // "Diğer" en sonda ve uyarılı (muhasebede "diğer" gider hesabına düşer, raporlarda ayrışmaz). Yazarak süzülür (↑↓ Enter, Esc).
+  // Telefon / tablette tarayıcının kendi listesi açılır; seçenekler orada da aynı sırada (grup başlıklarıyla).
+  var GIDER_DIGER = 'Diğer';
+  function gtAnahtar(s){ return String(s || '').toLocaleLowerCase('tr').replace(/[ğ]/g, 'g').replace(/[ş]/g, 's').replace(/ı/g, 'i').replace(/[ö]/g, 'o').replace(/[ü]/g, 'u').replace(/[ç]/g, 'c'); }
+  // Kullanım sayısı fatura / fiş başına (çok kalemli fatura bir türü bir kez sayar)
+  function giderKullanim(cariId){
+    var genel = {}, cari = {};
+    function say(turler, c){ Object.keys(turler).forEach(function(t){ if (GIDER_TURLERI.indexOf(t) < 0) return; genel[t] = (genel[t] || 0) + 1; if (c) cari[t] = (cari[t] || 0) + 1; }); }
+    (state.alisFaturalari || []).forEach(function(f){
+      if (f.durum === 'İptal') return;
+      var t = {}; if (Array.isArray(f.kalemler) && f.kalemler.length) f.kalemler.forEach(function(k){ t[k.giderTuru || f.giderTuru] = 1; }); else t[f.giderTuru] = 1;
+      say(t, !!cariId && f.tedarikciId === cariId);
+    });
+    (state.giderler || []).forEach(function(g){ var t = {}; t[g.tur] = 1; say(t, !!cariId && g.cariId === cariId); });
+    return { genel: genel, cari: cari };
+  }
+  // Listenin sırası: [{ ad, grup: cari | sik | tum | diger, n }]; her tür bir kez
+  function giderSiralama(cariId){
+    var u = giderKullanim(cariId);
+    var sira = function(say){ return GIDER_TURLERI.filter(function(t){ return t !== GIDER_DIGER && say[t]; }).sort(function(a, b){ return say[b] - say[a] || GIDER_TURLERI.indexOf(a) - GIDER_TURLERI.indexOf(b); }); };
+    var cariL = cariId ? sira(u.cari).slice(0, 4) : [], sik = sira(u.genel).filter(function(t){ return cariL.indexOf(t) < 0; }).slice(0, 8);
+    var kalan = GIDER_TURLERI.filter(function(t){ return t !== GIDER_DIGER && cariL.indexOf(t) < 0 && sik.indexOf(t) < 0; }).sort(function(a, b){ return a.localeCompare(b, 'tr'); });
+    return cariL.map(function(t){ return { ad: t, grup: 'cari', n: u.cari[t] }; })
+      .concat(sik.map(function(t){ return { ad: t, grup: 'sik', n: u.genel[t] }; }))
+      .concat(kalan.map(function(t){ return { ad: t, grup: 'tum', n: u.genel[t] || 0 }; }))
+      .concat([{ ad: GIDER_DIGER, grup: 'diger', n: u.genel[GIDER_DIGER] || 0 }]);
+  }
+  // Tedarikçinin en çok kullandığı gider türü (yoksa '')
+  function cariSikGider(cariId){ var l = cariId ? giderSiralama(cariId).filter(function(x){ return x.grup === 'cari'; }) : []; return l.length ? l[0].ad : ''; }
+  var GT_GRUP = { eski: 'Kayıtlı değer', cari: 'Bu tedarikçide', sik: 'Sık kullanılanlar', tum: 'Diğer türler (A–Z)', diger: 'Hesabı belirsiz' };
+  function giderListesi(secili, cariId){ var l = giderSiralama(cariId); if (secili && GIDER_TURLERI.indexOf(secili) < 0) l.unshift({ ad: secili, grup: 'eski' }); return l; }
+  // <select> seçenekleri (telefonda açılan liste ve klavyeyle gezinme bu sırayla)
+  function giderSecenekHtml(secili, cariId){
+    var h = '', g = null;
+    giderListesi(secili, cariId).forEach(function(x){
+      if (x.grup !== g){ if (g) h += '</optgroup>'; g = x.grup; h += '<optgroup label="' + escAttr(GT_GRUP[g]) + '">'; }
+      h += '<option value="' + escAttr(x.ad) + '"' + (x.ad === secili ? ' selected' : '') + '>' + esc(x.ad === GIDER_DIGER ? '⚠ ' + x.ad : x.ad) + '</option>';
+    });
+    return h + (g ? '</optgroup>' : '');
+  }
+  function gtDokunmatik(){ try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch(e){ return false; } }
+  function gtSelectMi(t){ return !!t && t.tagName === 'SELECT' && !t.disabled && (t.dataset.kf === 'giderTuru' || t.dataset.gidersec === '1'); }
+  // Kutunun bulunduğu formdaki tedarikçi / cari (alış faturası editörü, hızlı giriş, gider fişi)
+  function giderSecCari(sel){
+    var kap = sel.closest('#formOverlay') || document, c = kap.querySelector('#afCari');
+    if (!c && sel.dataset.gidercari) c = kap.querySelector('select[data-ffkey="' + sel.dataset.gidercari + '"]');
+    return c ? c.value : '';
+  }
+  var _gtPop = null;
+  function giderSecKapat(odakGeri){
+    var p = _gtPop; if (!p) return; _gtPop = null; p.remove();
+    if (odakGeri && p._sel && p._sel.isConnected) p._sel.focus({ preventScroll: true });
+  }
+  function giderSecUygula(sel, v){
+    giderSecKapat(true);
+    if (!sel.isConnected) return;
+    if (!Array.prototype.some.call(sel.options, function(o){ return o.value === v; })){ var o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); }
+    sel.classList.toggle('gt-uyari', v === GIDER_DIGER);
+    if (sel.value === v) return;
+    sel.value = v;
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function giderSecAc(sel){
+    giderSecKapat();
+    var cariId = giderSecCari(sel), secili = sel.value, l = giderListesi(secili, cariId);
+    var p = document.createElement('div'); p.className = 'gt-pop'; p._sel = sel;
+    p.innerHTML = '<input type="search" class="gt-ara" placeholder="Yazarak arayın…" aria-label="Gider türü ara" autocomplete="off"><div class="gt-liste" role="listbox" aria-label="Gider türü"></div>';
+    document.body.appendChild(p); _gtPop = p;
+    var liste = p.querySelector('.gt-liste'), ara = p.querySelector('.gt-ara');
+    var bas = Object.assign({}, GT_GRUP, { cari: cariId ? 'Bu tedarikçide (' + cariAdi(cariId) + ')' : GT_GRUP.cari, diger: '' });
+    function ciz(){
+      var q = gtAnahtar(ara.value.trim()), g = null, h = '';
+      l.forEach(function(x){
+        if (q && gtAnahtar(x.ad).indexOf(q) < 0) return;
+        if (!q && x.grup !== g){ g = x.grup; if (bas[g]) h += '<div class="gt-bas">' + esc(bas[g]) + '</div>'; }
+        var not = x.grup === 'diger' ? 'hesabı belirsiz — uyarı verir' : (x.n ? x.n + ' kez' : '');
+        h += '<button type="button" role="option" data-gt="' + escAttr(x.ad) + '" class="' + (x.ad === secili ? 'secili' : '') + (x.grup === 'diger' ? ' gt-diger' : '') + '" aria-selected="' + (x.ad === secili) + '">' +
+          '<span class="gt-ad">' + (x.grup === 'diger' ? '⚠ ' : '') + esc(x.ad) + '</span>' + (not ? '<span class="gt-not">' + esc(not) + '</span>' : '') + '</button>';
+      });
+      liste.innerHTML = h || '<div class="gt-yok">Bulunamadı</div>';
+      // Aramada ilk eşleşme, açılışta seçili tür vurgulanır; liste her zaman en üstten görünür
+      var sec = q ? null : liste.querySelector('button.secili');
+      aktif(sec && sec.offsetTop + sec.offsetHeight <= liste.clientHeight ? sec : liste.querySelector('button'), true);
+      liste.scrollTop = 0;
+    }
+    function aktif(b, kaydirma){
+      liste.querySelectorAll('button.aktif').forEach(function(x){ x.classList.remove('aktif'); });
+      if (!b) return; b.classList.add('aktif');
+      if (!kaydirma){ var u = b.offsetTop, a = u + b.offsetHeight; if (u < liste.scrollTop) liste.scrollTop = u - 22; else if (a > liste.scrollTop + liste.clientHeight) liste.scrollTop = a - liste.clientHeight; }
+    }
+    p._tus = function(e){
+      var d = Array.prototype.slice.call(liste.querySelectorAll('button[data-gt]')), i = d.indexOf(liste.querySelector('button.aktif'));
+      if (e.key === 'ArrowDown'){ e.preventDefault(); aktif(d[Math.min(d.length - 1, i + 1)] || d[0]); return true; }
+      if (e.key === 'ArrowUp'){ e.preventDefault(); aktif(d[Math.max(0, i - 1)]); return true; }
+      if (e.key === 'Enter'){ e.preventDefault(); if (d[i]) giderSecUygula(sel, d[i].dataset.gt); return true; }
+      if (e.key === 'Escape' || e.key === 'Tab'){ e.preventDefault(); giderSecKapat(true); return true; }
+      return false;
+    };
+    ara.addEventListener('input', ciz);
+    liste.addEventListener('mousedown', function(e){ e.preventDefault(); }); // arama kutusu odakta kalsın
+    liste.addEventListener('click', function(e){ var b = e.target.closest('button[data-gt]'); if (b) giderSecUygula(sel, b.dataset.gt); });
+    liste.addEventListener('mousemove', function(e){ var b = e.target.closest('button[data-gt]'); if (b && !b.classList.contains('aktif')) aktif(b, true); });
+    // Konum: kutunun altında (yer yoksa üstünde), en az 260 px geniş, ekrandan taşmaz
+    var r = sel.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    var w = Math.min(vw - 8, Math.max(r.width, 260)), alt = vh - r.bottom - 8, ust = r.top - 8, asagi = alt >= 260 || alt >= ust;
+    p.style.width = w + 'px'; p.style.left = Math.max(4, Math.min(r.left, vw - w - 4)) + 'px';
+    p.style.maxHeight = Math.max(160, Math.min(420, asagi ? alt : ust)) + 'px';
+    if (asagi) p.style.top = (r.bottom + 2) + 'px'; else p.style.bottom = (vh - r.top + 2) + 'px';
+    ciz();
+    ara.focus({ preventScroll: true });
+  }
+  // Masaüstünde gider türü kutusuna tıklayınca / Space, Enter, Alt+↓ (Mac'te ↑↓) ile tarayıcının listesi yerine bu liste açılır
+  document.addEventListener('mousedown', function(e){
+    var t = e.target;
+    if (_gtPop && !_gtPop.contains(t)){ var ayni = _gtPop._sel === t; giderSecKapat(); if (ayni){ e.preventDefault(); return; } }
+    if (e.button !== 0 || !gtSelectMi(t) || gtDokunmatik()) return;
+    e.preventDefault(); t.focus({ preventScroll: true }); giderSecAc(t);
+  }, true);
+  window.addEventListener('keydown', function(e){
+    if (_gtPop){ if (_gtPop._tus(e)) e.stopImmediatePropagation(); return; }
+    var t = e.target; if (!gtSelectMi(t) || gtDokunmatik() || e.ctrlKey || e.metaKey) return;
+    var mac = /Mac/i.test(navigator.platform || '');
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'F4' || ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.altKey || mac))){ e.preventDefault(); e.stopImmediatePropagation(); giderSecAc(t); }
+  }, true);
+  document.addEventListener('change', function(e){ if (gtSelectMi(e.target)) e.target.classList.toggle('gt-uyari', e.target.value === GIDER_DIGER); }); // telefonda tarayıcının listesinden seçilince
+  document.addEventListener('scroll', function(e){ if (_gtPop && !_gtPop.contains(e.target)) giderSecKapat(); }, true);
+  window.addEventListener('resize', function(){ giderSecKapat(); });
+  window.addEventListener('blur', function(){ giderSecKapat(); });
+  // Kalem tablosunda "Diğer" seçili kutular sarı; tablonun altında kaç kalem olduğu yazılır
+  function giderDigerIsaretle(kap){
+    var n = 0;
+    kap.querySelectorAll('select[data-kf="giderTuru"]').forEach(function(s){ var d = s.value === GIDER_DIGER; s.classList.toggle('gt-uyari', d); s.title = d ? 'Gider türü "Diğer": muhasebede hangi gidere ait olduğu belirsiz kalır — mümkünse doğru türü seçin' : ''; if (d) n++; });
+    var not = kap.querySelector('[data-gtuyari]');
+    if (not){ not.hidden = !n; not.innerHTML = n ? '⚠ <b>' + n + ' kalemde gider türü "Diğer"</b> — muhasebede ' + esc(muhGiderHesabi(GIDER_DIGER)) + ' (diğer giderler) hesabına düşer, raporlarda ve gider dağılımında ayrışmaz. Mümkünse doğru türü seçin.' : ''; }
+  }
+  // Kaydederken sorulur: "Diğer" türlü kalemler (alış faturası editörü ve hızlı giriş)
+  function giderDigerSorusu(v){
+    var kal = Array.isArray(v.kalemler) && v.kalemler.length ? v.kalemler.filter(function(k){ return (k.giderTuru || v.giderTuru) === GIDER_DIGER && (k.miktar > 0 || k.ad); }) : (v.giderTuru === GIDER_DIGER ? [{ ad: v.aciklama || '' }] : []);
+    if (!kal.length) return '';
+    var adlar = kal.map(function(k){ return k.ad; }).filter(Boolean).slice(0, 3);
+    return 'Gider türü "Diğer" seçili' + (kal.length > 1 ? ' (' + kal.length + ' kalem)' : '') + (adlar.length ? ': ' + adlar.join(', ') + (kal.length > adlar.length ? '…' : '') : '') + '.\nMuhasebede "diğer giderler" hesabına düşer; Elektrik, Kira, Kargo gibi doğru tür seçilirse raporlarda ve gider dağılımında görünür.';
+  }
+  // Faturadaki gider türleri (tutara göre büyükten küçüğe; kalemsiz eski kayıtta faturanın türü)
+  function alisGiderTurleri(f){
+    if (!f) return [];
+    var t = {}; if (Array.isArray(f.kalemler) && f.kalemler.length) f.kalemler.forEach(function(k){ var g = k.giderTuru || f.giderTuru || ''; if (g) t[g] = (t[g] || 0) + Math.abs(Number(k.tutar) || 0); });
+    else if (f.giderTuru) t[f.giderTuru] = 1;
+    return Object.keys(t).sort(function(a, b){ return t[b] - t[a]; });
+  }
+  function alisDigerMi(f){ return !!f && f.durum !== 'İptal' && alisGiderTurleri(f).indexOf(GIDER_DIGER) > -1; }
+  // Uyarı merkezi: düzenlenebilir dönemde gider türü "Diğer" olan alış faturaları; tıklayınca liste yalnız onlarla açılır
+  function giderDigerUyarisi(ekle){
+    var n = (state.alisFaturalari || []).filter(function(f){ return alisDigerMi(f) && !donemKilitli(f.tarih); }).length;
+    if (n) ekle('uyari', 'Gider türü "Diğer" olan ' + n + ' alış faturası var — açıp doğru türü seçin (muhasebede diğer giderlere düşüyor, raporlarda ayrışmıyor)', 'alisfatura', 'gtdiger');
+  }
+  function alisDigerListele(){
+    var a = tgAyar('alfListe'); a.lf = Object.assign({}, a.lf || {}, { gider: GIDER_DIGER }); tgAyarYaz('alfListe', a);
+    gitSekme('alisfatura');
+    setTimeout(function(){ var el = byId('alfListe'); if (el && el._lfArac) filtreUygula(el, el._lfArac); }, 60);
+  }
+  function giderTurleriHtml(l){ var d = l.indexOf(GIDER_DIGER) > -1, h = l.filter(function(g){ return g !== GIDER_DIGER; }).map(esc).join(', ');
+    return (d ? '<span class="gt-diger-rozet" title="Gider türü belirsiz: faturayı açıp doğru türü seçin">⚠ Diğer</span>' + (h ? ' ' : '') : '') + h; }
   // KDV tevkifatı (kısmi / tam): "5/10" → 0,5. Tevkif edilen KDV'yi alıcı KDV-2 ile öder; satıcı yalnız kalan kısmı tahsil eder.
   var TEVKIFAT_ORANLARI = ['2/10','3/10','4/10','5/10','7/10','9/10','10/10'];
   function tevkifatKat(o){ var m = /^(\d+)\/10$/.exec(String(o||'')); return m ? Number(m[1])/10 : 0; }
@@ -13614,7 +13809,7 @@ Dikkat edilmesi gereken 2 nokta:
       {key:'vadeTarihi', label:'Vade tarihi (boş: carinin vadesi)', type:'date'},
       {key:'sasId', label:'Satınalma siparişi', type:'select', options: function(){ return secenek(state.satinalmaSiparisleri||[], function(s){ return s.id; }, function(s){ return s.no+' · '+cariAdi(s.tedarikciId); }); }},
       {key:'fasonSiparisId', label:'Giden fason', type:'select', options: function(){ return secenek(state.fasonSiparisleri||[], function(s){ return s.id; }, function(s){ return s.no+' · '+cariAdi(s.fasoncuId); }); }},
-      {key:'giderTuru', label:'Gider türü', type:'select', options: GIDER_TURLERI},
+      {key:'giderTuru', label:'Gider türü', type:'select', options: GIDER_TURLERI, giderSec: true, giderCari: 'tedarikciId'},
       {key:'araToplam', label:'Tutar — KDV hariç (€)', type:'number', required:true},
       {key:'kdvOrani', label:'KDV oranı (%)', type:'number'},
       {key:'ettn', label:'ETTN (tedarikçinin e-faturasında)', type:'text'},
@@ -13623,7 +13818,7 @@ Dikkat edilmesi gereken 2 nokta:
     ]; },
     defaults: function(){ return { tarih: todayISO(), vadeTarihi:'', tedarikciId:'', sasId:'', fasonSiparisId:'', giderTuru:'Hammadde / malzeme', araToplam:0, kdvOrani:20, tevkifatOrani:'', aciklama:'', faturaNo:'' }; },
     // aynı tedarikçinin aynı numaralı faturası kaydedilmez (kalemli editörde de aynı kontrol var); tarih sınır dışındaysa sorulur
-    kayitOncesi: function(v, eski, devam){ kayitKontrolu(tarihKurSorulari(alisFaturaKontrolu(v, eski), v, eski), devam); },
+    kayitOncesi: function(v, eski, devam){ var k = tarihKurSorulari(alisFaturaKontrolu(v, eski), v, eski), gd = giderDigerSorusu(v); if (gd) k.soru.push(gd); kayitKontrolu(k, devam); },
     hazirla: function(v){
       v.kdvTutar = Math.round((Number(v.araToplam)||0) * (Number(v.kdvOrani)||0))/100;
       // Tevkifatlı alışta tevkif edilen KDV tedarikçiye ödenmez, KDV-2 ile vergi dairesine ödenir
@@ -13636,9 +13831,9 @@ Dikkat edilmesi gereken 2 nokta:
     },
     rowFn: function(f){ var kalan = alisKalan(f), od = (Number(f.genelToplam)||0) - kalan;
       return { title: esc(f.faturaNo||f.no)+' · '+esc(cariAdi(f.tedarikciId))+' · '+(belgePB(f) !== 'EUR' && f.belgeTutar ? pbFmt(f.belgeTutar.genelToplam, belgePB(f))+' <span class="muted">≈ '+euro(f.genelToplam)+'</span>' : euro(f.genelToplam))+' '+((Number(f.genelToplam)||0) < 0 ? badgeHtml('iade','iptal') : (kalan <= 0.01 ? durumBadge('Ödendi') : (od > 0 ? badgeHtml('kısmi ödendi','kismisevk') : durumBadge('Ödenmedi'))))+(f.faturaTipi ? ' <span class="pill">'+esc(f.faturaTipi)+'</span>' : ''),
-        sub: esc(f.tarih)+' · vade '+terminHtml(f.vadeTarihi, kalan > 0.01)+' · '+esc(f.giderTuru||'')+(f.kalemler ? ' · '+f.kalemler.length+' kalem: '+f.kalemler.slice(0,3).map(function(k){ return esc(k.ad)+' × '+fmt2(k.miktar); }).join(', ')+(f.kalemler.length > 3 ? '…' : '') : '')+(f.irsaliyeNolari ? ' · irs. '+esc(f.irsaliyeNolari) : '')+(f.gumrukBeyanNo ? ' · GB '+esc(f.gumrukBeyanNo) : '')+(f.refFaturaNo ? ' · ilgili fat. '+esc(f.refFaturaNo) : '')+(f.tevkifatTutar ? ' · tevkifat '+esc(f.tevkifatOrani)+' '+pbFmt((f.belgeTutar||f).tevkifatTutar, belgePB(f))+' (KDV-2)' : '')+(f.stopajTutar ? ' · stopaj %'+fmt2(f.stopajOrani)+' '+pbFmt((f.belgeTutar||f).stopajTutar, belgePB(f))+' (muhtasar)' : '')+(f.tecilKdv ? ' · ihraç kayıtlı: KDV €'+fmt2(f.tecilKdv)+' ödenmedi' : '')+(kalan > 0.01 ? ' · kalan '+(belgePB(f) !== 'EUR' ? pbFmt(alisKalanBelge(f), belgePB(f)) : euro(kalan)) : '')+(f.aciklama?' · '+esc(f.aciklama):'') }; },
-    ekAksiyon: function(f){ return (alisBizimBelgeMi(f) ? '<button class="btn secondary small" data-alfyaz="'+f.id+'">🖨</button>' : '')+((alisKalan(f) > 0.01) ? '<button class="btn small" data-alfode="'+f.id+'">Öde</button>' : ''); },
-    sonra: function(host){ host.querySelectorAll('[data-alfyaz]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){ var f = (state.alisFaturalari||[]).find(function(x){ return x.id === b.dataset.alfyaz; }); if (f) alisBelgeYazdir(f); }); }); host.querySelectorAll('[data-alfode]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){
+        sub: esc(f.tarih)+' · vade '+terminHtml(f.vadeTarihi, kalan > 0.01)+' · '+giderTurleriHtml(alisGiderTurleri(f))+(f.kalemler ? ' · '+f.kalemler.length+' kalem: '+f.kalemler.slice(0,3).map(function(k){ return esc(k.ad)+' × '+fmt2(k.miktar); }).join(', ')+(f.kalemler.length > 3 ? '…' : '') : '')+(f.irsaliyeNolari ? ' · irs. '+esc(f.irsaliyeNolari) : '')+(f.gumrukBeyanNo ? ' · GB '+esc(f.gumrukBeyanNo) : '')+(f.refFaturaNo ? ' · ilgili fat. '+esc(f.refFaturaNo) : '')+(f.tevkifatTutar ? ' · tevkifat '+esc(f.tevkifatOrani)+' '+pbFmt((f.belgeTutar||f).tevkifatTutar, belgePB(f))+' (KDV-2)' : '')+(f.stopajTutar ? ' · stopaj %'+fmt2(f.stopajOrani)+' '+pbFmt((f.belgeTutar||f).stopajTutar, belgePB(f))+' (muhtasar)' : '')+(f.tecilKdv ? ' · ihraç kayıtlı: KDV €'+fmt2(f.tecilKdv)+' ödenmedi' : '')+(kalan > 0.01 ? ' · kalan '+(belgePB(f) !== 'EUR' ? pbFmt(alisKalanBelge(f), belgePB(f)) : euro(kalan)) : '')+(f.aciklama?' · '+esc(f.aciklama):'') }; },
+    ekAksiyon: function(f){ return '<button class="btn secondary small" data-alfonizle="'+f.id+'" title="Önizle">👁</button>'+(alisBizimBelgeMi(f) ? '<button class="btn secondary small" data-alfyaz="'+f.id+'">🖨</button>' : '')+((alisKalan(f) > 0.01) ? '<button class="btn small" data-alfode="'+f.id+'">Öde</button>' : ''); },
+    sonra: function(host){ host.querySelectorAll('[data-alfonizle]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){ faturaOnizle('alfListe', b.dataset.alfonizle); }); }); host.querySelectorAll('[data-alfyaz]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){ var f = (state.alisFaturalari||[]).find(function(x){ return x.id === b.dataset.alfyaz; }); if (f) alisBelgeYazdir(f); }); }); host.querySelectorAll('[data-alfode]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){
       var f = (state.alisFaturalari||[]).find(function(x){ return x.id === b.dataset.alfode; });
       crudYeni(ODEME_TANIM, { cariId: f.tedarikciId, alisFaturaId: f.id, paraBirimi: belgePB(f), belgeTutar: belgePB(f) !== 'EUR' ? alisKalanBelge(f) : alisKalan(f), dovizKuru: belgePB(f) === 'USD' ? pbKur('USD') : 0, tutar: alisKalan(f), aciklama: (f.faturaNo||f.no)+' ödemesi' });
     }); }); },
@@ -18649,7 +18844,7 @@ Dikkat edilmesi gereken 2 nokta:
     key: 'gider', collection: 'giderler', state: 'giderler', listeBaslik: 'Gider fişleri', yeniEtiket: '+ Gider',
     fields: function(){ return [
       {key:'tarih', label:'Tarih', type:'date'},
-      {key:'tur', label:'Gider türü', type:'select', options: GIDER_TURLERI},
+      {key:'tur', label:'Gider türü', type:'select', options: GIDER_TURLERI, giderSec: true, giderCari: 'cariId'},
       {key:'aciklama', label:'Açıklama', type:'text'},
       {key:'belgeTuru', label:'Belge türü', type:'select', options: GIDER_BELGE_TURLERI},
       {key:'belgeNo', label:'Belge / fatura no', type:'text'},
@@ -21392,6 +21587,7 @@ Dikkat edilmesi gereken 2 nokta:
     try { vergiUyarilari(ekle); } catch(e){}
     try { takvimUyarilari(ekle); } catch(e){ renderHatasi('takvim uyarıları', e); } // r384
     try { kirilimUyarilari(ekle); } catch(e){}
+    try { giderDigerUyarisi(ekle); } catch(e){} // r418
     var kap = sinirliDepo() ? dbDocSayilari().toplam / DB_KAPASITE : 0;
     if (kap >= 0.7) ekle(kap >= 0.9 ? 'kritik' : 'uyari', 'Veritabanı doluluğu %'+fmt(kap*100)+' — eski kayıtları arşivleyin (Sistem > Veri & Yedek)', 'veri', '');
     if (klasorModu){ var eskiN = Object.keys(tarayiciEskiVeri()).length + _bekleyenAktarim; if (eskiN) ekle('uyari', 'Klasöre aktarılmamış '+eskiN+' eski kayıt var (Sistem > Veri & Yedek)', 'veri', ''); }
@@ -21410,6 +21606,7 @@ Dikkat edilmesi gereken 2 nokta:
   function uyariAc(deger){
     var p = String(deger || '').split('|');
     if (/^takvim:\d{4}-\d{2}-\d{2}$/.test(p[1] || '')){ takvimGoster(p[1].slice(7)); return; }
+    if (p[0] === 'alisfatura' && p[1] === 'gtdiger'){ alisDigerListele(); return; } // r418
     if (p[1]) gitKayit(p[0], p[1]); else gitSekme(p[0]);
   }
   function uyariRozetleri(){
@@ -24588,7 +24785,10 @@ Dikkat edilmesi gereken 2 nokta:
           return (var_.length ? '<optgroup label="Stokta olanlar">' + var_.map(stokOptEl).join('') + '</optgroup>' : '') + (yok.length ? '<optgroup label="' + (var_.length ? 'Stokta olmayanlar' : 'Stok kartları') + '">' + yok.map(stokOptEl).join('') + '</optgroup>' : ''); })()
       : stokL.map(stokOptEl).join(''));
     return '<tr data-ke="' + i + '"><td><select data-kf="stokId" style="min-width:150px">' + stokOpt + '</select><input type="text" data-kf="ad" value="' + escAttr(k.ad || '') + '" placeholder="açıklama" style="margin-top:3px"></td>' +
-      (o.gider ? '<td><select data-kf="giderTuru">' + GIDER_TURLERI.map(function(g){ return '<option' + ((k.giderTuru || o.gider) === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></td>' : '') +
+      // r418: gider türü kendi seçicisiyle açılır (sık kullanılanlar üstte, "Diğer" sarı); seçenekler tablo başına bir kez hesaplanır
+      (o.gider ? (function(){ var g = k.giderTuru || o.gider, ck = o._gtOnbellek = o._gtOnbellek || {}, a = (o.cariId || '') + '|' + g;
+        if (!(a in ck)) ck[a] = giderSecenekHtml(g, o.cariId || '');
+        return '<td><select data-kf="giderTuru"' + (g === GIDER_DIGER ? ' class="gt-uyari" title="Gider türü &quot;Diğer&quot;: muhasebede hangi gidere ait olduğu belirsiz kalır — mümkünse doğru türü seçin"' : '') + '>' + ck[a] + '</select></td>'; })() : '') +
       (o.gtip ? '<td><input type="text" data-kf="gtip" value="' + escAttr(k.gtip || '') + '" placeholder="12 hane" style="max-width:110px"></td>' : '') +
       '<td><input type="number" step="any" min="0" data-kf="miktar" value="' + (k.miktar || '') + '" class="num" style="max-width:80px"></td>' +
       '<td><input type="text" data-kf="birim" value="' + escAttr(k.birim || 'adet') + '" style="max-width:60px"></td>' +
@@ -24599,9 +24799,10 @@ Dikkat edilmesi gereken 2 nokta:
       '<td class="num" data-kf="tutar"></td><td><button type="button" class="btn secondary small" data-kesil="' + i + '">✕</button></td></tr>';
   }
   function kalemTabloHtml(o){
+    o._gtOnbellek = {};
     return '<div class="tablewrap"><table class="edit-tablo kalem-ed"><thead><tr><th>Stok / açıklama</th>' + (o.gider ? '<th>Gider türü (hesap)</th>' : '') + (o.gtip ? '<th>GTİP</th>' : '') +
       '<th>Miktar</th><th>Birim</th><th>Birim fiyat (' + pbSembol(o.pb) + ')</th><th>İsk.1 %</th><th>İsk.2 %</th><th>KDV %</th><th class="num">Tutar (' + pbSembol(o.pb) + ')</th><th></th></tr></thead><tbody>' +
-      o.kalemler.map(function(k, i){ return kalemSatirHtml(k, i, o); }).join('') + '</tbody></table></div><button type="button" class="btn secondary small" data-keekle="1" style="margin-top:6px">+ Kalem</button>';
+      o.kalemler.map(function(k, i){ return kalemSatirHtml(k, i, o); }).join('') + '</tbody></table></div>' + (o.gider ? '<div class="gt-uyari-not" data-gtuyari="1" hidden></div>' : '') + '<button type="button" class="btn secondary small" data-keekle="1" style="margin-top:6px">+ Kalem</button>';
   }
   function kalemOku(el, o){
     var out = [];
@@ -24630,7 +24831,7 @@ Dikkat edilmesi gereken 2 nokta:
   }
   function editorTemizle(){ var f = byId('formFields'); if (f){ f.oninput = null; f.onchange = null; f.onclick = null; } }
   function kalemEditorBagla(el, o, ozetFn){
-    function yenile(){ var k = kalemOku(el, o); el.querySelectorAll('[data-ke]').forEach(function(tr, i){ var td = tr.querySelector('[data-kf="tutar"]'); if (td && k[i]) td.textContent = fmt2(k[i].tutar); }); ozetFn(k); }
+    function yenile(){ var k = kalemOku(el, o); el.querySelectorAll('[data-ke]').forEach(function(tr, i){ var td = tr.querySelector('[data-kf="tutar"]'); if (td && k[i]) td.textContent = fmt2(k[i].tutar); }); if (o.gider) giderDigerIsaretle(el); ozetFn(k); }
     el.oninput = yenile;
     el.onchange = function(e){
       var s = e.target.closest('[data-kf="stokId"]'); if (!s) return;
@@ -24644,7 +24845,7 @@ Dikkat edilmesi gereken 2 nokta:
       var a = e.target.closest('[data-keekle]'), d = e.target.closest('[data-kesil]');
       if (!a && !d) return;
       o.kalemler = kalemOku(el, o);
-      if (a) o.kalemler.push({ miktar: 0, birim: 'adet', kdvOrani: o.kdvVarsayilan });
+      if (a) o.kalemler.push(Object.assign({ miktar: 0, birim: 'adet', kdvOrani: o.kdvVarsayilan }, o.gider && o.kalemler.length ? { giderTuru: o.kalemler[o.kalemler.length - 1].giderTuru } : {})); // r418: yeni kalem bir önceki kalemin gider türüyle gelir
       else o.kalemler.splice(Number(d.dataset.kesil), 1);
       el.querySelector('[data-kalemyer]').innerHTML = kalemTabloHtml(o);
       yenile();
@@ -24915,10 +25116,11 @@ Dikkat edilmesi gereken 2 nokta:
     if (r.tip === 'IADE'){ uyariGoster('Bu bir <b>iade faturası</b> (tedarikçinin size kestiği). Satış iadesi olarak Satış İadeleri ekranından girin.'); return; }
     var cari = r.vkn && state.musteriler.find(function(m){ return String(m.vergiNo || '').replace(/\D/g, '') === r.vkn; });
     function devam(cariId){
-      var pb = PB_LISTE.indexOf(r.paraBirimi) > -1 ? r.paraBirimi : 'TRY';
+      var pb = PB_LISTE.indexOf(r.paraBirimi) > -1 ? r.paraBirimi : 'TRY', sikGider = cariSikGider(cariId); // r418: addan tahmin edilemeyen kalem tedarikçinin en sık türüyle gelir
+      var tahmin = function(ad){ var t = giderTuruTahmin(ad); return t === GIDER_DIGER && sikGider ? sikGider : t; };
       var kalemler = r.kalemler.map(function(k){
         var st = state.stok.find(function(s){ return (k.kod && s.kod === k.kod) || (s.ad && s.ad.toLocaleLowerCase('tr-TR') === String(k.ad).toLocaleLowerCase('tr-TR')); });
-        return { stokId: st ? st.id : '', ad: k.ad, miktar: k.miktar, birim: st && st.birim ? st.birim : k.birim, birimFiyat: k.birimFiyat, iskonto: k.iskonto, iskonto1: k.iskonto1 != null ? k.iskonto1 : k.iskonto, iskonto2: k.iskonto2 || 0, kdvOrani: k.kdvOrani, giderTuru: st ? (st.tip === 'Sarf' || st.tip === 'Yedek Parça' ? 'Takım / sarf' : 'Hammadde / malzeme') : giderTuruTahmin(k.ad) };
+        return { stokId: st ? st.id : '', ad: k.ad, miktar: k.miktar, birim: st && st.birim ? st.birim : k.birim, birimFiyat: k.birimFiyat, iskonto: k.iskonto, iskonto1: k.iskonto1 != null ? k.iskonto1 : k.iskonto, iskonto2: k.iskonto2 || 0, kdvOrani: k.kdvOrani, giderTuru: st ? (st.tip === 'Sarf' || st.tip === 'Yedek Parça' ? 'Takım / sarf' : 'Hammadde / malzeme') : tahmin(k.ad) };
       });
       alisFaturaEditor(null, { tedarikciId: cariId, faturaNo: r.faturaNo, ettn: r.ettn, tarih: r.tarih || todayISO(), vadeTarihi: r.vade || '', paraBirimi: pb, dovizKuru: pb !== 'TRY' ? r.kur || 0 : 0,
         tevkifatOrani: TEVKIFAT_ORANLARI.indexOf(r.tevkifat) > -1 ? r.tevkifat : '', irsaliyeNolari: r.irsaliyeler.join(', '), aciklama: (r.profil === 'EARSIVFATURA' ? 'e-Arşiv' : 'e-Fatura')+' XML'+(r.notlar[0] ? ' · '+r.notlar[0].slice(0, 120) : ''), kalemler: kalemler });
@@ -24958,9 +25160,11 @@ Dikkat edilmesi gereken 2 nokta:
     if (mevcut && !mevcut.paraBirimi) d.paraBirimi = 'EUR';
     if (mevcut){ d.kalemler = (d.kalemler || []).map(function(k){ return k; }); if (d.genelToplam < 0) ['araToplam', 'kdvTutar', 'genelToplam', 'brutToplam'].forEach(function(k){ d[k] = Math.abs(d[k] || 0); }); }
     var o = { kalemler: d.kalemler, satis: false, gider: true }, tekrarSoruOnay = false, ekAcik = false;
+    // r418: çeşidin varsayılan türü "Diğer"se (gider faturası, gider pusulası) tedarikçinin en çok kullandığı tür önerilir
+    function varsayilanGider(tt){ return (tt.gider === GIDER_DIGER && cariSikGider(d.tedarikciId)) || tt.gider; }
     function ciz(el){
-      o.kalemler = d.kalemler;
-      var t = alisTipi(d.faturaTipi); o.gider = alisTipi(d.faturaTipi).gider; o.kdvKilit = !!t.ithalat; o.kdvVarsayilan = t.ithalat ? 0 : (t.kdv != null ? t.kdv : 20); o.pb = d.paraBirimi || 'EUR';
+      o.kalemler = d.kalemler; o.cariId = d.tedarikciId;
+      var t = alisTipi(d.faturaTipi); o.gider = varsayilanGider(t); o.kdvKilit = !!t.ithalat; o.kdvVarsayilan = t.ithalat ? 0 : (t.kdv != null ? t.kdv : 20); o.pb = d.paraBirimi || 'EUR';
       if (t.stopaj != null && d.stopajOrani == null) d.stopajOrani = t.stopaj;
       if (t.biz && !d.faturaNo) d.faturaNo = 'GP-' + kodYilStr() + '-' + String(((state.alisFaturalari || []).filter(function(x){ return x.faturaTipi === 'Gider pusulası'; }).length + 1)).padStart(4, '0');
       var irsListe = d.tedarikciId ? faturalanacakIrsaliyeler(d.tedarikciId, false) : [];
@@ -24996,8 +25200,11 @@ Dikkat edilmesi gereken 2 nokta:
       var sp = byId('afStopaj'); if (sp) sp.oninput = function(){ el.dispatchEvent(new Event('input')); };
       ['afKur'].forEach(function(id){ var x = byId(id); if (x) x.oninput = function(){ el.dispatchEvent(new Event('input')); }; });
       pbSecimBagla('af', function(pb){ yakala(el); d.paraBirimi = pb; ciz(el); });
-      byId('afCari').onchange = function(){ yakala(el); d.tedarikciId = this.value; d.irsaliyeIdleri = []; var cc = state.musteriler.find(function(m){ return m.id === d.tedarikciId; }); if (cc && PB_LISTE.indexOf(cc.paraBirimi) > -1 && !mevcut) d.paraBirimi = cc.paraBirimi; ciz(el); };
-      byId('afTip').onchange = function(){ yakala(el); d.faturaTipi = this.value; var tt = alisTipi(d.faturaTipi); d.stopajOrani = tt.stopaj; if (tt.biz) d.faturaNo = ''; d.kalemler.forEach(function(k){ k.giderTuru = tt.gider; if (tt.ithalat) k.kdvOrani = 0; else if (tt.kdv != null) k.kdvOrani = tt.kdv; else if (!k.kdvOrani) k.kdvOrani = 20; }); ciz(el); };
+      byId('afCari').onchange = function(){ yakala(el); var eskiVars = varsayilanGider(alisTipi(d.faturaTipi)); d.tedarikciId = this.value; d.irsaliyeIdleri = []; var cc = state.musteriler.find(function(m){ return m.id === d.tedarikciId; }); if (cc && PB_LISTE.indexOf(cc.paraBirimi) > -1 && !mevcut) d.paraBirimi = cc.paraBirimi;
+        // r418: yeni faturada stok kartsız kalemlerin türü (çeşidin varsayılanı ya da "Diğer" duruyorsa) tedarikçinin en sık kullandığı türe geçer
+        var sik = !mevcut && cariSikGider(d.tedarikciId); if (sik) d.kalemler.forEach(function(k){ if (!k.stokId && (!k.giderTuru || k.giderTuru === eskiVars || k.giderTuru === GIDER_DIGER)) k.giderTuru = sik; });
+        ciz(el); };
+      byId('afTip').onchange = function(){ yakala(el); d.faturaTipi = this.value; var tt = alisTipi(d.faturaTipi); d.stopajOrani = tt.stopaj; if (tt.biz) d.faturaNo = ''; d.kalemler.forEach(function(k){ k.giderTuru = varsayilanGider(tt); if (tt.ithalat) k.kdvOrani = 0; else if (tt.kdv != null) k.kdvOrani = tt.kdv; else if (!k.kdvOrani) k.kdvOrani = 20; }); ciz(el); };
       var tv = byId('afTevk'); if (tv) tv.onchange = function(){ el.dispatchEvent(new Event('input')); };
       el.querySelectorAll('[data-afirs]').forEach(function(cb){ cb.onchange = function(){
         yakala(el); var i = irsListe.find(function(x){ return x.id === cb.dataset.afirs; }), tt = alisTipi(d.faturaTipi);
@@ -25034,6 +25241,7 @@ Dikkat edilmesi gereken 2 nokta:
       var tekrarK = alisFaturaKontrolu(d, mevcut);
       if (tekrarK.engel.length){ uyariGoster(tekrarK.engel.join('<br><br>')); return false; }
       tarihKurSorulari(tekrarK, d, mevcut);
+      var gdS = giderDigerSorusu({ kalemler: kal }); if (gdS) tekrarK.soru.push(gdS); // r418
       if (tekrarK.soru.length && !tekrarSoruOnay){ kayitKontrolu(tekrarK, function(){ tekrarSoruOnay = true; byId('formKaydet').click(); }); return false; }
       var ttB = alisToplamlari(kal, t.ithalat || t.biz || t.ihracKayitli ? '' : d.tevkifatOrani, Number(d.stopajOrani) || 0, !!t.ihracKayitli), isaret = t.iade ? -1 : 1, pbF = d.paraBirimi || 'EUR';
       var dkF = pbF === 'TRY' ? 1 : (pbF === 'USD' ? (d.dovizKuru || pbKur('USD', d.tarih)) : 0);
@@ -25315,6 +25523,8 @@ Dikkat edilmesi gereken 2 nokta:
   // Bütün çıktılar #printArea'yı doldurup window.print() çağırır. Önizleme açıksa yazıcı yerine A4 sayfa görünümünde önizleme
   // açılır; "Yazdır / PDF" ile asıl yazdırma (tarayıcının "PDF olarak kaydet" seçeneği dahil) yapılır. Tercih bu tarayıcıda saklanır.
   var _asilPrint = window.print.bind(window), _onizSonra = [], _onizZoom = 1, _onizYatay = false;
+  // r418: fatura önizlemesi "her yazdırmada önce önizle" kapalı olsa da önizleme açar; çubuğa belgeye özel düğmeler koyar
+  var _onizZorla = false, _onizBekleyen = null, _onizTok = 0;
   function onizlemeAcik(){ try { return localStorage.getItem('ozerp_onizleme') !== 'kapali'; } catch(e){ return true; } }
   function onizlemeAyarla(acik){ try { localStorage.setItem('ozerp_onizleme', acik ? 'acik' : 'kapali'); } catch(e){} }
   // Yalnız gerçekten yazdırılınca çalışacak işler (ör. fatura yazdırma sayacı)
@@ -25328,10 +25538,10 @@ Dikkat edilmesi gereken 2 nokta:
     setTimeout(function(){ _asilPrint(); setTimeout(function(){ document.body.classList.remove('printing'); if (yon) yon.remove(); }, 300); }, 50);
   }
   window.print = function(){
-    var pa = byId('printArea');
+    var pa = byId('printArea'), zorla = _onizZorla, ek = _onizBekleyen; _onizZorla = false; _onizBekleyen = null;
     if (!document.body.classList.contains('printing') || !pa || !pa.innerHTML.trim()){ onizSonraCalistir(); return _asilPrint(); }
-    if (!onizlemeAcik()){ onizSonraCalistir(); return _asilPrint(); }
-    onizlemeGoster(pa.innerHTML);
+    if (!onizlemeAcik() && !zorla){ onizSonraCalistir(); return _asilPrint(); }
+    onizlemeGoster(pa.innerHTML, ek);
   };
   // ---------- Belgeyi dosya olarak indirme: PDF (html2pdf) ve Excel (SheetJS); kütüphaneler ilk kullanımda yüklenir ----------
   var _scriptSoz = {};
@@ -25389,11 +25599,11 @@ Dikkat edilmesi gereken 2 nokta:
       toast('✓ Excel indirildi');
     }).catch(function(e){ toast('Excel oluşturulamadı: ' + (e && e.message || e), true); });
   }
-  function onizlemeGoster(html){
+  function onizlemeGoster(html, ek){
     var ov = byId('onizOverlay');
     if (!ov){
       ov = document.createElement('div'); ov.id = 'onizOverlay';
-      ov.innerHTML = '<div class="oniz-bar"><b>Önizleme</b><span id="onizBaslik" class="muted"></span><span style="flex:1"></span>' +
+      ov.innerHTML = '<div class="oniz-bar"><b>Önizleme</b><span id="onizBaslik" class="muted"></span><span class="oniz-ek" id="onizEk"></span><span style="flex:1"></span>' +
         '<button type="button" class="btn secondary small" data-oniz="kucult" title="Uzaklaştır">−</button><span id="onizYuzde" style="min-width:42px;text-align:center">%100</span><button type="button" class="btn secondary small" data-oniz="buyut" title="Yakınlaştır">+</button>' +
         '<button type="button" class="btn secondary small" data-oniz="sigdir">Sığdır</button>' +
         '<select id="onizYon" title="Sayfa yönü"><option value="dikey">A4 dikey</option><option value="yatay">A4 yatay</option></select>' +
@@ -25403,6 +25613,7 @@ Dikkat edilmesi gereken 2 nokta:
         '<div class="oniz-alan" id="onizAlan"><div class="oniz-kagit" id="onizKagit"></div></div>';
       document.body.appendChild(ov);
       ov.addEventListener('click', function(e){
+        var eb = e.target.closest('[data-onizek]'); if (eb){ if (ov._ek && ov._ek.tikla && !eb.disabled) ov._ek.tikla(eb.dataset.onizek); return; }
         var b = e.target.closest('[data-oniz]'); if (!b) return;
         var a = b.dataset.oniz;
         if (a === 'kapat'){ onizKapat(); return; }
@@ -25416,8 +25627,14 @@ Dikkat edilmesi gereken 2 nokta:
       });
       byId('onizYon').addEventListener('change', function(){ _onizYatay = this.value === 'yatay'; onizUygula(); });
       byId('onizHep').addEventListener('change', function(){ onizlemeAyarla(this.checked); toast(this.checked ? 'Yazdırmadan önce önizleme açılacak' : 'Önizleme kapatıldı: çıktılar doğrudan yazıcıya gider (Sistem › Çıktı Önizleme\'den yeniden açılır)'); });
-      document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && ov.classList.contains('open')) onizKapat(); });
+      document.addEventListener('keydown', function(e){
+        if (!ov.classList.contains('open')) return;
+        if (e.key === 'Escape') onizKapat();
+        else if (ov._ek && ov._ek.tus && !document.querySelector('#formOverlay.open, #confirmOverlay.open') && !(e.target.closest && e.target.closest('input, select, textarea'))) ov._ek.tus(e);
+      });
     }
+    ov._ek = ek || null;
+    byId('onizEk').innerHTML = ek && ek.html ? ek.html : '';
     byId('onizKagit').innerHTML = html;
     var h2 = byId('onizKagit').querySelector('h2');
     byId('onizBaslik').textContent = h2 ? ' · ' + h2.textContent.trim().slice(0, 60) : '';
@@ -25425,18 +25642,22 @@ Dikkat edilmesi gereken 2 nokta:
     byId('onizYon').value = _onizYatay ? 'yatay' : 'dikey';
     document.body.classList.remove('printing');
     ov.classList.add('open');
+    // r418: fatura önizlemesi dar ekranda (telefon) kağıdı ekrana sığdırır
+    if (ek && ek.sigdir){ var aw = byId('onizAlan').clientWidth - 40, kw = (_onizYatay ? 297 : 210) * 3.78; if (aw < kw * _onizZoom) _onizZoom = Math.max(0.4, Math.min(1, aw / kw)); }
     onizUygula();
   }
   function onizUygula(){
     var k = byId('onizKagit'); if (!k) return;
     k.classList.toggle('yatay', _onizYatay);
     k.style.transform = 'scale(' + _onizZoom + ')';
+    // r418: kağıt alandan genişse (telefon) ortadan ölçeklenince sağa kayıyordu: sol üstten ölçeklenir
+    var alan = k.parentNode; k.style.transformOrigin = alan && k.offsetWidth > alan.clientWidth - 48 ? 'top left' : '';
     byId('onizYuzde').textContent = '%' + Math.round(_onizZoom * 100);
     // ölçeklenen kağıdın kapladığı yükseklik (transform yerleşimi etkilemez)
     k.parentNode.style.minHeight = '';
     k.style.marginBottom = ((_onizZoom - 1) * k.offsetHeight) + 'px';
   }
-  function onizKapat(){ var ov = byId('onizOverlay'); if (ov) ov.classList.remove('open'); _onizSonra = []; document.body.classList.remove('printing'); }
+  function onizKapat(){ var ov = byId('onizOverlay'); if (ov){ ov.classList.remove('open'); ov._ek = null; } _onizSonra = []; document.body.classList.remove('printing'); }
 
   // ---------- Çıktı önizleme merkezi ----------
   // Programdaki bütün belge çıktıları tek yerden: tür seç, kaydı seç, önizle.
@@ -25503,6 +25724,109 @@ Dikkat edilmesi gereken 2 nokta:
       (f.irsaliyeNolari ? '<p style="font-size:11px">İrsaliye: ' + esc(f.irsaliyeNolari) + '</p>' : '') +
       (gp ? '<div style="display:flex;justify-content:space-between;margin-top:40px"><div>Düzenleyen<br>' + esc((state.config || {}).firmaAdi || '') + '<br><br>........................</div><div>Yukarıda yazılı malları sattığımı (işi yaptığımı) ve bedelini tamamen aldığımı beyan ederim.<br>Ad soyad / imza<br><br>........................</div></div>'
         : '<p class="muted">Bu çıktı bilgi amaçlıdır; resmi iade faturası e-Fatura / e-Arşiv ile düzenlenir.</p>'));
+  }
+
+  // ---------- r418: Fatura önizleme ----------
+  // Kullanıcı: "alış faturalarında, satışta vs. tüm faturalarda fatura üzerine tıklanınca bir ön izlemesi olsun".
+  // Satış faturaları, alış faturaları ve kur farkı belgelerinde satıra (tablo görünümü) ya da kartın 👁 düğmesine tıklayınca belge
+  // A4 önizlemede açılır. Satış faturası ve kur farkı taslağı yazdırılan çıktının aynısı; alış faturası, tedarikçinin faturasının
+  // programdaki kaydı (kalemler gider türü ve muhasebe hesabıyla, ödeme durumu). Bizim kestiğimiz alış iade faturası / gider pusulası
+  // kendi çıktısıyla açılır. Çubukta ‹ › ile listede (süzülmüş, sıralanmış hâliyle) önceki / sonraki fatura (klavyede ← →),
+  // "Düzenle" ve "Kartı aç" (ödeme, durum, e-posta gibi işlemler); Yazdır / PDF / Excel önizlemenin kendi düğmeleri.
+  // Çift tıklama düzenlemeyi açmaya devam eder (tek tık kısa beklemeyle önizler). Yazdırılmadan kapatılan faturanın sayacı artmaz.
+  var FATURA_ONIZLEME = {
+    faturaListesi: { bul: function(id){ return state.faturalar.find(function(f){ return f.id === id; }); }, yaz: function(f){ yazdirFatura(f.id); } },
+    alfListe: { bul: function(id){ return (state.alisFaturalari || []).find(function(f){ return f.id === id; }); }, yaz: function(f){ if (alisBizimBelgeMi(f)) alisBelgeYazdir(f); else yazdirHtml(alisOnizHtml(f)); } },
+    kfrListe: { bul: function(id){ return kfKayitlar().find(function(r){ return r.id === id; }); }, uygun: function(r){ return r.lehine === 'Biz'; }, yaz: kfYazdir }
+  };
+  function faturaOnizlenir(listeId, id){ var t = FATURA_ONIZLEME[listeId], r = t && id ? t.bul(id) : null; return !!r && (!t.uygun || t.uygun(r)); }
+  // Listede görünen sıra (tablo: süzülmüş ve sıralanmış satırlar; kart: gizlenmemiş kartlar)
+  function faturaOnizSira(el){
+    if (!el) return [];
+    if (el._tg && tgTabloMu(el)) return (el._tgSuzulmus || []).map(function(x){ return x.rid; });
+    return listeSatirlari(el).filter(function(n){ return n.style.display !== 'none' && n.dataset && n.dataset.rid; }).map(function(n){ return n.dataset.rid; });
+  }
+  function faturaKartDuzenleVar(kart){
+    if (!kart || document.body.classList.contains('no-edit')) return false;
+    return !!(kart.querySelector('[data-editid],[data-cedit],[data-ftredit]') || Array.prototype.some.call(kart.querySelectorAll('button'), function(x){ return /^\s*Düzenle\s*$/.test(x.textContent); }));
+  }
+  // Kartı listede açar (tablo: satırın altında; kart görünümü: ayrıntısı açılır) ve gösterir
+  function faturaKartAc(el, id){
+    if (!el) return;
+    var sec = String(id).replace(/"/g, '');
+    if (el._tg && tgTabloMu(el)){
+      if (!tgDurum(el.id).acik[id]) tgSatirAcKapa(el, id);
+      var tr = el._tg.querySelector('tr.tg-satir[data-rid="' + sec + '"]'); if (tr) tr.scrollIntoView({ block: 'center' });
+      return;
+    }
+    var kart = el.querySelector(':scope > .recordrow[data-rid="' + sec + '"]'); if (!kart) return;
+    kart.style.display = '';
+    var det = kart.querySelector('[data-detoggle]'), detEl = det && byId('rdetail-' + det.dataset.detoggle);
+    if (det && detEl && detEl.style.display === 'none') det.click();
+    kart.scrollIntoView({ block: 'center' });
+  }
+  function faturaOnizle(listeId, id){
+    var t = FATURA_ONIZLEME[listeId], r = t && t.bul(id); if (!r) return;
+    var el = byId(listeId), sira = faturaOnizSira(el).filter(function(x){ return faturaOnizlenir(listeId, x); }), i = sira.indexOf(id);
+    var kart = el ? tgKartEl(el, id) : null, duz = faturaKartDuzenleVar(kart);
+    var git = function(j){ if (sira[j]) faturaOnizle(listeId, sira[j]); };
+    var html = (i > -1 && sira.length > 1 ? '<button type="button" class="btn secondary small" data-onizek="onceki"' + (i > 0 ? '' : ' disabled') + ' title="Listede önceki fatura (←)">‹</button>' +
+        '<span class="oniz-sira" title="Listedeki sırası (filtre ve sıralamayla)">' + (i + 1) + ' / ' + sira.length + '</span>' +
+        '<button type="button" class="btn secondary small" data-onizek="sonraki"' + (i < sira.length - 1 ? '' : ' disabled') + ' title="Listede sonraki fatura (→)">›</button>' : '') +
+      (duz ? '<button type="button" class="btn secondary small" data-onizek="duzenle">✎ Düzenle</button>' : '') +
+      (kart ? '<button type="button" class="btn secondary small" data-onizek="kart" title="Faturanın listedeki kartı: ödeme / tahsilat, durum, e-posta ve diğer işlemler">Kartı aç</button>' : '');
+    var ek = { html: html, sigdir: true,
+      tikla: function(a){
+        if (a === 'onceki') git(i - 1);
+        else if (a === 'sonraki') git(i + 1);
+        else if (a === 'duzenle'){ onizKapat(); tgDuzenle(el, id); }
+        else if (a === 'kart'){ onizKapat(); faturaKartAc(el, id); }
+      },
+      tus: function(e){ if (e.key === 'ArrowLeft' && i > 0){ e.preventDefault(); git(i - 1); } else if (e.key === 'ArrowRight' && i > -1 && i < sira.length - 1){ e.preventDefault(); git(i + 1); } } };
+    _onizSonra = []; // önceki faturanın "yazdırıldı" sayacı bu faturaya geçmesin
+    var tok = ++_onizTok; _onizZorla = true; _onizBekleyen = ek;
+    try { t.yaz(r); } catch(e){ _onizZorla = false; _onizBekleyen = null; throw e; }
+    setTimeout(function(){ if (_onizTok === tok){ _onizZorla = false; _onizBekleyen = null; } }, 600);
+  }
+  // Alış faturasının (tedarikçinin faturası) programdaki kaydı: kalemler gider türü ve muhasebe hesabıyla, toplamlar, ödeme durumu
+  function alisOnizHtml(f){
+    var tt = alisTipi(f.faturaTipi), c = state.musteriler.find(function(m){ return m.id === f.tedarikciId; }) || {};
+    var yerel = belgePB(f) !== 'EUR' && f.belgeTutar && typeof f.belgeTutar === 'object', PB = yerel ? belgePB(f) : 'EUR';
+    var B = yerel ? Object.assign({}, f, f.belgeTutar) : f, S = pbSembol(PB), para = function(x){ return S + fmt2(Math.abs(Number(x) || 0)); };
+    var iade = !!tt.iade || (Number(f.genelToplam) || 0) < 0;
+    var kal = (alisEditorKaydi(f).kalemler || []), iskVar = kal.some(function(k){ return iskMetni(k); });
+    var gider = {}, digerN = 0;
+    var satir = kal.map(function(k, i){
+      var st = stokKart(k.stokId) || {}, g = k.giderTuru || f.giderTuru || tt.gider || '', diger = g === GIDER_DIGER;
+      if (g) gider[g] = (gider[g] || 0) + Math.abs(Number(k.tutar) || 0); if (diger) digerN++;
+      return '<tr><td>' + (i + 1) + '</td><td>' + (st.kod ? '<b>' + esc(st.kod) + '</b> ' : '') + esc(k.ad || st.ad || '') + '</td>' +
+        '<td>' + (diger ? '<span class="of-diger">⚠ Diğer</span>' : esc(g)) + (g ? '<div class="muted" style="font-size:10.5px">' + esc(muhGiderHesabi(g)) + '</div>' : '') + '</td>' +
+        '<td style="text-align:right">' + fmt2(k.miktar) + ' ' + esc(k.birim || st.birim || '') + '</td><td style="text-align:right">' + para(k.birimFiyat) + '</td>' +
+        (iskVar ? '<td style="text-align:right">' + esc(iskMetni(k)) + '</td>' : '') + '<td style="text-align:right">%' + fmt2(k.kdvOrani) + '</td><td style="text-align:right">' + para(k.tutar) + '</td></tr>';
+    }).join('');
+    var kdvD = Array.isArray(B.kdvDagilim) && B.kdvDagilim.length > 1 ? B.kdvDagilim : null, tev = Math.abs(Number(B.tevkifatTutar) || 0), stp = Math.abs(Number(B.stopajTutar) || 0);
+    var top = [['Ara toplam (KDV hariç)', para(B.araToplam)]]
+      .concat(kdvD ? kdvD.map(function(d){ return ['KDV %' + fmt2(d.oran) + ' <span class="muted">(matrah ' + para(d.matrah) + ')</span>', para(d.kdv)]; }) : [['KDV' + (B.kdvOrani != null && B.kdvOrani !== '' ? ' %' + fmt2(B.kdvOrani) : ''), para(B.kdvTutar)]])
+      .concat(f.tecilKdv ? [['İhraç kayıtlı: KDV satıcıya ödenmez', '']] : [])
+      .concat(tev ? [['KDV tevkifatı (' + esc(f.tevkifatOrani || '') + ') — KDV-2 ile ödenir', '−' + para(tev)]] : [])
+      .concat(stp ? [['Gelir vergisi stopajı (%' + fmt2(f.stopajOrani) + ') — muhtasar', '−' + para(stp)]] : [])
+      .concat([['<b>' + (tev || stp ? 'Ödenecek' : 'Genel toplam') + '</b>', '<b>' + para(B.genelToplam) + '</b>']])
+      .concat(PB !== 'EUR' ? [['€ karşılığı', '≈ €' + fmt2(Math.abs(Number(f.genelToplam) || 0))]] : []);
+    var kalan = alisKalan(f), od = !iade && (Number(f.genelToplam) || 0) > 0 ? (kalan <= 0.01 ? 'Ödendi' : 'Kalan ' + (PB !== 'EUR' ? pbFmt(alisKalanBelge(f), PB) : euro(kalan)) + (f.vadeTarihi ? ' · vade ' + kvTarihTR(f.vadeTarihi) : '')) : '';
+    var bilgi = [f.ettn ? 'ETTN: ' + esc(f.ettn) : '', f.irsaliyeNolari ? 'İrsaliye: ' + esc(f.irsaliyeNolari) : '', f.gumrukBeyanNo ? 'Gümrük beyannamesi: ' + esc(f.gumrukBeyanNo) + (f.gumrukTarih ? ' (' + kvTarihTR(f.gumrukTarih) + ')' : '') : '',
+      f.refFaturaNo ? 'İlgili fatura: ' + esc(f.refFaturaNo) + (f.refFaturaTarih ? ' (' + kvTarihTR(f.refFaturaTarih) + ')' : '') : '', f.aciklama ? 'Açıklama: ' + esc(f.aciklama) : ''].filter(Boolean);
+    var gl = Object.keys(gider).sort(function(a, b){ return gider[b] - gider[a]; });
+    var baslik = iade ? 'ALIŞ İADE FATURASI' : f.faturaTipi === 'Serbest meslek makbuzu' ? 'SERBEST MESLEK MAKBUZU' : f.faturaTipi === 'İthalat' ? 'İTHALAT FATURASI' : 'ALIŞ FATURASI';
+    return '<div class="print-doc-head"><div><h2>' + baslik + '</h2><div>Fatura no: <b>' + esc(f.faturaNo || '') + '</b></div><div>Tarih: ' + kvTarihTR(f.tarih) + (f.vadeTarihi ? ' · Vade: ' + kvTarihTR(f.vadeTarihi) : '') + '</div>' +
+        '<div class="muted" style="font-size:11px">' + esc([f.faturaTipi, f.no ? 'kayıt ' + f.no : '', f.durum === 'İptal' ? 'İPTAL' : ''].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div style="text-align:right"><div class="muted" style="font-size:11px">Satıcı (tedarikçi)</div>' + cariBaskiHtml(f.tedarikciId) + (c.telefon || c.eposta ? '<div style="font-size:11px">' + esc([c.telefon, c.eposta].filter(Boolean).join(' · ')) + '</div>' : '') + '</div></div>' +
+      (bilgi.length ? '<p style="font-size:11px;margin:8px 0 0">' + bilgi.join(' · ') + '</p>' : '') +
+      '<table><thead><tr><th>#</th><th>Mal / hizmet</th><th>Gider türü (hesap)</th><th style="text-align:right">Miktar</th><th style="text-align:right">Birim fiyat</th>' + (iskVar ? '<th style="text-align:right">İsk.</th>' : '') + '<th style="text-align:right">KDV</th><th style="text-align:right">Tutar</th></tr></thead><tbody>' + satir + '</tbody></table>' +
+      '<table style="max-width:400px;margin-left:auto"><tbody>' + top.map(function(x){ return '<tr><td>' + x[0] + '</td><td style="text-align:right;white-space:nowrap">' + x[1] + '</td></tr>'; }).join('') + '</tbody></table>' +
+      (od ? '<p style="text-align:right;font-size:11.5px;margin:6px 0 0">Ödeme: <b>' + esc(od) + '</b></p>' : '') +
+      (gl.length > 1 ? '<div class="of-ozet">Gider türlerine göre (KDV hariç): ' + gl.map(function(g){ return (g === GIDER_DIGER ? '<span class="of-diger">⚠ Diğer</span>' : esc(g)) + ' ' + para(gider[g]); }).join(' · ') + '</div>' : '') +
+      (digerN ? '<p class="of-diger" style="font-size:11.5px">⚠ ' + (kal.length > 1 ? digerN + ' kalemin' : 'Kalemin') + ' gider türü "Diğer": muhasebede ' + esc(muhGiderHesabi(GIDER_DIGER)) + ' (diğer giderler) hesabına düşer. "Düzenle" ile doğru türü seçin.</p>' : '') +
+      '<p class="muted" style="font-size:10.5px">Tedarikçinin faturasının programdaki kaydıdır; asıl belge tedarikçinin e-Fatura / e-Arşiv faturasıdır.</p>';
   }
 
 
@@ -26223,7 +26547,8 @@ Dikkat edilmesi gereken 2 nokta:
       tgK('tarih', 'Tarih', function(f){ return f.tarih; }, 'tarih'),
       tgK('cari', 'Tedarikçi', function(f){ return tgCari(f.tedarikciId); }),
       tgK('tip', 'Çeşit', function(f){ return f.faturaTipi; }),
-      tgK('gider', 'Gider türü', function(f){ return f.giderTuru; }, 'metin', { gizli: true }),
+      // r418: gider türü sütunu görünür; çok kalemli faturada bütün türler (tutara göre), "Diğer" sarı uyarıyla
+      tgK('gider', 'Gider türü', function(f){ return alisGiderTurleri(f).join(', '); }, 'metin', { html: function(f){ return giderTurleriHtml(alisGiderTurleri(f)); } }),
     ].concat(tgFaturaTutarKolonlari(), [
       tgK('vade', 'Vade', function(f){ return f.vadeTarihi; }, 'tarih'),
       tgK('acik', 'Açık (€)', function(f){ return alisKalan(f); }, 'eur', { toplam: true }),
@@ -26474,6 +26799,7 @@ Dikkat edilmesi gereken 2 nokta:
     if (k.t === 'eur') return pbFmt(v, 'EUR');
     if (k.t === 'para') return pbFmt(v, tgPb(k, x));
     if (k.t === 'durum') return tgDurumHtml(String(v));
+    if (k.html) return k.html(x.o || x, v);
     return esc(String(v));
   }
   function tgSayisalMi(k){ return k.t === 'sayi' || k.t === 'eur' || k.t === 'para'; }
@@ -26647,7 +26973,7 @@ Dikkat edilmesi gereken 2 nokta:
         '<button class="btn secondary small tg-filtre-ac" type="button">' + (filtreAcik ? '▴ Sütun filtresi' : '▾ Sütun filtresi') + '</button>' +
         '<button class="btn secondary small tg-temizle" type="button" style="display:none">✕ Filtreleri temizle</button>' +
         '<button class="btn secondary small tg-excel" type="button">⇩ Excel</button>' +
-        '<span class="muted tg-ipucu">Satıra tıklayın: kayıt açılır · çift tıklama: düzenle · sağ tık / ⋯: işlemler · ☐ kutularla toplu seçim (sil, Excel) · ↑↓ Enter</span>' +
+        '<span class="muted tg-ipucu">' + (FATURA_ONIZLEME[el.id] ? 'Satıra tıklayın: önizleme' : 'Satıra tıklayın: kayıt açılır') + ' · çift tıklama: düzenle · sağ tık / ⋯: işlemler · ☐ kutularla toplu seçim (sil, Excel) · ↑↓ Enter</span>' +
       '</div>' +
       '<div class="tg-secim" style="display:none"></div>' +
       '<div class="tablewrap tg-kutu"><table class="tg-tablo"><thead><tr>' +
@@ -26880,6 +27206,11 @@ Dikkat edilmesi gereken 2 nokta:
       var ib = ev.target.closest('[data-tgis]');
       if (ib){ var r = ib.getBoundingClientRect(); tgIslemMenu(el, ib.dataset.tgis, r.right, r.bottom + 2, ib); return; }
       var tr = ev.target.closest('tr.tg-satir'); if (!tr || ev.target.closest('.tg-sec, .tg-is')) return;
+      // r418: fatura listelerinde tıklama önizleme açar; çift tıklama (düzenle) için tek tık kısa bekler
+      if (faturaOnizlenir(el.id, tr.dataset.rid)){
+        clearTimeout(el._tgOnizZaman); if (ev.detail > 1 || yaziSeciliMi(tr)) return;
+        var orid = tr.dataset.rid; el._tgOnizZaman = setTimeout(function(){ faturaOnizle(el.id, orid); }, 250); return;
+      }
       tgSatirAcKapa(el, tr.dataset.rid);
     });
     // r378: satıra sağ tık (ya da klavyede menü tuşu) → kaydın işlemleri; seçili yazı varken ya da Shift ile tarayıcının kendi menüsü
@@ -26890,6 +27221,7 @@ Dikkat edilmesi gereken 2 nokta:
       if (tgIslemMenu(el, tr.dataset.rid, x, y)) ev.preventDefault();
     });
     tb.addEventListener('dblclick', function(ev){
+      clearTimeout(el._tgOnizZaman);
       var tr = ev.target.closest('tr.tg-satir'); if (!tr || ev.target.closest('.tg-sec, .tg-is')) return;
       if (window.getSelection) try { window.getSelection().removeAllRanges(); } catch(e){}
       tgDuzenle(el, tr.dataset.rid);
@@ -26899,7 +27231,7 @@ Dikkat edilmesi gereken 2 nokta:
       var satirlar = Array.prototype.slice.call(tb.querySelectorAll('tr.tg-satir')), i = satirlar.indexOf(tr);
       if (ev.key === 'ArrowDown' && satirlar[i + 1]){ satirlar[i + 1].focus(); ev.preventDefault(); }
       else if (ev.key === 'ArrowUp' && satirlar[i - 1]){ satirlar[i - 1].focus(); ev.preventDefault(); }
-      else if (ev.key === 'Enter'){ tgSatirAcKapa(el, tr.dataset.rid); ev.preventDefault(); }
+      else if (ev.key === 'Enter'){ if (faturaOnizlenir(el.id, tr.dataset.rid)) faturaOnizle(el.id, tr.dataset.rid); else tgSatirAcKapa(el, tr.dataset.rid); ev.preventDefault(); }
       else if (ev.key === 'Delete' && !document.body.classList.contains('no-delete')){ // r392
         var d = tgDurum(el.id), sec = (el._tgSatirlar || []).filter(function(x){ return d.secili[x.rid]; }).map(function(x){ return x.rid; });
         topluSil(el, sec.length ? sec : [tr.dataset.rid]); ev.preventDefault(); }
@@ -27965,10 +28297,10 @@ Dikkat edilmesi gereken 2 nokta:
     if (el && el.id === 'kayitTablo') return { durum: function(o){ return o && o.vardiya ? String(o.vardiya) : ''; }, tur: function(o){ return o && o.makineId ? makineAdiById(o.makineId) : ''; }, cari: function(o){ return o ? (o.urunId ? urunAdiById(o.urunId) : String(o.urunAd || '')) : ''; }, op: function(o){ return o && o.operatorAd ? String(o.operatorAd) : ''; } }; // r312; r317: operatör
     var t = el && TABLO_TANIM[el.id];
     var kol = function(k){ var c = t && t.kolonlar.find(function(x){ return x.k === k; }); return c ? function(o){ try { var v = o ? c.d(o) : ''; return v == null ? '' : String(v); } catch(e){ return ''; } } : null; };
-    return { durum: kol('durum') || lfDurum, tur: kol('tur') || kol('tip') || lfTur, cari: kol('cari') || lfCari };
+    return { durum: kol('durum') || lfDurum, tur: kol('tur') || kol('tip') || lfTur, cari: kol('cari') || lfCari, gider: el && el.id === 'alfListe' ? alisGiderTurleri : null }; // r418: alış faturasında gider türü
   }
   function lfAyar(el){ var a = el && el.id ? tgAyar(el.id).lf : null; return a && typeof a === 'object' ? a : {}; }
-  function lfAktif(f){ return !!(f && (f.donem || f.durum || f.tur || f.cari || f.op || f.fire)); }
+  function lfAktif(f){ return !!(f && (f.donem || f.durum || f.tur || f.cari || f.op || f.fire || f.gider)); }
   function lfTemizle(el){ if (!el || !el.id) return; var a = tgAyar(el.id); if (!a.lf) return; delete a.lf; tgAyarYaz(el.id, a); }
   // Filtre varsa kayıt → uyuyor mu; yoksa null. Kayda bağlanamayan satır filtre varken gizlenir.
   function lfUyar(el){
@@ -27982,6 +28314,7 @@ Dikkat edilmesi gereken 2 nokta:
       if (f.cari && A.cari(o) !== f.cari) return false;
       if (f.op && (!A.op || A.op(o) !== f.op)) return false;
       if (f.fire && (Number(o.fireAdet) > 0) !== (f.fire === 'var')) return false;
+      if (f.gider && (!A.gider || A.gider(o).indexOf(f.gider) < 0)) return false;
       return true;
     };
   }
@@ -27998,8 +28331,12 @@ Dikkat edilmesi gereken 2 nokta:
     var tarihli = kayitlar.filter(function(k){ return lfTarih(k); }).length;
     var donemVar = (kayitlar.length && tarihli >= kayitlar.length / 2) || !!f.donem;
     var A = lfAlanlar(el), durumlar = benzersiz(A.durum), turler = benzersiz(A.tur), cariler = benzersiz(A.cari), uretimL = el.id === 'kayitTablo', opler = uretimL ? benzersiz(A.op) : [];
+    // r418: alış faturalarında gider türü seçimi; "Diğer" türlü fatura varsa uyarı düğmesi (tıklayınca yalnız onlar listelenir)
+    var giderler = [], digerN = 0;
+    if (A.gider){ var gO = {}; kayitlar.forEach(function(k){ A.gider(k).forEach(function(g){ gO[g] = 1; }); if (alisDigerMi(k)) digerN++; });
+      giderler = Object.keys(gO).sort(function(a, b){ return (a === GIDER_DIGER) - (b === GIDER_DIGER) || a.localeCompare(b, 'tr'); }); }
     var kap = arac.querySelector('.lf');
-    var key = JSON.stringify([donemVar, durumlar, turler, cariler, opler, f]);
+    var key = JSON.stringify([donemVar, durumlar, turler, cariler, opler, giderler, digerN, f]);
     if (kap && kap.__key === key) return;
     if (kap && uretimL && !kap.__zorla && lfTarihOdakta(kap)){ kap.__ertelendi = true; return; } // r317: tarih yazılırken kutu yenilenmesin (imleç kaçmasın); çıkınca çizilir
     if (!kap){
@@ -28019,7 +28356,8 @@ Dikkat edilmesi gereken 2 nokta:
         filtreUygula(el, arac);
       });
       kap.addEventListener('focusout', function(){ if (kap.__ertelendi) setTimeout(function(){ if (kap.__ertelendi && !lfTarihOdakta(kap)) lfKutular(el, arac); }, 0); });
-      kap.addEventListener('click', function(e){ if (e.target.dataset && e.target.dataset.lf === 'temizle'){ e.target.blur(); kap.__zorla = true; lfTemizle(el); filtreUygula(el, arac); } });
+      kap.addEventListener('click', function(e){ if (e.target.dataset && e.target.dataset.lf === 'temizle'){ e.target.blur(); kap.__zorla = true; lfTemizle(el); filtreUygula(el, arac); }
+        if (e.target.closest && e.target.closest('[data-lf="gtdiger"]')){ var a = tgAyar(el.id); a.lf = Object.assign({}, a.lf || {}, { gider: GIDER_DIGER }); tgAyarYaz(el.id, a); filtreUygula(el, arac); } });
     }
     kap.__key = key; kap.__ertelendi = false; kap.__zorla = false;
     var attr = function(k){ return 'data-lf="' + k + '"'; };
@@ -28038,6 +28376,9 @@ Dikkat edilmesi gereken 2 nokta:
     }
     var h = (donemVar ? lfDonemHtml(f.donem, f.bas, f.bit, attr).replace('<select ', '<select ' + (f.donem ? 'class="secili" ' : '')) : '') +
       secim('durum', 'Durum', durumlar) + secim('tur', 'Tür', turler) + secim('cari', 'Cari', cariler) +
+      (A.gider && (giderler.length > 1 || f.gider) ? '<select data-lf="gider"' + (f.gider ? ' class="secili"' : '') + ' title="Faturanın kalemlerinde geçen gider türü"><option value="">Gider türü: tümü</option>' +
+        (f.gider && giderler.indexOf(f.gider) < 0 ? giderler.concat([f.gider]) : giderler).map(function(g){ return '<option value="' + escAttr(g) + '"' + (g === f.gider ? ' selected' : '') + '>' + esc(g === GIDER_DIGER ? '⚠ Diğer (' + digerN + ')' : g) + '</option>'; }).join('') + '</select>' : '') +
+      (digerN && f.gider !== GIDER_DIGER ? '<button class="btn secondary small lf-uyari" type="button" data-lf="gtdiger" title="Gider türü belirsiz faturaları listele: açıp doğru türü seçin (muhasebede diğer giderlere düşüyor)">⚠ ' + digerN + ' faturada gider türü "Diğer"</button>' : '') +
       (lfAktif(f) ? '<button class="btn secondary small" type="button" data-lf="temizle" title="Dönem, durum, tür ve cari seçimlerini kaldır">✕ Filtreleri temizle</button>' : '');
     kap.innerHTML = h;
     kap.style.display = h ? '' : 'none';
