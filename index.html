@@ -1998,6 +1998,69 @@
   @media (min-width: 1600px) { .tg-tablo td { max-width: 460px; } }
   /* Özet kartları: kart başına en az ~210 px; sığmayınca satırlar dengeli bölünür (sütun sayısı JS'te: ozetKartSutunu) */
   @media (min-width: 981px) { .cards.ozet-kpi { grid-auto-flow: row; grid-template-columns: repeat(var(--kpi-sutun, 8), minmax(0, 1fr)); } }
+  /* ===== r418: Ekran uyumu (telefon, tablet, PC) =====
+     1) Tek sütuna inen ızgaralarda (Bilanço & gelir tablosu, KDV beyanı, Beyan rehberi…) içerik ekrandan genişse tablo sağdan
+        KESİLİYORDU (main yana kaydırmaz). Izgara öğeleri artık daralabilir; tablo kendi kutusunda yana kaydırılır. Kutusu olmayan
+        geniş tablolar JS'te (tasanTablolariSar) kaydırılabilir kutuya alınır. */
+  :is(.by-grid, .muh-iki, .kv-ozet-grid, .kv-plan, .kv-var-duzen, .kv-var-grid, .kv-ayar-grid, .kf-alt, .ftr-govde, .pano-izgara, .kp-iki, .kp-iki2, .tk-izgara, .sirket-grid, .onay-alanlar, .ozet-izgara) > * { min-width: 0; }
+  .tasma-kaydir { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tasma-kaydir > table { margin-bottom: 0; }
+  @media (max-width: 860px) {
+    /* uzun seçenekli liste kutusu (Kapasite › Ürün) satırı ekrandan taşırmasın */
+    main .field { max-width: 100%; }
+    main select:not(table select) { max-width: 100%; }
+  }
+  /* blok başlığındaki düğme / liste kutuları dar telefonda (320 px) başlığın altına iner, sağdan taşmaz */
+  @media (max-width: 600px) {
+    .block-head { flex-wrap: wrap; row-gap: 6px; }
+    .block-head > .bh-actions { min-width: 0; max-width: 100%; }
+    /* Çıktı / Yazdırma: "Çıktı türü | önizleme" iki sütunu telefonda alt alta (önizleme sütunu sıfıra iniyordu) */
+    .muh-iki[style*="grid-template-columns"] { grid-template-columns: minmax(0, 1fr) !important; }
+  }
+  /* 2) Telefonda yana kaydırılan tablolarda uzun metin sütunu kelime kelime alt alta inmesin ("CNC-1 / Doosan / Lynx / 220"):
+        uzun metinli hücre (JS'te .uzun-hucre) en az ~130 px; tablo sığmazsa yana kaydırılır */
+  @media (max-width: 767px) {
+    table:not(.mk) td.uzun-hucre { min-width: 130px; }
+    /* Özet › Onayınızı bekleyen işler: telefonda kart (iş, altında tutar + son gün, en altta tam genişlik düğme) */
+    .onay-tablo, .onay-tablo > tbody { display: block; }
+    .onay-tablo > thead { display: none; }
+    .onay-tablo > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .onay-tablo > tbody > tr:last-child { border-bottom: 0; }
+    .onay-tablo > tbody > tr > td { display: block; padding: 0; border: 0; min-width: 0; white-space: normal; }
+    .onay-tablo > tbody > tr > td:nth-child(1) { grid-column: 1 / -1; }
+    .onay-tablo > tbody > tr > td:nth-child(2) { text-align: left; }
+    .onay-tablo > tbody > tr > td:nth-child(3) { text-align: right; white-space: nowrap; }
+    .onay-tablo > tbody > tr > td:nth-child(4) { grid-column: 1 / -1; text-align: left; }
+    .onay-tablo > tbody > tr > td:nth-child(4) .btn { width: 100%; min-height: 40px; justify-content: center; }
+  }
+  /* 3) Özet kartları: tablette (601–980 px) kart başına en az 180 px (820 px'te 6 yerine 4 kart; rakamlar kesilmez), telefonda iki sütun */
+  @media (min-width: 601px) and (max-width: 980px) { .cards.ozet-kpi { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); } }
+  @media (max-width: 600px) { .cards.ozet-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* 4) Telefon üst çubuğu tek satır: ← · arama · kur · 📷 · 🔔 (önceden iki satır, sayfanın ~110 px'ini kaplıyordu); aramaya dokununca kutu genişler */
+  @media (max-width: 860px) {
+    .topbar { flex-wrap: wrap; gap: 6px; align-items: center; }
+    .topbar .arama-wrap { flex: 1 1 110px; order: 0; min-width: 0; }
+    .topbar .arama-wrap:focus-within { flex-basis: 100%; order: -1; }
+  }
+  @media (max-width: 600px) {
+    .topbar #geriBtn, .topbar #qrKameraBtn { font-size: 0; min-width: 40px; padding-left: 0; padding-right: 0; justify-content: center; }
+    .topbar #geriBtn::before { content: '←'; font-size: 17px; line-height: 1; }
+    .topbar #qrKameraBtn::before { content: '📷'; font-size: 16px; line-height: 1; }
+    .topbar > .btn, .topbar .kur-ozet-btn { min-height: 40px; align-items: center; }
+    .topbar .arama-wrap { flex-basis: 80px; } /* 320 px (iPhone SE) ekranda da tek satır */
+    .topbar.kur-acik .kur-grup { order: 2; }
+  }
+  /* 5) Dokunmatik ekran (telefon + tablet): parmakla rahat dokunulacak boyut ve iOS'ta odaklanınca sayfa büyümesin diye 16 px yazı */
+  @media (max-width: 1100px) and (pointer: coarse) {
+    .ph-bilgi { min-width: 36px; min-height: 36px; justify-content: center; }
+    .btn { min-width: 36px; }
+    .sekme-bar button, .oz-sekme button { min-height: 36px; }
+    .liste-arac input, .liste-arac select, .liste-arac .lf select, .tg-arac select, .by-ust select, .mk-form select, td select { min-height: 38px; font-size: 16px; }
+    .gy-g { width: 30px; height: 30px; }
+    /* Beyan rehberi: ‹ Dönem [ay] › tek satırda kalsın (ay kutusu daralır) */
+    .by-ust > label { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
+    .by-ust > label > select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+  }
 </style>
 </head>
 <body>
@@ -2131,7 +2194,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-01-r417</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-02-r418</div>
     </div>
   </nav>
   <main>
@@ -9453,7 +9516,7 @@ Dikkat edilmesi gereken 2 nokta:
     var liste = kok.matches && kok.matches('td, th') ? [kok] : kok.querySelectorAll('td, th'), sabit = new Map();
     for (var i = 0; i < liste.length; i++){
       var c = liste[i], m = c.textContent;
-      if (m.length > 120) { if (c.classList.contains('tek-satir')) c.classList.remove('tek-satir'); continue; }
+      if (m.length > 120) { if (c.classList.contains('tek-satir')) c.classList.remove('tek-satir'); uzunHucreIsaretle(c, c.tagName === 'TD'); continue; }
       m = m.replace(/\s+/g, ' ').trim();
       // sütun başlığı: kısa başlık da ("Kalite kontrol", "KDV hariç (€)", "Birim fiyat (€) — maliyet") tek satır
       var tek = !!m && m.length <= 40 && (TEK_SATIR_KALIP.test(m) || (c.tagName === 'TH' && m.length <= 28)) && !(c.childElementCount && c.querySelector('input, select, textarea, table, br, p, ul, ol, div'));
@@ -9462,12 +9525,44 @@ Dikkat edilmesi gereken 2 nokta:
         if (t){ if (!sabit.has(t)) sabit.set(t, getComputedStyle(t).tableLayout === 'fixed'); if (sabit.get(t)) tek = false; }
       }
       if (tek !== c.classList.contains('tek-satir')) c.classList.toggle('tek-satir', tek);
+      // r418: birkaç kelimelik uzun metin (makine / ürün adı, açıklama): telefonda sütun bir kelime genişliğine inmesin (CSS: .uzun-hucre)
+      uzunHucreIsaretle(c, !tek && c.tagName === 'TD' && m.length >= 18 && m.indexOf(' ') > -1);
     }
   }
+  function uzunHucreIsaretle(c, uzun){
+    if (uzun && c.childElementCount && c.querySelector('input, select, textarea, button, table')) uzun = false;
+    if (uzun !== c.classList.contains('uzun-hucre')) c.classList.toggle('uzun-hucre', uzun);
+  }
+  // r418: Sayfada ekrana sığmayan tablo sağdan kesiliyordu (main yana kaydırmaz; telefonda Bilanço, KDV beyanı…).
+  // Yana kaydırılan bir kutuda olmayan ve sayfanın sağ kenarını aşan tablo, kaydırılabilir kutuya (.tasma-kaydir) alınır.
+  // Yalnız taşan tablolar ölçülür / sarılır; sığan tabloya ve açılır pencerelere dokunulmaz.
+  function tasanTablolariSar(){
+    var main = document.querySelector('main'), panel = main && main.querySelector('section.panel.active');
+    if (!panel) return;
+    var mr = main.getBoundingClientRect(), sinir = mr.right - (parseFloat(getComputedStyle(main).paddingRight) || 0) + 1;
+    var liste = panel.getElementsByTagName('table'), sar = [];
+    for (var i = 0; i < liste.length; i++){
+      var t = liste[i], r = t.getBoundingClientRect();
+      if (!r.width || r.right <= sinir || t.classList.contains('mk')) continue;
+      var kutuVar = false;
+      for (var a = t.parentElement; a && a !== main; a = a.parentElement){
+        if (a.classList.contains('tasma-kaydir') || a.tagName === 'TABLE'){ kutuVar = true; break; } // iç içe tabloda dıştaki sarılır
+        var ox = getComputedStyle(a).overflowX; if (ox === 'auto' || ox === 'scroll'){ kutuVar = true; break; }
+      }
+      if (!kutuVar) sar.push(t);
+    }
+    sar.forEach(function(t){ var d = document.createElement('div'); d.className = 'tasma-kaydir'; t.parentNode.insertBefore(d, t); d.appendChild(t); });
+  }
+  (function(){
+    var z = 0, plan = function(){ clearTimeout(z); z = setTimeout(tasanTablolariSar, 150); };
+    window.addEventListener('resize', plan);
+    window.addEventListener('orientationchange', plan);
+    document.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('.navbtn[data-tab], .sekme-bar button, .oz-sekme button, summary, [data-tab]')) plan(); });
+  })();
   (function(){
     if (!window.MutationObserver) return;
     var bekleyen = [], plan = 0;
-    function calis(){ plan = 0; var l = bekleyen; bekleyen = []; for (var i = 0; i < l.length; i++) if (l[i].isConnected) hucreleriIsaretle(l[i]); }
+    function calis(){ plan = 0; var l = bekleyen; bekleyen = []; for (var i = 0; i < l.length; i++) if (l[i].isConnected) hucreleriIsaretle(l[i]); tasanTablolariSar(); }
     new MutationObserver(function(kayitlar){
       for (var i = 0; i < kayitlar.length; i++){
         var k = kayitlar[i], h = k.target;
@@ -10738,6 +10833,8 @@ Dikkat edilmesi gereken 2 nokta:
   (function(){
     var inp = byId('globalArama'), kutu = byId('aramaSonuc');
     if (!inp) return;
+    // r418: telefon / tablette klavye kısayolu ipucu yer kaplamasın
+    try { if (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) inp.placeholder = 'Ara…'; } catch(e){}
     var secili = 0, sonuclar = [], sonMu = false;
     function ciz(){
       if (!sonuclar.length){ kutu.classList.remove('acik'); kutu.innerHTML = ''; return; }
