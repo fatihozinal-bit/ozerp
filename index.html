@@ -2261,7 +2261,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-03-r431</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-03-r432</div>
     </div>
   </nav>
   <main>
@@ -20261,10 +20261,12 @@ Dikkat edilmesi gereken 2 nokta:
     if (!host.dataset.kuruldu){
       host.dataset.kuruldu = '1';
       host.innerHTML = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><label style="margin:0">Ay</label><input type="month" id="frAy" value="'+_finansAy+'">'+
-        '<button class="btn small" id="frLuca" title="Mali müşavirin Luca programına Excel fatura aktarımıyla yüklenecek dosyalar">⇩ Luca aktarım (Excel)</button><button class="btn secondary small" id="frPaket">⇩ Ay sonu muhasebe paketi (CSV)</button><button class="btn secondary small" id="frEntegrator">⇩ e-Fatura entegratör listesi (CSV)</button></div><div id="frIcerik"></div>';
+        '<button class="btn small" id="frMm" title="Seçilen dönemin bütün muhasebe verisi tek Excel\'de: kontroller, KDV, faturalar, giderler, kasa-banka, bordro, cariler, yevmiye, mizan">⇩ Mali müşavir veri seti (Excel)</button>'+
+        '<button class="btn secondary small" id="frLuca" title="Mali müşavirin Luca programına Excel fatura aktarımıyla yüklenecek dosyalar">⇩ Luca aktarım (Excel)</button><button class="btn secondary small" id="frPaket">⇩ Ay sonu muhasebe paketi (CSV)</button><button class="btn secondary small" id="frEntegrator">⇩ e-Fatura entegratör listesi (CSV)</button></div><div id="frIcerik"></div>';
       byId('frAy').addEventListener('change', function(){ _finansAy = this.value || thisMonthKey(); byId('frIcerik').__sonHtml = null; EK_RENDER.finansrapor(); });
       byId('frPaket').addEventListener('click', function(){ aySonuPaketi(_finansAy); });
       byId('frLuca').addEventListener('click', function(){ lucaAktarim(_finansAy); });
+      byId('frMm').addEventListener('click', function(){ mmVeriSetiAc(_finansAy !== thisMonthKey() ? _finansAy : null); }); // r432: ay seçilmediyse (bu ay) mali müşavir için genelde istenen geçen ay açılır
       byId('frEntegrator').addEventListener('click', function(){ entegratorCsv(_finansAy); });
     }
     var g = gelirGider(_finansAy);
@@ -20403,6 +20405,499 @@ Dikkat edilmesi gereken 2 nokta:
     if (rows.length === 1){ toast('Bu ay "Kesildi" durumunda fatura yok.', true); return; }
     disaAktarCSV('efatura-entegrator-'+ay+'.csv', rows);
   }
+
+  // ---------- r432: Mali müşavir veri seti (tek Excel, çok sayfa) ----------
+  // Kullanıcı isteği: "mali müşavirimize verilerimizi, KDV alış satış faturalarını vs her şeyi kontrol etmesi için veri seti hazırlamamız lazım".
+  // Seçilen dönemin (bir ya da birkaç ay) muhasebe verisi tek Excel dosyasında: özet, kontroller, KDV özeti ve belge dökümü, cari mutabakat,
+  // satış / alış faturaları (başlık + kalem), giderler, satış iadeleri, kur farkı, tahsilat / ödeme, kasa-banka, çek-senet, bordro, vergi-SGK,
+  // cariler (VKN kontrolü + dönem sonu bakiye), sabit kıymetler, yevmiye ve mizan. Tutarlar ₺ (yasal defter): belgeler KDV Beyanı ile aynı
+  // kurla çevrilir (₺ / $ belgede kendi kuru, € belgede belgedeki kur, yoksa kur geçmişi). Ekrandaki hesaplar yeniden kullanılır
+  // (muhKdvBelgeleri, muhKdvAylar, muhBabs, muhAyKontrolleri, vergiTahakkuk, hesapHareketleri, muhYevmiyeSatirlari, muhMizanSatirlari):
+  // dosyadaki rakamlar ekrandakilerle aynıdır. Her tablo sayfasında süzgeç (filtre) ve süzgece uyan ALTTOPLAM satırı vardır.
+  var MM_GRUPLAR = [
+    { k: 'kdv', ad: 'KDV', alt: 'KDV özeti (KDV-1 / KDV-2), belge dökümü, cari bazında alış / satış (mutabakat)' },
+    { k: 'fatura', ad: 'Faturalar', alt: 'satış ve alış faturaları (başlık + kalem), satış iadeleri, kur farkı faturaları' },
+    { k: 'gider', ad: 'Giderler', alt: 'gider fişleri (fatura, makbuz, SMM…)' },
+    { k: 'nakit', ad: 'Tahsilat, ödeme, kasa & banka', alt: 'tahsilatlar, ödemeler, hesap hareketleri (devir ve bakiye), çek / senet' },
+    { k: 'personel', ad: 'Bordro, vergi & SGK', alt: 'aylık bordro, kişi kişi bordro, beyan / prim tahakkuku ve ödemeleri' },
+    { k: 'cari', ad: 'Cariler', alt: 'VKN / TCKN kontrolü, vergi dairesi, adres ve dönem sonu bakiyesi' },
+    { k: 'defter', ad: 'Defterler', alt: 'yevmiye, mizan (devirli), sabit kıymet ve amortisman' }
+  ];
+  function mmAylar(basAy, bitAy){ var l = []; for (var a = basAy; a <= bitAy && l.length < 120; a = muhAyEkle(a, 1)) l.push(a); return l; }
+  function mmCari(id){ return (id && state.musteriler.find(function(m){ return m.id === id; })) || {}; }
+  // Belge para birimindeki tutarlar (₺ / $ belgede belgeTutar), çevirme kuru ve o tutarların para birimi (muhKdvBelgeleri ile aynı)
+  function mmBel(f){ return belgePB(f) !== 'EUR' && f.belgeTutar && typeof f.belgeTutar === 'object' ? Object.assign({}, f, f.belgeTutar) : f; }
+  function mmKur(f){ return belgePB(f) !== 'EUR' && f.belgeTutar ? belgeKur(f) : muhKur(f.tarih, f.kur); }
+  function mmPB(f){ return belgePB(f) !== 'EUR' && !f.belgeTutar ? 'EUR' : belgePB(f); }
+  function mmDagilim(B){
+    var s = (Number(B.genelToplam) || 0) < 0 ? -1 : 1, isr = function(x){ x = Number(x) || 0; return s < 0 ? -Math.abs(x) : x; };
+    return (B.kdvDagilim && B.kdvDagilim.length ? B.kdvDagilim : [{ oran: Number(B.kdvOrani) || 0, matrah: Number(B.araToplam) || 0, kdv: Number(B.kdvTutar) || 0 }])
+      .map(function(d){ return { oran: Number(d.oran) || 0, matrah: isr(d.matrah), kdv: isr(d.kdv) }; });
+  }
+  function mmOranAd(o){ return String(Math.round((Number(o) || 0) * 100) / 100).replace('.', ','); }
+  // KDV oranı başına Matrah / KDV sütunları (belgelerde geçen oranlar, büyükten küçüğe)
+  function mmOranKolonlari(oranlar){
+    var l = Object.keys(oranlar).map(Number).sort(function(a, b){ return b - a; }), k = [];
+    l.forEach(function(o){ k.push({ ad: 'Matrah %' + mmOranAd(o) + ' (₺)', tip: 'para', g: 14 }); k.push({ ad: 'KDV %' + mmOranAd(o) + ' (₺)', tip: 'para', g: 13 }); });
+    return { l: l, k: k };
+  }
+  function mmOranHucreleri(l, dg, kur){ var r = []; l.forEach(function(o){ var m = 0, v = 0; dg.forEach(function(d){ if (d.oran === o){ m += d.matrah * kur; v += d.kdv * kur; } }); r.push(muhR2(m) || ''); r.push(muhR2(v) || ''); }); return r; }
+  function mmYurtDisi(c){ return !!(c && c.ulke && !/^(t[üu]rkiye|turkey|tr)$/i.test(String(c.ulke).trim())); }
+
+  function mmVeriSetiHazirla(basAy, bitAy, secim){
+    var bas = basAy + '-01', bit = muhAySonu(bitAy), aylar = mmAylar(basAy, bitAy);
+    var ic = function(t){ t = String(t || '').slice(0, 10); return t >= bas && t <= bit; };
+    var sec = function(k){ return !secim || secim[k] !== false; };
+    var cfg = state.config || {}, sayfalar = [], kontrol = [];
+    function K(onem, konu, d, aciklama){ kontrol.push([ayAnahtari(d.tarih) || '', onem, konu, d.tur || '', d.tarih || '', d.no || '', d.cari || '', aciklama]); }
+    var paraOnce = _muhPara; _muhPara = 'TRY';
+    try {
+    // ----- Belgeler (dönem içi) -----
+    var satislar = state.faturalar.filter(function(f){ return ic(f.tarih); });
+    var kesilen = satislar.filter(function(f){ return f.durum === 'Kesildi'; }).sort(function(a, b){ return String(a.tarih).localeCompare(String(b.tarih)) || String(a.resmiFaturaNo || a.faturaNo).localeCompare(String(b.resmiFaturaNo || b.faturaNo)); });
+    var alislar = (state.alisFaturalari || []).filter(function(f){ return ic(f.tarih); }).sort(function(a, b){ return String(a.tarih).localeCompare(String(b.tarih)); });
+    var giderler = (state.giderler || []).filter(function(g){ return ic(g.tarih); }).sort(function(a, b){ return String(a.tarih).localeCompare(String(b.tarih)); });
+    var iadeler = (state.satisIadeleri || []).filter(function(i){ return Number(i.genelToplam) > 0 && ic(i.tarih); });
+    var kurFarki = kfKayitlar().filter(function(r){ return r.durum !== 'İptal' && ic(r.tarih); });
+    var tahsilat = state.tahsilatlar.filter(function(t){ return ic(t.tarih); }).sort(function(a, b){ return String(a.tarih).localeCompare(String(b.tarih)); });
+    var odeme = (state.odemeler || []).filter(function(o){ return ic(o.tarih); }).sort(function(a, b){ return String(a.tarih).localeCompare(String(b.tarih)); });
+    var kdvAy = {}; muhKdvAylar(bitAy).forEach(function(x){ kdvAy[x.ay] = x; });
+    var kdvBos = { H: 0, I: 0, devreden: 0, odenecek: 0, sonrakiDevreden: 0 };
+    var kdvBel = {}; aylar.forEach(function(a){ kdvBel[a] = muhKdvBelgeleri(a); });
+
+    // ----- Kontroller (belge belge) -----
+    var cariKullanilan = {};
+    function cariKullan(id, d){ if (id && !cariKullanilan[id]) cariKullanilan[id] = d; }
+    satislar.forEach(function(f){
+      var d = { tarih: f.tarih, tur: 'Satış faturası', no: f.resmiFaturaNo || f.faturaNo || '', cari: cariAdi(f.musteriId) };
+      if (f.durum === 'Taslak') K('Uyarı', 'Taslak fatura', d, 'Kesilmedi: KDV\'ye ve deftere girmedi. Kesilecekse "Kesildi" yapın, kesilmeyecekse silin / iptal edin.');
+      if (f.durum === 'İptal') K('Bilgi', 'İptal fatura', d, 'İptal edildi; KDV\'ye ve deftere girmez. e-Fatura / e-Arşiv portalında da iptal edildiğini kontrol edin.');
+    });
+    kesilen.forEach(function(f){
+      var c = mmCari(f.musteriId), d = { tarih: f.tarih, tur: 'Satış faturası' + (f.faturaTipi && f.faturaTipi !== 'Satış' ? ' · ' + f.faturaTipi : ''), no: f.resmiFaturaNo || f.faturaNo || '', cari: c.ad || '' };
+      cariKullan(f.musteriId, d);
+      if (!f.resmiFaturaNo) K('Uyarı', 'Resmi fatura no yok', d, 'e-Fatura / e-Arşiv numarası (16 hane) girilmemiş; defterde program içi no (' + (f.faturaNo || '') + ') görünür.');
+      var eb = f.eBelgeDurumu || 'Gönderilmedi';
+      if (eb === 'Reddedildi') K('Hata', 'e-Fatura reddedildi', d, 'Alıcı faturayı reddetti; iptal / yeniden düzenleme gerekir.');
+      else if (eb !== 'Onaylandı') K('Uyarı', 'e-Belge durumu', d, 'e-Belge durumu "' + eb + '" — GİB\'e iletildiği teyit edilmedi.');
+      if (belgePB(f) === 'EUR' && !(Number(f.kur) > 0)) K('Uyarı', 'Kur yok', d, 'Belgede € kuru yazılı değil; ₺ karşılığı kur geçmişindeki ₺' + muhTutar(muhKur(f.tarih)) + ' ile hesaplandı.');
+    });
+    alislar.forEach(function(f){ var c = mmCari(f.tedarikciId); cariKullan(f.tedarikciId, { tarih: f.tarih, tur: 'Alış faturası', no: f.faturaNo || f.no || '', cari: c.ad || '' });
+      var d = { tarih: f.tarih, tur: 'Alış faturası', no: f.faturaNo || f.no || '', cari: c.ad || '' };
+      if (belgePB(f) === 'EUR' && !(Number(f.kur) > 0)) K('Uyarı', 'Kur yok', d, 'Belgede € kuru yazılı değil; ₺ karşılığı kur geçmişindeki ₺' + muhTutar(muhKur(f.tarih)) + ' ile hesaplandı.');
+      if (f.faturaTipi === 'İhraç kayıtlı alış') K('Bilgi', 'İhraç kayıtlı alış', d, 'KDV indirimine girmez (tecil edilir); ihracat süresi içinde gerçekleşmeli.');
+    });
+    // KDV hesabı: oran × matrah = KDV, oranların toplamı = belge KDV'si, ara toplam + KDV − tevkifat = genel toplam (belge para biriminde)
+    function kdvKontrol(f, tur, cariId){
+      var B = mmBel(f), dg = mmDagilim(B), d = { tarih: f.tarih, tur: tur, no: f.resmiFaturaNo || f.faturaNo || f.no || '', cari: cariAdi(cariId) }, pb = mmPB(f);
+      var hatali = dg.filter(function(x){ return x.oran > 0 && Math.abs(Math.abs(x.matrah) * x.oran / 100 - Math.abs(x.kdv)) > 0.05; });
+      if (hatali.length) K('Hata', 'KDV hesabı', d, hatali.map(function(x){ return '%' + mmOranAd(x.oran) + ': matrah ' + pbFmt(x.matrah, pb) + ' × oran = ' + pbFmt(x.matrah * x.oran / 100, pb) + ', faturada KDV ' + pbFmt(x.kdv, pb); }).join(' · '));
+      var kt = Number(B.kdvTutar) || 0, dk = toplamla(dg, function(x){ return x.kdv; });
+      if (B.kdvDagilim && B.kdvDagilim.length && Math.abs(Math.abs(dk) - Math.abs(kt)) > 0.05) K('Hata', 'KDV toplamı', d, 'Oranların KDV toplamı ' + pbFmt(dk, pb) + ', faturanın KDV\'si ' + pbFmt(kt, pb) + '.');
+      // satışta ara + KDV − tevkifat (+ konaklama v.); alışta ayrıca − stopaj; ihraç kayıtlıda KDV tecil edilir (toplama girmez). İadede tutarlar eksi: mutlak değerle
+      var A = function(x){ return Math.abs(Number(x) || 0); }, tecil = f.faturaTipi === 'İhraç kayıtlı' || f.faturaTipi === 'İhraç kayıtlı alış';
+      var beklenen = A(B.araToplam) + (tecil ? 0 : A(kt)) - A(B.tevkifatTutar) + A(B.konaklamaVergisi) - A(B.stopajTutar);
+      if (!satisTipi(f.faturaTipi).ozelMatrah && Math.abs(beklenen - A(B.genelToplam)) > 0.05)
+        K('Uyarı', 'Genel toplam', d, 'Ara toplam' + (tecil ? '' : ' + KDV') + (A(B.tevkifatTutar) ? ' − tevkifat' : '') + (A(B.stopajTutar) ? ' − stopaj' : '') + (A(B.konaklamaVergisi) ? ' + konaklama v.' : '') + ' = ' + pbFmt(beklenen, pb) + ', faturada genel toplam ' + pbFmt(A(B.genelToplam), pb) + '.');
+    }
+    kesilen.forEach(function(f){ kdvKontrol(f, 'Satış faturası', f.musteriId); });
+    alislar.forEach(function(f){ kdvKontrol(f, 'Alış faturası', f.tedarikciId); });
+    // Aynı numara iki kez: satışta (program no / resmi no), alışta aynı tedarikçinin aynı faturası, gider fişi ile alış faturasında aynı belge (çift KDV indirimi)
+    var noSay = {};
+    state.faturalar.filter(function(f){ return f.durum !== 'İptal'; }).forEach(function(f){ [['P', f.faturaNo], ['R', f.resmiFaturaNo]].forEach(function(x){ var k = x[0] + belgeNoAnahtar(x[1]); if (x[1]) (noSay[k] = noSay[k] || []).push(f); }); });
+    kesilen.forEach(function(f){ [['P', f.faturaNo, 'Program fatura no'], ['R', f.resmiFaturaNo, 'Resmi fatura no']].forEach(function(x){ var l = noSay[x[0] + belgeNoAnahtar(x[1])]; if (x[1] && l && l.length > 1 && l[0] === f)
+      K('Hata', 'Mükerrer numara', { tarih: f.tarih, tur: 'Satış faturası', no: x[1], cari: cariAdi(f.musteriId) }, x[2] + ' ' + l.length + ' faturada kullanılmış: ' + l.map(function(y){ return kvTarihTR(y.tarih) + ' ' + cariAdi(y.musteriId); }).join(', ')); }); });
+    var alisNo = {};
+    (state.alisFaturalari || []).forEach(function(f){ var k = f.tedarikciId + '|' + belgeNoAnahtar(f.faturaNo || f.no); if (f.faturaNo || f.no) (alisNo[k] = alisNo[k] || []).push(f); });
+    alislar.forEach(function(f){ var l = alisNo[f.tedarikciId + '|' + belgeNoAnahtar(f.faturaNo || f.no)]; if (l && l.length > 1 && l[0] === f)
+      K('Hata', 'Mükerrer alış faturası', { tarih: f.tarih, tur: 'Alış faturası', no: f.faturaNo || f.no || '', cari: cariAdi(f.tedarikciId) }, 'Aynı tedarikçinin aynı numaralı faturası ' + l.length + ' kez girilmiş (KDV iki kez indirilir).'); });
+    giderler.forEach(function(g){
+      var c = g.cariId ? mmCari(g.cariId) : {}, d = { tarih: g.tarih, tur: 'Gider · ' + (g.tur || ''), no: g.belgeNo || '', cari: c.ad || g.aciklama || '' };
+      if (g.cariId) cariKullan(g.cariId, d);
+      if (!g.belgeNo) K('Uyarı', 'Belgesiz gider', d, 'Belge / fatura no yok: gider yazılması ve KDV indirimi için belge gerekir.');
+      else if (g.cariId && alisNo[g.cariId + '|' + belgeNoAnahtar(g.belgeNo)]) K('Hata', 'Çift kayıt', d, 'Aynı belge no bu carinin alış faturası olarak da girilmiş: gider ve KDV iki kez yazılır.');
+      var kdv = belgeTL(g, 'kdvTutar', 'belgeKdv');
+      if (kdv > 0.004 && (g.belgeTuru === 'Gider pusulası' || g.belgeTuru === 'Dekont')) K('Uyarı', 'Belge türü / KDV', d, g.belgeTuru + ' üzerinde KDV gösterilmez; ₺' + muhTutar(kdv) + ' KDV indirilecek olarak yazıldı.');
+    });
+    tahsilat.forEach(function(t){ cariKullan(t.musteriId, { tarih: t.tarih, tur: 'Tahsilat', no: t.belgeNo || '', cari: cariAdi(t.musteriId) }); });
+    odeme.forEach(function(o){ cariKullan(o.cariId, { tarih: o.tarih, tur: 'Ödeme', no: o.belgeNo || '', cari: cariAdi(o.cariId) }); });
+    // VKN / TCKN: dönemde belgesi olan her cari
+    Object.keys(cariKullanilan).forEach(function(id){
+      var c = mmCari(id); if (!c.id) return; var d = Object.assign({}, cariKullanilan[id], { cari: c.ad || '' });
+      var s = c.vergiNo ? vergiNoSorunu(c.vergiNo) : '';
+      if (!c.vergiNo){ if (!mmYurtDisi(c)) K('Hata', 'VKN / TCKN eksik', d, 'Cari kartında vergi no yok (ilk belgesi bu). e-Fatura, e-Defter ve mutabakat için gerekli.'); }
+      else if (s) K('Hata', 'VKN / TCKN geçersiz', d, s);
+      if (!c.vergiDairesi && c.vergiNo && String(c.vergiNo).replace(/\D/g, '').length === 10) K('Uyarı', 'Vergi dairesi eksik', d, 'Cari kartında vergi dairesi yok.');
+    });
+    // KDV: belgelerden çıkan ile muhasebe fişlerinden (391 / 191) çıkan aynı olmalı
+    aylar.forEach(function(a){
+      var b = kdvBel[a], k = kdvAy[a] || kdvBos;
+      var bH = toplamla(Object.keys(b.satis), function(o){ return b.satis[o].kdv; }) + toplamla(Object.keys(b.tevkifatli), function(o){ return b.tevkifatli[o].kdv - b.tevkifatli[o].tevkifat; });
+      var bI = toplamla(Object.keys(b.alis), function(o){ return b.alis[o].kdv; });
+      var d = { tarih: a + '-01', tur: 'KDV', no: '', cari: '' };
+      if (Math.abs(bH - k.H) >= 1) K('Uyarı', 'KDV belge / fiş farkı', d, muhAyAdi(a) + ' hesaplanan KDV: belgelerden ₺' + muhTutar(bH) + ', muhasebede (391) ₺' + muhTutar(k.H) + ' — fark ₺' + muhTutar(k.H - bH) + ' (elle fiş ya da sonradan değişen belge).');
+      if (Math.abs(bI - k.I) >= 1) K('Uyarı', 'KDV belge / fiş farkı', d, muhAyAdi(a) + ' indirilecek KDV: belgelerden ₺' + muhTutar(bI) + ', muhasebede (191) ₺' + muhTutar(k.I) + ' — fark ₺' + muhTutar(k.I - bI) + ' (elle fiş ya da sonradan değişen belge).');
+      // personeli olan ayda bordro
+      var aktif = (state.personel || []).filter(function(p){ return p.iseGiris && String(p.iseGiris).slice(0, 7) <= a && !personelAyrildi(p, a); }).length;
+      if (aktif && !bordrolar().some(function(x){ return x.ay === a; }) && a < todayISO().slice(0, 7)) K('Uyarı', 'Bordro yok', { tarih: muhAySonu(a), tur: 'Bordro', no: '', cari: '' }, muhAyAdi(a) + ': ' + aktif + ' personel kayıtlı, bordro özeti girilmemiş (maaş, SGK ve muhtasar deftere yazılmadı).');
+    });
+    // Kasa eksi bakiye (kasa hareketi eksik ya da tarihi yanlış)
+    hesaplar().filter(function(h){ return h.hesapTuru === 'Kasa'; }).forEach(function(h){
+      var b = Number(h.acilis) || 0, en = null;
+      hesapHareketleri(h.id).slice().sort(function(a, c){ return String(a.tarih || '').localeCompare(String(c.tarih || '')) || (c.tutar - a.tutar); }).forEach(function(x){ b += Number(x.tutar) || 0; if (ic(x.tarih) && b < -0.005 && (!en || b < en.b)) en = { b: b, t: x.tarih }; });
+      if (en) K('Uyarı', 'Kasa eksi bakiye', { tarih: en.t, tur: 'Kasa', no: '', cari: h.ad }, h.ad + ' kasası ' + kvTarihTR(en.t) + ' tarihinde ' + pbFmt(en.b, h.paraBirimi || 'EUR') + ' bakiyeye düştü: kasa girişi eksik ya da tarihi yanlış olabilir.');
+    });
+    // Ödenmemiş vergi / SGK (son günü geçmiş)
+    aylar.forEach(function(a){ VERGI_KALEMLER.forEach(function(v){
+      var t = v.ad === 'KDV' ? muhR2((kdvAy[a] || kdvBos).odenecek || 0) : vergiTahakkuk(v.ad, a), o = vergiKalemOdenen(v.ad, a), son = v.gun(a);
+      if (t - o > 0.5 && son < todayISO()) K('Uyarı', 'Ödenmemiş beyan', { tarih: a + '-01', tur: v.ad, no: '', cari: '' }, v.ad + ' ' + muhAyAdi(a) + ': tahakkuk ₺' + muhTutar(t) + ', ödenen ₺' + muhTutar(o) + ' — son gün ' + kvTarihTR(son) + ' geçti.');
+    }); });
+    var ONEM = { 'Hata': 0, 'Uyarı': 1, 'Bilgi': 2 };
+    kontrol.sort(function(a, b){ return (ONEM[a[1]] - ONEM[b[1]]) || String(a[0]).localeCompare(String(b[0])) || String(a[4]).localeCompare(String(b[4])); });
+
+    // ----- Sayfalar -----
+    var ay3 = function(t){ return ayAnahtari(t); };
+    if (sec('kdv')){
+      var ko = [];
+      aylar.forEach(function(a){
+        var b = kdvBel[a], k = kdvAy[a] || kdvBos, s = function(o){ return Object.keys(o).sort(function(x, y){ return Number(y) - Number(x); }); };
+        s(b.satis).forEach(function(o){ var x = b.satis[o]; ko.push([a, 'KDV-1 Teslim ve hizmetler', 'Satışlar %' + mmOranAd(o), Number(o), x.adet, muhR2(x.matrah), muhR2(x.kdv), '']); });
+        Object.keys(b.tevkifatli).sort().forEach(function(o){ var x = b.tevkifatli[o]; ko.push([a, 'KDV-1 Kısmi tevkifatlı işlemler', 'Tevkifat ' + o + ' (hesaplanana KDV − tevkifat girer)', '', x.adet, muhR2(x.matrah), muhR2(x.kdv), muhR2(x.tevkifat)]); });
+        Object.keys(b.istisnaKod).sort().forEach(function(o){ ko.push([a, 'KDV-1 İstisnalar', 'İstisna kodu ' + o, 0, '', muhR2(b.istisnaKod[o]), 0, '']); });
+        if (b.ihracKayitli.adet) ko.push([a, 'KDV-1 İhraç kayıtlı teslim (701)', 'Tecil edilen KDV', '', b.ihracKayitli.adet, muhR2(b.ihracKayitli.matrah), muhR2(b.ihracKayitli.kdv), '']);
+        s(b.alis).forEach(function(o){ var x = b.alis[o]; ko.push([a, 'KDV-1 İndirimler', 'Alış + gider + iade + kur farkı %' + mmOranAd(o), Number(o), x.adet, muhR2(x.matrah), muhR2(x.kdv), '']); });
+        if (b.kdv2.adet) ko.push([a, 'KDV-2 (sorumlu sıfatıyla)', 'Tevkifatlı alışlar — ödenecek KDV-2 = tevkif edilen', '', b.kdv2.adet, muhR2(b.kdv2.matrah), muhR2(b.kdv2.kdv), muhR2(b.kdv2.tevkifat)]);
+        var fis = muhKaynakFisi('kdv:' + a);
+        [['Hesaplanan KDV (391)', k.H], ['İndirilecek KDV (191)', k.I], ['Önceki dönemden devreden KDV (190)', k.devreden], ['Ödenecek KDV', k.odenecek], ['Sonraki döneme devreden KDV', k.sonrakiDevreden]]
+          .forEach(function(x){ ko.push([a, 'Sonuç (muhasebe fişlerinden)', x[0], '', '', '', muhR2(x[1]), '']); });
+        ko.push([a, 'Sonuç (muhasebe fişlerinden)', 'KDV mahsup fişi: ' + (fis ? 'var (' + (fis.no || '') + ')' : 'YOK — Dönem Sonu › KDV mahsubu'), '', '', '', '', '']);
+      });
+      sayfalar.push({ ad: 'KDV özeti', toplam: false, kolonlar: [{ ad: 'Dönem', g: 9 }, { ad: 'Bölüm', g: 30 }, { ad: 'Kalem', g: 48 }, { ad: 'KDV %', tip: 'oran', g: 7 }, { ad: 'Belge / satır', tip: 'sayi', g: 9 },
+        { ad: 'Matrah (₺)', tip: 'para', g: 16 }, { ad: 'KDV (₺)', tip: 'para', g: 15 }, { ad: 'Tevkif edilen (₺)', tip: 'para', g: 15 }], satirlar: ko });
+      var dk = [];
+      aylar.forEach(function(a){ kdvBel[a].liste.forEach(function(x){ dk.push([a, x.yon === 'S' ? 'Hesaplanan (satış)' : 'İndirilecek (alış / gider)', x.tarih, x.tur, x.no, x.cari && x.cari !== '-' ? x.cari : '', x.oran, x.matrah, x.kdv, x.not || '']); }); });
+      sayfalar.push({ ad: 'KDV belge dökümü', kolonlar: [{ ad: 'Dönem', g: 9 }, { ad: 'Yön', g: 24 }, { ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Belge', g: 30 }, { ad: 'Belge no', g: 18 }, { ad: 'Cari / açıklama', g: 34 },
+        { ad: 'KDV %', tip: 'oran', g: 7 }, { ad: 'Matrah (₺)', tip: 'para', g: 15 }, { ad: 'KDV (₺)', tip: 'para', g: 14 }, { ad: 'Not', g: 40 }], satirlar: dk });
+      var bb = [];
+      aylar.forEach(function(a){ var m = muhBabs(a, -Infinity); [['Alış (Ba)', m.ba], ['Satış (Bs)', m.bs]].forEach(function(y){ y[1].forEach(function(x){ bb.push([a, y[0], x.cari.ad || '?', x.cari.vergiNo || '', x.cari.vergiDairesi || '', x.adet, x.tutar, x.tutar >= m.limit ? 'Evet' : '']); }); }); });
+      sayfalar.push({ ad: 'Cari mutabakat (Ba-Bs)', kolonlar: [{ ad: 'Dönem', g: 9 }, { ad: 'Yön', g: 11 }, { ad: 'Unvan', g: 36 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'Vergi dairesi', g: 18 }, { ad: 'Belge sayısı', tip: 'sayi', g: 9 },
+        { ad: 'Tutar (₺, KDV hariç)', tip: 'para', g: 16 }, { ad: '₺' + fmt(Number(muhAyar().babsLimit) || 5000) + ' ve üstü', g: 12 }], satirlar: bb });
+    }
+    if (sec('fatura')){
+      // Satış faturaları (yalnız Kesildi: deftere ve KDV'ye giren; taslak / iptal Kontroller'de)
+      var so = {}; kesilen.forEach(function(f){ mmDagilim(mmBel(f)).forEach(function(d){ so[d.oran] = 1; }); });
+      var sk = mmOranKolonlari(so);
+      sayfalar.push({ ad: 'Satış faturaları', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Fatura no (program)', g: 15 }, { ad: 'Resmi fatura no', g: 18 }, { ad: 'ETTN', g: 20 }, { ad: 'Fatura tipi', g: 14 },
+        { ad: 'Müşteri', g: 32 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'Vergi dairesi', g: 16 }, { ad: 'Para birimi', g: 7 }, { ad: 'Kur', tip: 'kur', g: 9 },
+        { ad: 'Ara toplam (belge PB)', tip: 'para', g: 14, toplam: false }, { ad: 'KDV (belge PB)', tip: 'para', g: 12, toplam: false }, { ad: 'Genel toplam (belge PB)', tip: 'para', g: 14, toplam: false },
+        { ad: 'Matrah (₺)', tip: 'para', g: 15 }].concat(sk.k).concat([{ ad: 'KDV (₺)', tip: 'para', g: 14 }, { ad: 'Tevkifat oranı', g: 8 }, { ad: 'Tevkif edilen KDV (₺)', tip: 'para', g: 13 }, { ad: 'İstisna kodu', g: 8 },
+        { ad: 'Genel toplam (₺)', tip: 'para', g: 15 }, { ad: 'Vade', tip: 'tarih', g: 11 }, { ad: 'e-Belge durumu', g: 13 }, { ad: 'İrsaliye no', g: 14 }, { ad: 'Sipariş no', g: 12 }, { ad: 'Açıklama', g: 30 }]),
+        satirlar: kesilen.map(function(f){ var B = mmBel(f), kur = mmKur(f), c = mmCari(f.musteriId), dg = mmDagilim(B);
+          return [f.tarih, f.faturaNo || '', f.resmiFaturaNo || '', f.ettn || '', f.faturaTipi || 'Satış', c.ad || '', c.vergiNo || '', c.vergiDairesi || '', mmPB(f), mmPB(f) === 'TRY' ? 1 : muhR2x4(kur),
+            muhR2(B.araToplam), muhR2(B.kdvTutar), muhR2(B.genelToplam), muhR2((Number(B.araToplam) || 0) * kur)].concat(mmOranHucreleri(sk.l, dg, kur))
+            .concat([muhR2(toplamla(dg, function(d){ return muhR2(d.kdv * kur); })), Number(B.tevkifatTutar) ? f.tevkifatOrani || '' : '', muhR2((Number(B.tevkifatTutar) || 0) * kur) || '', dg.some(function(d){ return !d.oran; }) ? (f.istisnaKodu || '') : '',
+              muhR2((Number(B.genelToplam) || 0) * kur), f.vadeTarihi || '', f.eBelgeDurumu || 'Gönderilmedi', f.irsaliyeNolari || '', f.musteriSiparisNo || '', f.not_ || '']); }) });
+      var skl = [];
+      kesilen.forEach(function(f){ var kur = mmKur(f), isk = Number(f.iskontoOrani) || 0, serbest = !!f.serbest, pb = mmPB(f);
+        (f.kalemler || []).forEach(function(k, i){ var s = stokKart(k.stokId) || {};
+          var net = serbest ? Number(k.tutar) || 0 : (Number(k.tutar) || 0) * (1 - isk / 100), oran = k.kdvOrani != null && k.kdvOrani !== '' ? Number(k.kdvOrani) || 0 : Number(f.kdvOrani) || 0;
+          var kdv = serbest && k.kdv != null ? Number(k.kdv) || 0 : net * oran / 100;
+          skl.push([f.tarih, f.resmiFaturaNo || f.faturaNo || '', cariAdi(f.musteriId), i + 1, s.kod || '', k.ad || '', k.gtip || '', Number(k.miktar) || 0, k.birim || s.birim || '', Number(k.birimFiyat) || 0, serbest ? Number(k.iskonto) || 0 : isk,
+            oran, pb, muhR2(net), muhR2(kdv), muhR2(net * kur), muhR2(kdv * kur)]); }); });
+      sayfalar.push({ ad: 'Satış fatura kalemleri', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Fatura no', g: 18 }, { ad: 'Müşteri', g: 28 }, { ad: 'Sıra', tip: 'sayi', g: 5 }, { ad: 'Stok kodu', g: 12 }, { ad: 'Ürün / hizmet', g: 34 }, { ad: 'GTİP', g: 12 },
+        { ad: 'Miktar', tip: 'sayi', g: 10, toplam: false }, { ad: 'Birim', g: 7 }, { ad: 'Birim fiyat (belge PB)', tip: 'kur', g: 12 }, { ad: 'İskonto %', tip: 'oran', g: 8 }, { ad: 'KDV %', tip: 'oran', g: 7 }, { ad: 'Para birimi', g: 7 },
+        { ad: 'Tutar KDV hariç (belge PB)', tip: 'para', g: 14, toplam: false }, { ad: 'KDV (belge PB)', tip: 'para', g: 12, toplam: false }, { ad: 'Tutar KDV hariç (₺)', tip: 'para', g: 15 }, { ad: 'KDV (₺)', tip: 'para', g: 13 }], satirlar: skl });
+      // Alış faturaları
+      var ao = {}; alislar.forEach(function(f){ mmDagilim(mmBel(f)).forEach(function(d){ ao[d.oran] = 1; }); });
+      var ak = mmOranKolonlari(ao);
+      sayfalar.push({ ad: 'Alış faturaları', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Fatura no', g: 18 }, { ad: 'ETTN', g: 20 }, { ad: 'Fatura tipi', g: 13 }, { ad: 'Tedarikçi', g: 32 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'Vergi dairesi', g: 16 },
+        { ad: 'Gider türü', g: 20 }, { ad: 'Para birimi', g: 7 }, { ad: 'Kur', tip: 'kur', g: 9 }, { ad: 'Ara toplam (belge PB)', tip: 'para', g: 14, toplam: false }, { ad: 'KDV (belge PB)', tip: 'para', g: 12, toplam: false }, { ad: 'Genel toplam (belge PB)', tip: 'para', g: 14, toplam: false },
+        { ad: 'Matrah (₺)', tip: 'para', g: 15 }].concat(ak.k).concat([{ ad: 'KDV (₺)', tip: 'para', g: 14 }, { ad: 'Tevkifat oranı', g: 8 }, { ad: 'Tevkif edilen KDV — KDV-2 (₺)', tip: 'para', g: 14 }, { ad: 'Stopaj (₺)', tip: 'para', g: 12 },
+        { ad: 'Gümrük KDV (₺)', tip: 'para', g: 12 }, { ad: 'Gümrük beyanname no', g: 16 }, { ad: 'Genel toplam (₺)', tip: 'para', g: 15 }, { ad: 'Vade', tip: 'tarih', g: 11 }, { ad: 'Ödeme durumu', g: 11 }, { ad: 'İrsaliye no', g: 14 }, { ad: 'İlgili fatura (iade)', g: 14 }, { ad: 'Açıklama', g: 30 }]),
+        satirlar: alislar.map(function(f){ var B = mmBel(f), kur = mmKur(f), c = mmCari(f.tedarikciId), dg = mmDagilim(B), gt = Number(f.genelToplam) || 0, kalan = gt > 0 ? alisKalan(f) : 0;
+          var gTL = Number(f.gumrukKdvTL) > 0 ? Number(f.gumrukKdvTL) : (Number(f.gumrukKdv) > 0 ? Number(f.gumrukKdv) * muhKur(f.tarih, f.kur) : 0);
+          return [f.tarih, f.faturaNo || f.no || '', f.ettn || '', f.faturaTipi || 'Alış', c.ad || '', c.vergiNo || '', c.vergiDairesi || '', alisGiderTurleri(f).join(', '), mmPB(f), mmPB(f) === 'TRY' ? 1 : muhR2x4(kur),
+            muhR2(B.araToplam), muhR2(B.kdvTutar), muhR2(B.genelToplam), muhR2((Number(B.araToplam) || 0) * kur)].concat(mmOranHucreleri(ak.l, dg, kur))
+            .concat([muhR2(toplamla(dg, function(d){ return muhR2(d.kdv * kur); })), Number(B.tevkifatTutar) ? f.tevkifatOrani || '' : '', muhR2((Number(B.tevkifatTutar) || 0) * kur) || '', muhR2((Number(B.stopajTutar) || 0) * kur) || '',
+              muhR2(gTL) || '', f.gumrukBeyanNo || '', muhR2((Number(B.genelToplam) || 0) * kur), f.vadeTarihi || '', gt < 0 ? 'İade' : (kalan <= 0.01 ? 'Ödendi' : (kalan < gt - 0.01 ? 'Kısmi ödendi' : 'Ödenmedi')),
+              f.irsaliyeNolari || '', f.refFaturaNo || '', f.aciklama || '']); }) });
+      var akl = [];
+      alislar.forEach(function(f){ var kur = mmKur(f), pb = mmPB(f), s0 = (Number(f.genelToplam) || 0) < 0 ? -1 : 1;
+        (f.kalemler || []).forEach(function(k, i){ var s = stokKart(k.stokId) || {}, net = Number(k.tutar) || 0, oran = k.kdvOrani != null && k.kdvOrani !== '' ? Number(k.kdvOrani) || 0 : Number(f.kdvOrani) || 0, kdv = k.kdv != null ? Number(k.kdv) || 0 : net * oran / 100;
+          if (s0 < 0){ net = -Math.abs(net); kdv = -Math.abs(kdv); }
+          akl.push([f.tarih, f.faturaNo || f.no || '', cariAdi(f.tedarikciId), i + 1, s.kod || '', k.ad || '', k.giderTuru || f.giderTuru || '', Number(k.miktar) || 0, k.birim || s.birim || '', Number(k.birimFiyat) || 0, oran, pb, muhR2(net), muhR2(kdv), muhR2(net * kur), muhR2(kdv * kur)]); }); });
+      sayfalar.push({ ad: 'Alış fatura kalemleri', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Fatura no', g: 18 }, { ad: 'Tedarikçi', g: 28 }, { ad: 'Sıra', tip: 'sayi', g: 5 }, { ad: 'Stok kodu', g: 12 }, { ad: 'Kalem', g: 34 }, { ad: 'Gider türü', g: 18 },
+        { ad: 'Miktar', tip: 'sayi', g: 10, toplam: false }, { ad: 'Birim', g: 7 }, { ad: 'Birim fiyat (belge PB)', tip: 'kur', g: 12 }, { ad: 'KDV %', tip: 'oran', g: 7 }, { ad: 'Para birimi', g: 7 },
+        { ad: 'Tutar KDV hariç (belge PB)', tip: 'para', g: 14, toplam: false }, { ad: 'KDV (belge PB)', tip: 'para', g: 12, toplam: false }, { ad: 'Tutar KDV hariç (₺)', tip: 'para', g: 15 }, { ad: 'KDV (₺)', tip: 'para', g: 13 }], satirlar: akl });
+      if (iadeler.length) sayfalar.push({ ad: 'Satış iadeleri', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'İade no', g: 14 }, { ad: 'Müşterinin iade faturası', g: 18 }, { ad: 'Müşteri', g: 30 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'Neden', g: 24 },
+        { ad: 'Kur', tip: 'kur', g: 9 }, { ad: 'Matrah (₺)', tip: 'para', g: 14 }, { ad: 'KDV %', tip: 'oran', g: 7 }, { ad: 'KDV (₺)', tip: 'para', g: 13 }, { ad: 'Tevkifat (₺)', tip: 'para', g: 12 }, { ad: 'Toplam (₺)', tip: 'para', g: 14 }, { ad: 'Stok işlemi', g: 18 }, { ad: 'Açıklama', g: 30 }],
+        satirlar: iadeler.map(function(i){ var kur = muhKur(i.tarih, i.kur), c = mmCari(i.cariId || i.musteriId);
+          return [i.tarih, i.no || '', i.iadeFaturaNo || '', c.ad || '', c.vergiNo || '', i.neden || '', muhR2x4(kur), muhR2((Number(i.araToplam) || 0) * kur), Number(i.kdvOrani) || 0, muhR2((Number(i.kdvTutar) || 0) * kur), muhR2((Number(i.tevkifatTutar) || 0) * kur) || '', muhR2((Number(i.genelToplam) || 0) * kur), i.islem || '', i.not_ || '']; }) });
+      if (kurFarki.length) sayfalar.push({ ad: 'Kur farkı faturaları', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Belge no (program)', g: 15 }, { ad: 'Resmi fatura no', g: 18 }, { ad: 'Yön', g: 7 }, { ad: 'Cari', g: 30 }, { ad: 'VKN / TCKN', g: 13 },
+        { ad: 'Lehine', g: 12 }, { ad: 'Kim keser', g: 15 }, { ad: 'KDV %', tip: 'oran', g: 7 }, { ad: 'Matrah (₺)', tip: 'para', g: 14 }, { ad: 'KDV (₺)', tip: 'para', g: 13 }, { ad: 'Tutar KDV dahil (₺)', tip: 'para', g: 14 }, { ad: 'Durum', g: 11 }, { ad: 'ETTN', g: 20 }, { ad: 'Not', g: 26 }],
+        satirlar: kurFarki.map(function(r){ var c = mmCari(r.cariId); return [r.tarih, r.no || '', r.resmiNo || '', r.yon || '', c.ad || '', c.vergiNo || '', r.lehine || '', kfKimKeser(r), Number(r.oran) || 0, muhR2(r.matrah), muhR2(r.kdv), muhR2(r.tutar), r.durum || '', r.ettn || '', r.not_ || '']; }) });
+    }
+    if (sec('gider')){
+      var go = {}; giderler.forEach(function(g){ (Array.isArray(g.kdvDagilim) && g.kdvDagilim.length ? g.kdvDagilim : [{ oran: g.kdvOrani }]).forEach(function(d){ go[Number(d.oran) || 0] = 1; }); });
+      var gk = mmOranKolonlari(go);
+      sayfalar.push({ ad: 'Giderler', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Gider türü', g: 20 }, { ad: 'Belge türü', g: 14 }, { ad: 'Belge no', g: 16 }, { ad: 'Cari', g: 28 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'Açıklama', g: 30 },
+        { ad: 'Para birimi', g: 7 }, { ad: 'Kur', tip: 'kur', g: 9 }, { ad: 'Tutar KDV hariç (belge PB)', tip: 'para', g: 14, toplam: false }, { ad: 'KDV (belge PB)', tip: 'para', g: 12, toplam: false },
+        { ad: 'Matrah (₺)', tip: 'para', g: 14 }].concat(gk.k).concat([{ ad: 'KDV (₺)', tip: 'para', g: 13 }, { ad: 'Toplam (₺)', tip: 'para', g: 14 }, { ad: 'Ödeme durumu', g: 10 }, { ad: 'Ödeyen', g: 16 }, { ad: 'Kasa / banka', g: 18 }, { ad: 'Kapsadığı ay', tip: 'sayi', g: 8, toplam: false }]),
+        satirlar: giderler.map(function(g){ var c = g.cariId ? mmCari(g.cariId) : {}, yerel = belgePB(g) !== 'EUR' && g.belgeTutar != null, kur = yerel ? belgeKur(g) : muhKur(g.tarih, g.kur);
+          var mt = belgeTL(g, 'tutar', 'belgeTutar'), kd = belgeTL(g, 'kdvTutar', 'belgeKdv');
+          var dg = Array.isArray(g.kdvDagilim) && g.kdvDagilim.length ? g.kdvDagilim.map(function(d){ return { oran: Number(d.oran) || 0, matrah: Number(d.matrah) || 0, kdv: Number(d.kdv) || 0 }; }) : [{ oran: Number(g.kdvOrani) || 0, matrah: kur ? mt / kur : 0, kdv: kur ? kd / kur : 0 }];
+          return [g.tarih, g.tur || '', g.belgeTuru || '', g.belgeNo || '', c.ad || '', c.vergiNo || '', g.aciklama || '', yerel ? belgePB(g) : 'EUR', belgePB(g) === 'TRY' && yerel ? 1 : muhR2x4(kur),
+            muhR2(yerel ? g.belgeTutar : g.tutar), muhR2(yerel ? g.belgeKdv : g.kdvTutar), mt].concat(mmOranHucreleri(gk.l, dg, kur))
+            .concat([kd, muhR2(mt + kd), g.odemeDurumu || '', g.odeyenOrtak ? g.odeyenOrtak + ' (ortak)' : '', g.hesapId ? hesapAdi(g.hesapId) : '', Number(g.donemAy) > 1 ? Number(g.donemAy) : '']); }) });
+    }
+    if (sec('nakit')){
+      sayfalar.push({ ad: 'Tahsilatlar', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Müşteri', g: 30 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'Yöntem', g: 12 }, { ad: 'Kasa / banka', g: 18 }, { ad: 'Kapanan fatura', g: 18 }, { ad: 'Dekont / belge no', g: 16 },
+        { ad: 'Para birimi', g: 7 }, { ad: 'Tutar (belge PB)', tip: 'para', g: 14, toplam: false }, { ad: 'Kur', tip: 'kur', g: 9 }, { ad: 'Tutar (₺)', tip: 'para', g: 15 }, { ad: 'Not', g: 30 }],
+        satirlar: tahsilat.map(function(t){ var c = mmCari(t.musteriId), f = t.faturaId && state.faturalar.find(function(x){ return x.id === t.faturaId; }), yerel = belgePB(t) !== 'EUR' && t.belgeTutar != null;
+          return [t.tarih, c.ad || '', c.vergiNo || '', t.yontem || '', t.hesapId ? hesapAdi(t.hesapId) : '', f ? (f.resmiFaturaNo || f.faturaNo) : '', t.belgeNo || '', yerel ? belgePB(t) : 'EUR', muhR2(yerel ? t.belgeTutar : t.tutar), yerel ? muhR2x4(belgeKur(t)) : muhR2x4(muhKur(t.tarih, t.kur)), odemeTL(t), t.not_ || '']; }) });
+      sayfalar.push({ ad: 'Ödemeler', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Cari', g: 30 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'Yöntem', g: 12 }, { ad: 'Kasa / banka', g: 18 }, { ad: 'Ödeyen', g: 16 }, { ad: 'Kapanan alış faturası', g: 18 }, { ad: 'Dekont / belge no', g: 16 },
+        { ad: 'Para birimi', g: 7 }, { ad: 'Tutar (belge PB)', tip: 'para', g: 14, toplam: false }, { ad: 'Kur', tip: 'kur', g: 9 }, { ad: 'Tutar (₺)', tip: 'para', g: 15 }, { ad: 'Açıklama', g: 30 }],
+        satirlar: odeme.map(function(o){ var c = mmCari(o.cariId), f = o.alisFaturaId && (state.alisFaturalari || []).find(function(x){ return x.id === o.alisFaturaId; }), yerel = belgePB(o) !== 'EUR' && o.belgeTutar != null;
+          return [o.tarih, c.ad || '', c.vergiNo || '', o.yontem || '', o.hesapId ? hesapAdi(o.hesapId) : '', o.odeyenOrtak ? o.odeyenOrtak + ' (ortak)' : '', f ? (f.faturaNo || f.no) : '', o.belgeNo || '', yerel ? belgePB(o) : 'EUR', muhR2(yerel ? o.belgeTutar : o.tutar), yerel ? muhR2x4(belgeKur(o)) : muhR2x4(muhKur(o.tarih, o.kur)), odemeTL(o), o.aciklama || '']; }) });
+      // Kasa & banka: hesap başına dönem başı devir, dönem içi hareketler, yürüyen bakiye (hesabın para biriminde)
+      var hh = [];
+      hesaplar().slice().sort(function(a, b){ return String(a.ad || '').localeCompare(String(b.ad || ''), 'tr'); }).forEach(function(h){
+        var pb = h.paraBirimi || 'EUR', l = hesapHareketleri(h.id).slice().sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')) || (b.tutar - a.tutar); });
+        var devir = (Number(h.acilis) || 0) + toplamla(l.filter(function(x){ return String(x.tarih || '') < bas; }), function(x){ return x.tutar; });
+        var donem = l.filter(function(x){ return ic(x.tarih); }); if (!donem.length && Math.abs(devir) < 0.005) return;
+        var b = muhR2(devir); hh.push([h.ad, h.hesapTuru || '', pb, bas, 'Devir', 'Dönem başı bakiye', '', '', b]);
+        donem.forEach(function(x){ b = muhR2(b + (Number(x.tutar) || 0)); hh.push([h.ad, h.hesapTuru || '', pb, x.tarih, x.tur || '', x.aciklama || '', x.tutar > 0 ? muhR2(x.tutar) : '', x.tutar < 0 ? muhR2(-x.tutar) : '', b]); });
+        hh.push([h.ad, h.hesapTuru || '', pb, bit, 'Bakiye', 'Dönem sonu bakiye', '', '', b]);
+      });
+      sayfalar.push({ ad: 'Kasa ve banka', toplam: false, kolonlar: [{ ad: 'Hesap', g: 22 }, { ad: 'Tür', g: 9 }, { ad: 'Para birimi', g: 7 }, { ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'İşlem', g: 14 }, { ad: 'Açıklama', g: 46 },
+        { ad: 'Giriş (hesap PB)', tip: 'para', g: 15 }, { ad: 'Çıkış (hesap PB)', tip: 'para', g: 15 }, { ad: 'Bakiye (hesap PB)', tip: 'para', g: 15, toplam: false }], satirlar: hh });
+      var ACIK = ['Portföyde', 'Verildi', 'Bankaya verildi'];
+      var cekler = (state.cekSenet || []).filter(function(c){ return ic(c.duzenlemeTarihi) || ic(c.vade) || ic(c.durumTarihi) || (ACIK.indexOf(c.durum) > -1 && String(c.duzenlemeTarihi || c.vade || '') <= bit); })
+        .sort(function(a, b){ return String(a.vade || '').localeCompare(String(b.vade || '')); });
+      sayfalar.push({ ad: 'Çek ve senet', kolonlar: [{ ad: 'Tür', g: 7 }, { ad: 'Yön', g: 20 }, { ad: 'Cari', g: 28 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'Banka / şube', g: 18 }, { ad: 'Seri / çek no', g: 14 }, { ad: 'Düzenleme', tip: 'tarih', g: 11 },
+        { ad: 'Vade', tip: 'tarih', g: 11 }, { ad: 'Para birimi', g: 7 }, { ad: 'Tutar', tip: 'para', g: 14, toplam: false }, { ad: 'Tutar (₺)', tip: 'para', g: 14 }, { ad: 'Durum', g: 13 }, { ad: 'Durum tarihi', tip: 'tarih', g: 11 }, { ad: 'Kasa / banka', g: 16 }, { ad: 'Ciro edilen', g: 22 }, { ad: 'Not', g: 26 }],
+        satirlar: cekler.map(function(c){ var x = mmCari(c.cariId), pb = c.paraBirimi || 'TRY', t = c.duzenlemeTarihi || c.vade || todayISO();
+          return [c.tur || '', c.yon || '', x.ad || '', x.vergiNo || '', c.banka || '', c.seriNo || '', c.duzenlemeTarihi || '', c.vade || '', pb, muhR2(c.tutar), muhR2((Number(c.tutar) || 0) * pbKur(pb, t)), c.durum || '', c.durumTarihi || '', c.hesapId ? hesapAdi(c.hesapId) : '', c.ciroCariId ? cariAdi(c.ciroCariId) : '', c.not_ || '']; }) });
+    }
+    if (sec('personel')){
+      var bl = bordrolar().filter(function(b){ return b.ay && b.ay >= basAy && b.ay <= bitAy; }).sort(function(a, b){ return a.ay.localeCompare(b.ay); });
+      sayfalar.push({ ad: 'Bordro', kolonlar: [{ ad: 'Ay', g: 9 }, { ad: 'Personel', tip: 'sayi', g: 8, toplam: false }, { ad: 'Bordro / icmal no', g: 14 }, { ad: 'Brüt ücret', tip: 'para', g: 14 }, { ad: 'SGK işçi', tip: 'para', g: 12 }, { ad: 'İşsizlik işçi', tip: 'para', g: 12 },
+        { ad: 'Gelir vergisi', tip: 'para', g: 12 }, { ad: 'Damga vergisi', tip: 'para', g: 11 }, { ad: 'SGK işveren (teşvik düşülmüş)', tip: 'para', g: 14 }, { ad: 'İşsizlik işveren', tip: 'para', g: 12 }, { ad: 'Avans kesintisi', tip: 'para', g: 12 },
+        { ad: 'Diğer kesinti', tip: 'para', g: 11 }, { ad: 'Net ücret', tip: 'para', g: 14 }, { ad: 'SGK toplam', tip: 'para', g: 13 }, { ad: 'Gelir + damga v.', tip: 'para', g: 13 }, { ad: 'İşveren maliyeti', tip: 'para', g: 14 },
+        { ad: 'Maaş ödeme tarihi', tip: 'tarih', g: 11 }, { ad: 'Ödenen net', tip: 'para', g: 13 }, { ad: 'Ödeme hesabı', g: 16 }, { ad: 'Açıklama', g: 30 }],
+        satirlar: bl.map(function(b){ var h = bordroHesap(b), n = function(k){ return muhR2(b[k]); }, o = b.maasOdeme || {};
+          return [b.ay, Number(b.kisi) || '', b.belgeNo || '', n('brut'), n('sgkIsci'), n('issizIsci'), n('gv'), n('dv'), n('sgkIsveren'), n('issizIsveren'), n('avans'), n('digerKesinti'), h.net, h.sgk, h.vergi, h.maliyet, o.tarih || '', Number(o.tutar) ? muhR2(o.tutar) : '', o.hesapId ? hesapAdi(o.hesapId) : '', b.aciklama || '']; }) });
+      var kk = [];
+      bl.forEach(function(b){ (b.kisiler || []).forEach(function(x){ var n = function(k){ return Number(x[k]) ? muhR2(x[k]) : ''; };
+        kk.push([b.ay, x.ad || personelAdi(x.personelId), x.rol || '', Number(x.gun) || '', n('brut'), n('sgkIsci'), n('issizIsci'), n('matrah'), n('gv'), n('dv'), n('isvSgk'), n('isvIssiz'), n('destek'), n('net'), n('avans'), n('kalan'), Number(x.mesaiSaat) || '', n('mesaiNet'), n('maliyet')]); }); });
+      if (kk.length) sayfalar.push({ ad: 'Bordro kişi kişi', kolonlar: [{ ad: 'Ay', g: 9 }, { ad: 'Personel', g: 24 }, { ad: 'Görev', g: 14 }, { ad: 'Gün', tip: 'sayi', g: 5, toplam: false }, { ad: 'Brüt', tip: 'para', g: 13 }, { ad: 'SGK işçi', tip: 'para', g: 11 }, { ad: 'İşsizlik işçi', tip: 'para', g: 11 },
+        { ad: 'GV matrahı', tip: 'para', g: 13 }, { ad: 'Gelir vergisi', tip: 'para', g: 11 }, { ad: 'Damga vergisi', tip: 'para', g: 11 }, { ad: 'SGK işveren', tip: 'para', g: 12 }, { ad: 'İşsizlik işveren', tip: 'para', g: 12 }, { ad: 'Teşvik / destek', tip: 'para', g: 12 },
+        { ad: 'Net', tip: 'para', g: 13 }, { ad: 'Avans', tip: 'para', g: 11 }, { ad: 'Ödenecek', tip: 'para', g: 13 }, { ad: 'Fazla mesai (saat)', tip: 'sayi', g: 9, toplam: false }, { ad: 'Fazla mesai net', tip: 'para', g: 12 }, { ad: 'İşveren maliyeti', tip: 'para', g: 13 }], satirlar: kk });
+      var vs = [];
+      aylar.forEach(function(a){ VERGI_KALEMLER.forEach(function(v){
+        var t = v.ad === 'KDV' ? muhR2((kdvAy[a] || kdvBos).odenecek || 0) : vergiTahakkuk(v.ad, a), o = vergiKalemOdenen(v.ad, a); if (t < 0.005 && o < 0.005) return;
+        var son = v.gun(a), kalan = muhR2(t - o);
+        vs.push([v.ad === 'Geçici vergi' ? (Number(a.slice(5, 7)) / 3) + '. dönem ' + a.slice(0, 4) : a, v.ad, t, o, kalan, son, vergiKalemSonOdeme(v.ad, a), kalan <= 0.5 ? 'Ödendi' : (son < todayISO() ? 'Gecikmiş' : 'Bekliyor')]); }); });
+      sayfalar.push({ ad: 'Vergi ve SGK', kolonlar: [{ ad: 'Dönem', g: 14 }, { ad: 'Beyan / prim', g: 34 }, { ad: 'Tahakkuk — programın hesabı (₺)', tip: 'para', g: 16 }, { ad: 'Ödenen (₺)', tip: 'para', g: 14 }, { ad: 'Kalan (₺)', tip: 'para', g: 14 },
+        { ad: 'Son ödeme günü', tip: 'tarih', g: 11 }, { ad: 'Ödeme tarihi', tip: 'tarih', g: 11 }, { ad: 'Durum', g: 10 }], satirlar: vs });
+    }
+    if (sec('cari')){
+      // Dönem sonu bakiye: 120 / 128 / 320 alt hesapları (Cari Ekstre ile aynı kural; açılış / kapanış fişleri hariç), tek geçişte
+      var no = {}; state.musteriler.forEach(function(c){ var k = muhCariNo(c); (no[k] = no[k] || []).push(c); });
+      var bk = {};
+      muhTumFisler().forEach(function(f){
+        if (f.tarih > bit || /^(kapanis|acilis):/.test(String(f.kaynak || ''))) return;
+        f.satirlar.forEach(function(s){ var m = /^(120|128|320)\.([^.]+)/.exec(s.hesap || ''); if (!m) return;
+          var x = bk[m[2]] = bk[m[2]] || { devir: 0, b: 0, a: 0 }, b = Number(s.borc) || 0, a = Number(s.alacak) || 0;
+          if (f.tarih < bas) x.devir += b - a; else { x.b += b; x.a += a; } }); });
+      var cr = [];
+      state.musteriler.slice().sort(function(a, b){ return String(a.kod || a.ad || '').localeCompare(String(b.kod || b.ad || ''), 'tr'); }).forEach(function(c){
+        var k = muhCariNo(c), x = no[k] && no[k][0] === c ? bk[k] : null, kul = !!cariKullanilan[c.id];
+        if (!kul && !(x && (Math.abs(x.devir) >= 0.005 || x.b || x.a))) return;
+        var bak = x ? muhR2(x.devir + x.b - x.a) : 0, s = c.vergiNo ? vergiNoSorunu(c.vergiNo) : '';
+        cr.push([c.kod || '', c.unvan || c.ad || '', c.cariTipi || 'Müşteri', c.kisiTuru || '', c.vergiNo || '', c.vergiNo ? (s ? 'GEÇERSİZ: ' + s : 'geçerli') : (mmYurtDisi(c) ? 'yurt dışı' : 'EKSİK'), c.vergiDairesi || '',
+          [c.adres, c.ilce, c.sehir].filter(Boolean).join(', '), c.ulke || '', c.eFaturaMukellefi || '', c.eposta || c.faturaEposta || '', c.telefon || '', c.paraBirimi || 'EUR',
+          x ? muhR2(x.devir) : 0, x ? muhR2(x.b) : 0, x ? muhR2(x.a) : 0, bak, Math.abs(bak) < 0.005 ? '' : (bak > 0 ? 'B' : 'A'), no[k] && no[k].length > 1 ? 'Muhasebe alt hesap no\'su (' + k + ') ' + no[k].length + ' caride ortak: ' + no[k].map(function(y){ return y.ad; }).join(' / ') : '']); });
+      sayfalar.push({ ad: 'Cariler', kolonlar: [{ ad: 'Cari kodu', g: 10 }, { ad: 'Unvan', g: 34 }, { ad: 'Tür', g: 11 }, { ad: 'Kişi türü', g: 10 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'VKN kontrolü', g: 16 }, { ad: 'Vergi dairesi', g: 16 },
+        { ad: 'Adres', g: 40 }, { ad: 'Ülke', g: 9 }, { ad: 'e-Fatura mükellefi', g: 9 }, { ad: 'E-posta', g: 22 }, { ad: 'Telefon', g: 14 }, { ad: 'Çalışma PB', g: 7 },
+        { ad: 'Dönem başı bakiye (₺, B+ / A−)', tip: 'para', g: 15 }, { ad: 'Dönem borç (₺)', tip: 'para', g: 15 }, { ad: 'Dönem alacak (₺)', tip: 'para', g: 15 }, { ad: 'Dönem sonu bakiye (₺, B+ / A−)', tip: 'para', g: 15 }, { ad: 'B / A', g: 5 }, { ad: 'Not', g: 30 }], satirlar: cr });
+    }
+    if (sec('defter')){
+      var fis = muhTumFisler().filter(function(f){ return f.tarih >= bas && f.tarih <= bit; });
+      sayfalar.push(mmHazir('Yevmiye', muhYevmiyeSatirlari(fis), [8, 11, 10, 12, 12, 16, 11, 11, 30, 40, 14, 14, 12, 12, 16], ['sayi', 'tarih', '', '', '', '', 'tarih', '', '', '', 'para', 'para', 'para', 'para', '']));
+      sayfalar.push(mmHazir('Mizan', muhMizanSatirlari(muhMizanBaslangic(bit), bit), [12, 42, 8, 16, 16, 16, 16], ['', '', '', 'para', 'para', 'para', 'para']));
+      var y = Number(bit.slice(0, 4)), sk2 = muhSabitKiymetler();
+      if (sk2.length) sayfalar.push({ ad: 'Sabit kıymetler', kolonlar: [{ ad: 'Kıymet', g: 30 }, { ad: 'Hesap', g: 8 }, { ad: 'Alış tarihi', tip: 'tarih', g: 11 }, { ad: 'Bedel (₺)', tip: 'para', g: 15 }, { ad: 'Ömür (yıl)', tip: 'sayi', g: 7, toplam: false }, { ad: 'Yöntem', g: 16 },
+        { ad: 'Oran %', tip: 'oran', g: 7 }, { ad: 'Önceki yıllar birikmiş (₺)', tip: 'para', g: 15 }, { ad: y + ' amortismanı (₺)', tip: 'para', g: 15 }, { ad: y + ' sonu birikmiş (₺)', tip: 'para', g: 15 }, { ad: 'Net defter değeri (₺)', tip: 'para', g: 15 }, { ad: 'Satış tarihi', tip: 'tarih', g: 11 }, { ad: 'Not', g: 24 }],
+        satirlar: sk2.map(function(k){ var p = muhAmortismanPlani(k), bu = p.find(function(x){ return x.yil === y; }), on = p.filter(function(x){ return x.yil < y; }).pop(), omur = Math.max(1, Math.round(Number(k.omurYil) || 1));
+          var sonY = p.filter(function(x){ return x.yil <= y; }).pop(), birikmis = sonY ? sonY.birikmis : 0;
+          return [k.ad || '', k.hesap || '', k.alisTarihi || '', muhR2(k.bedel), omur, k.yontem || 'Normal', muhR2((k.yontem === 'Azalan bakiyeler' ? Math.min(2 / omur, 0.5) : 1 / omur) * 100), on ? on.birikmis : 0, bu ? bu.amortisman : 0, birikmis, muhR2((Number(k.bedel) || 0) - birikmis), k.satisTarihi || '', k.not_ || '']; }) });
+    }
+
+    // ----- Özet (ilk sayfa) ve Kontroller -----
+    var say = { Hata: 0, 'Uyarı': 0, Bilgi: 0 }; kontrol.forEach(function(r){ say[r[1]]++; });
+    var oz = [], P = function(v){ return { v: v, tip: 'para' }; }, S = function(v){ return { v: v, tip: 'sayi' }; };
+    var surum = (byId('surumYazi') || {}).textContent || '';
+    oz.push(['MALİ MÜŞAVİR VERİ SETİ']);
+    oz.push(['Firma', cfg.firmaAdi || '']);
+    oz.push(['VKN', cfg.firmaVergiNo || '', 'Vergi dairesi', cfg.firmaVergiDairesi || '']);
+    oz.push(['Dönem', kvTarihTR(bas) + ' – ' + kvTarihTR(bit), aylar.length === 1 ? muhAyAdi(basAy) : muhAyAdi(basAy) + ' – ' + muhAyAdi(bitAy)]);
+    oz.push(['Hazırlandı', kvTarihTR(todayISO()) + ' ' + new Date().toTimeString().slice(0, 5), 'Hazırlayan', aktifKullaniciAdi() || '']);
+    oz.push(['Program', 'OZerp ' + surum.replace(/^sürüm:\s*/, 'sürüm ')]);
+    oz.push(['Tutarlar', 'Türk lirası (₺, yasal defter). € / $ belgeler belgedeki kurla, kur yazılı değilse o günün TCMB kuruyla çevrildi; KDV Beyanı ekranıyla aynı hesap.']);
+    oz.push(['Kontroller', say.Hata + ' hata · ' + say['Uyarı'] + ' uyarı · ' + say.Bilgi + ' bilgi — ayrıntı "Kontroller" sayfasında (önce hatalar).']);
+    oz.push([]);
+    oz.push(['AYLIK ÖZET']);
+    var ozBas = ['Ay', 'Satış faturası', 'Satış matrahı (₺)', 'Hesaplanan KDV — 391 (₺)', 'Alış faturası', 'Alış matrahı (₺)', 'Gider fişi', 'Gider matrahı (₺)', 'İndirilecek KDV — 191 (₺)',
+      'Devreden KDV — 190 (₺)', 'Ödenecek KDV (₺)', 'Sonraki döneme devreden (₺)', 'KDV-2 (₺)', 'Tahsilat (₺)', 'Ödeme (₺)', 'e-Defter hazırlık kontrolü'];
+    oz.push(ozBas);
+    var T = ozBas.map(function(){ return 0; });
+    aylar.forEach(function(a){
+      var sf = kesilen.filter(function(f){ return ay3(f.tarih) === a; }), af = alislar.filter(function(f){ return ay3(f.tarih) === a; }), gf = giderler.filter(function(g){ return ay3(g.tarih) === a; });
+      var k = kdvAy[a] || kdvBos, kc = muhAyKontrolleri(a);
+      var r = [a, sf.length, muhR2(toplamla(sf, function(f){ return (Number(mmBel(f).araToplam) || 0) * mmKur(f); })), muhR2(k.H), af.length, muhR2(toplamla(af, function(f){ return (Number(mmBel(f).araToplam) || 0) * mmKur(f); })),
+        gf.length, muhR2(toplamla(gf, function(g){ return belgeTL(g, 'tutar', 'belgeTutar'); })), muhR2(k.I), muhR2(k.devreden), muhR2(k.odenecek), muhR2(k.sonrakiDevreden), muhR2(kdvBel[a].kdv2.tevkifat),
+        muhR2(toplamla(tahsilat.filter(function(t){ return ay3(t.tarih) === a; }), odemeTL)), muhR2(toplamla(odeme.filter(function(o){ return ay3(o.tarih) === a; }), odemeTL)),
+        kc.uyarilar.length ? kc.uyarilar.join(' · ') : (kc.fisler.length ? '✓ hazır' : 'hareket yok')];
+      r.forEach(function(v, i){ if (i && i < 15 && typeof v === 'number' && i !== 9 && i !== 11) T[i] += v; });
+      oz.push(r.map(function(v, i){ return i === 0 || i === 15 ? v : ([1, 4, 6].indexOf(i) > -1 ? S(v) : P(v)); }));
+    });
+    if (aylar.length > 1) oz.push(T.map(function(v, i){ return i === 0 ? 'TOPLAM' : (i === 15 || i === 9 || i === 11 ? '' : ([1, 4, 6].indexOf(i) > -1 ? S(v) : P(muhR2(v)))); }));
+    oz.push([]);
+    oz.push(['SAYFALAR']);
+    oz.push(['Sayfa', 'Satır', 'İçerik']);
+    var ACIKLAMA = {
+      'Kontroller': 'Programın bulduğu hata / uyarılar belge belge: taslak ya da resmi no\'suz fatura, VKN eksik / geçersiz, KDV hesabı tutmayan belge, mükerrer numara, belgesiz gider, belge ile muhasebe arasında KDV farkı, kasa eksi bakiye, ödenmemiş beyan',
+      'KDV özeti': 'Ay ay KDV-1 (oran başına teslimler, tevkifatlı işlemler, istisnalar, indirimler) ve KDV-2; hesaplanan / indirilecek / devreden / ödenecek (391 / 191 / 190)',
+      'KDV belge dökümü': 'KDV özetine giren her belge, oran başına bir satır',
+      'Cari mutabakat (Ba-Bs)': 'Cari başına aylık KDV hariç alış / satış toplamı (tüm cariler); son sütun Ba / Bs sınırı',
+      'Satış faturaları': 'Kesilmiş satış faturaları (taslak / iptal hariç): oran başına matrah ve KDV, tevkifat, istisna kodu, e-belge durumu',
+      'Satış fatura kalemleri': 'Kesilmiş faturaların satırları', 'Alış faturaları': 'Alış faturaları: oran başına matrah ve KDV, tevkifat (KDV-2), stopaj, gümrük KDV\'si, ödeme durumu',
+      'Alış fatura kalemleri': 'Kalemli girilen alış faturalarının satırları', 'Satış iadeleri': 'Muhasebeye işlenen satış iadeleri', 'Kur farkı faturaları': 'Dönemdeki kur farkı belgeleri (iptal hariç)',
+      'Giderler': 'Gider fişleri: belge türü / no, oran başına matrah ve KDV, ödeme bilgisi', 'Tahsilatlar': 'Müşterilerden tahsilatlar', 'Ödemeler': 'Tedarikçi / fasoncu ödemeleri',
+      'Kasa ve banka': 'Her kasa / banka hesabının dönem başı devri, hareketleri ve dönem sonu bakiyesi (hesabın para biriminde)', 'Çek ve senet': 'Dönemde düzenlenen, vadesi gelen ya da durumu değişen ve portföyde duran çek / senetler',
+      'Bordro': 'Aylık bordro icmali: brüt, kesintiler, işveren payı, net, ödeme', 'Bordro kişi kişi': 'Personel başına bordro satırları', 'Vergi ve SGK': 'KDV, KDV-2, muhtasar, SGK, geçici vergi: programın hesapladığı tahakkuk ve yapılan ödemeler',
+      'Cariler': 'Dönemde belgesi ya da bakiyesi olan cariler: VKN kontrolü, vergi dairesi, adres, dönem başı / sonu bakiye (120 / 320)', 'Yevmiye': 'Dönemin yevmiye maddeleri (₺)', 'Mizan': 'Dönem sonu itibarıyla devirli mizan (₺); süzgeçte "Seviye = Ana" ile ana hesaplar',
+      'Sabit kıymetler': 'Demirbaş / makine kartları ve VUK amortismanı'
+    };
+    var tum = [{ ad: 'Kontroller' }].concat(sayfalar);
+    tum.forEach(function(s){ oz.push([s.ad, S(s.ad === 'Kontroller' ? kontrol.length : (s.satirlar || []).length), ACIKLAMA[s.ad] || '']); });
+    var ozet = { ad: 'Özet', serbest: true, aoa: oz, genislik: [26, 16, 18, 18, 12, 16, 10, 16, 18, 16, 16, 18, 13, 15, 15, 60] };
+    var kontrolSayfa = { ad: 'Kontroller', toplam: false, kolonlar: [{ ad: 'Dönem', g: 9 }, { ad: 'Önem', g: 7 }, { ad: 'Konu', g: 22 }, { ad: 'Belge', g: 26 }, { ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Belge no', g: 18 }, { ad: 'Cari', g: 28 }, { ad: 'Açıklama', g: 90 }], satirlar: kontrol };
+    return { sayfalar: [ozet, kontrolSayfa].concat(sayfalar), say: say, dosya: 'mali-musavir-veri-seti-' + (basAy === bitAy ? basAy : basAy + '_' + bitAy) };
+    } finally { _muhPara = paraOnce; }
+  }
+  function muhR2x4(n){ return Math.round((Number(n) || 0) * 10000) / 10000; }
+  // Program içindeki hazır tablolar (yevmiye, mizan): ilk satır başlık; tipler sütun sütun. Mizanda toplam satırı yok (sınıf / grup / ana / alt satırlar
+  // üst üste toplanır; denklik sınıf satırlarından okunur)
+  function mmHazir(ad, rows, genislik, tipler){
+    return { ad: ad, kolonlar: (rows[0] || []).map(function(h, i){ return { ad: h, tip: tipler[i] || '', g: genislik[i] || 14, toplam: ad === 'Mizan' ? false : undefined }; }), satirlar: rows.slice(1) };
+  }
+
+  // ---------- Excel yazımı: tarih gerçek tarih, tutar sayı biçimli; başlıkta süzgeç; altta süzgece uyan ALTTOPLAM ----------
+  var MM_BICIM = { para: '#,##0.00', tarih: 'dd.mm.yyyy', sayi: 'General', kur: '#,##0.0000', oran: 'General' };
+  function mmSeri(t){
+    t = String(t == null ? '' : t).trim(); var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t) || (function(x){ return x ? [x[0], x[3], x[2], x[1]] : null; })(/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(t));
+    return m ? (Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000 : null;
+  }
+  function mmHarf(i){ var s = ''; i++; while (i > 0){ var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function mmHucre(v, tip){
+    if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return null;
+    if (tip === 'tarih'){ var z = mmSeri(v); return z == null ? { t: 's', v: String(v) } : { t: 'n', v: z, z: MM_BICIM.tarih }; }
+    if (typeof v === 'number') return { t: 'n', v: v, z: MM_BICIM[tip] || (tip === '' || tip == null ? undefined : MM_BICIM.para) };
+    return { t: 's', v: String(v) };
+  }
+  function mmSayfaYaz(s){
+    var ws = {}, maxC = 0, maxR = 0;
+    function yaz(r, c, h){ if (!h) return; if (h.z === undefined) delete h.z; ws[mmHarf(c) + (r + 1)] = h; if (c > maxC) maxC = c; if (r > maxR) maxR = r; }
+    if (s.serbest){
+      s.aoa.forEach(function(row, r){ (row || []).forEach(function(v, c){ var o = v && typeof v === 'object' ? v : { v: v, tip: typeof v === 'number' ? 'para' : '' }; yaz(r, c, mmHucre(o.v, o.tip)); }); });
+      ws['!cols'] = (s.genislik || []).map(function(w){ return { wch: w }; });
+    } else {
+      var kol = s.kolonlar, n = s.satirlar.length;
+      kol.forEach(function(k, c){ yaz(0, c, { t: 's', v: k.ad }); });
+      s.satirlar.forEach(function(row, r){ kol.forEach(function(k, c){ yaz(r + 1, c, mmHucre(row[c], k.tip || '')); }); });
+      maxC = Math.max(maxC, kol.length - 1);
+      if (n) ws['!autofilter'] = { ref: 'A1:' + mmHarf(kol.length - 1) + (n + 1) };
+      if (n && s.toplam !== false && kol.some(function(k){ return k.tip === 'para' && k.toplam !== false; })){
+        var tr = n + 2, etiket = false; // bir boş satır, sonra toplam
+        kol.forEach(function(k, c){
+          if (k.tip === 'para' && k.toplam !== false){
+            var t = 0; s.satirlar.forEach(function(row){ var v = row[c]; if (typeof v === 'number' && isFinite(v)) t += v; });
+            yaz(tr, c, { t: 'n', v: muhR2(t), f: 'SUBTOTAL(9,' + mmHarf(c) + '2:' + mmHarf(c) + (n + 1) + ')', z: MM_BICIM.para });
+          } else if (!etiket){ etiket = true; yaz(tr, c, { t: 's', v: 'TOPLAM (süzgece uyan satırlar)' }); }
+        });
+      }
+      ws['!cols'] = kol.map(function(k){ return { wch: k.g || 14 }; });
+      if (!n) yaz(1, 0, { t: 's', v: 'Bu dönemde kayıt yok.' });
+    }
+    ws['!ref'] = 'A1:' + mmHarf(Math.max(0, maxC)) + (Math.max(0, maxR) + 1);
+    return ws;
+  }
+  function mmExcelIndir(veri){
+    return excelKutuphanesi().then(function(X){
+      var wb = X.utils.book_new(), adlar = {};
+      veri.sayfalar.forEach(function(s){ var ad = String(s.ad).replace(/[\\\/?*\[\]:]/g, '-').slice(0, 31), i = 2; while (adlar[ad]) ad = ad.slice(0, 28) + ' ' + (i++); adlar[ad] = 1; X.utils.book_append_sheet(wb, mmSayfaYaz(s), ad); });
+      wb.Props = { Title: 'Mali müşavir veri seti', Author: 'OZerp', CreatedDate: new Date() };
+      var out = X.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+      return dosyaIndir(veri.dosya + '.xlsx', new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    }, function(){
+      // internet yoksa: bütün sayfalar tek CSV'de alt alta (ondalık virgül, tarih GG.AA.YYYY)
+      toast('Excel kütüphanesi yüklenemedi (internet?), CSV olarak indiriliyor.', true);
+      var rows = [], hv = function(v, tip){ if (v && typeof v === 'object'){ tip = v.tip; v = v.v; } if (v == null) return ''; if (tip === 'tarih' && /^\d{4}-\d{2}-\d{2}/.test(String(v))) return kvTarihTR(String(v)); return typeof v === 'number' ? String(muhR2x4(v)).replace('.', ',') : v; };
+      veri.sayfalar.forEach(function(s, i){ if (i) rows.push([]); rows.push(['### ' + s.ad]);
+        if (s.serbest) s.aoa.forEach(function(r){ rows.push((r || []).map(function(v){ return hv(v); })); });
+        else { rows.push(s.kolonlar.map(function(k){ return k.ad; })); s.satirlar.forEach(function(r){ rows.push(s.kolonlar.map(function(k, c){ return hv(r[c], k.tip); })); }); } });
+      disaAktarCSV(veri.dosya + '.csv', rows);
+    });
+  }
+  // ---------- Pencere: dönem + içerik seçimi ----------
+  function mmVarsayilanAy(){ var b = todayISO(); return Number(b.slice(8, 10)) <= 28 ? muhAyEkle(b.slice(0, 7), -1) : b.slice(0, 7); }
+  function mmVeriSetiAc(ay){
+    var b0 = /^\d{4}-\d{2}$/.test(ay || '') ? ay : mmVarsayilanAy(), bu = todayISO().slice(0, 7);
+    var ceyrek = function(a){ var m = Number(a.slice(5, 7)), q0 = m - (m - 1) % 3; return a.slice(0, 4) + '-' + String(q0).padStart(2, '0'); };
+    var gceyrek = muhAyEkle(ceyrek(bu), -3), y = Number(bu.slice(0, 4));
+    var hizli = [['Geçen ay', muhAyEkle(bu, -1), muhAyEkle(bu, -1)], ['Bu ay', bu, bu], ['Geçen çeyrek', gceyrek, muhAyEkle(gceyrek, 2)], ['Bu yıl', y + '-01', bu], ['Geçen yıl', (y - 1) + '-01', (y - 1) + '-12']];
+    var m = modalAc({ title: 'Mali müşavir veri seti', genislik: 'orta', kaydetEtiket: '⇩ Excel indir',
+      html: '<div class="helper" style="margin:0 0 12px">Seçtiğiniz dönemin bütün muhasebe verisi <b>tek Excel dosyasında</b>, her konu ayrı sayfada: özet, <b>kontroller</b> (taslak / resmi no\'suz fatura, VKN hatası, KDV hesabı tutmayan belge, mükerrer numara, belgesiz gider…), KDV özeti ve belge dökümü, satış / alış faturaları, giderler, tahsilat / ödeme, kasa-banka, bordro, vergi-SGK, cariler, yevmiye ve mizan. Tutarlar ₺; rakamlar KDV Beyanı, Mizan ve Defterler ekranlarıyla aynıdır. Her sayfada süzgeç ve süzgece uyan toplam satırı vardır.</div>' +
+        '<div class="grid2"><div class="field"><label>Başlangıç ayı</label><input type="month" id="mmBas" value="' + b0 + '"></div><div class="field"><label>Bitiş ayı</label><input type="month" id="mmBit" value="' + b0 + '"></div></div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px">' + hizli.map(function(h, i){ return '<button type="button" class="btn secondary small" data-mmhizli="' + i + '">' + h[0] + '</button>'; }).join('') + '</div>' +
+        '<div class="field"><label>İçerik</label>' + MM_GRUPLAR.map(function(g){ return '<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px 0;cursor:pointer"><input type="checkbox" data-mmgrup="' + g.k + '" checked style="margin-top:3px"><span><b>' + esc(g.ad) + '</b> <span class="muted">— ' + esc(g.alt) + '</span></span></label>'; }).join('') +
+        '<div class="muted" style="font-size:12px;margin-top:4px">Özet ve Kontroller sayfaları her zaman eklenir.</div></div>' +
+        '<div id="mmOnizleme" class="helper" style="margin-top:6px"></div>',
+      onOpen: function(el){
+        function onizle(){
+          var a = byId('mmBas').value, z = byId('mmBit').value, o = byId('mmOnizleme'); if (!o) return;
+          if (!a || !z || a > z){ o.innerHTML = '<span class="neg">Başlangıç ayı bitişten sonra olamaz.</span>'; return; }
+          var bs = a + '-01', bt = muhAySonu(z), ic2 = function(t){ t = String(t || '').slice(0, 10); return t >= bs && t <= bt; };
+          var n = function(l){ return (l || []).filter(function(x){ return ic2(x.tarih); }).length; };
+          var ay = mmAylar(a, z).length;
+          o.innerHTML = '<b>' + (ay === 1 ? muhAyAdi(a) : muhAyAdi(a) + ' – ' + muhAyAdi(z) + ' (' + ay + ' ay)') + ':</b> ' +
+            state.faturalar.filter(function(f){ return f.durum === 'Kesildi' && ic2(f.tarih); }).length + ' satış faturası, ' + n(state.alisFaturalari) + ' alış faturası, ' + n(state.giderler) + ' gider, ' +
+            n(state.tahsilatlar) + ' tahsilat, ' + n(state.odemeler) + ' ödeme' + (ay > 12 ? '<br><span class="neg">Uzun dönem: dosya büyük olabilir, hazırlanması biraz sürebilir.</span>' : '');
+        }
+        el.addEventListener('change', function(e){ if (e.target.id === 'mmBas' || e.target.id === 'mmBit') onizle(); });
+        el.addEventListener('click', function(e){ var h = e.target.closest('[data-mmhizli]'); if (!h) return; var x = hizli[Number(h.dataset.mmhizli)]; byId('mmBas').value = x[1]; byId('mmBit').value = x[2]; onizle(); });
+        onizle();
+      },
+      onSave: function(el){
+        var a = byId('mmBas').value, z = byId('mmBit').value;
+        if (!a || !z){ toast('Başlangıç ve bitiş ayını seçin.', true); return false; }
+        if (a > z){ toast('Başlangıç ayı bitişten sonra olamaz.', true); return false; }
+        if (mmAylar(a, z).length > 60){ toast('En fazla 60 ay seçilebilir.', true); return false; }
+        var secim = {}; el.querySelectorAll('[data-mmgrup]').forEach(function(c){ secim[c.dataset.mmgrup] = c.checked; });
+        toast('Veri seti hazırlanıyor…');
+        setTimeout(function(){
+          var v;
+          try { v = mmVeriSetiHazirla(a, z, secim); }
+          catch(e){ console.error(e); toast('Veri seti hazırlanamadı: ' + (e && e.message || e), true); return; }
+          Promise.resolve(mmExcelIndir(v)).then(function(){ toast('✓ ' + v.dosya + ' indirildi · ' + v.say.Hata + ' hata, ' + v.say['Uyarı'] + ' uyarı (Kontroller sayfası)', v.say.Hata > 0); },
+            function(e){ toast('İndirilemedi: ' + (e && e.message || e), true); });
+        }, 30);
+      } });
+    return m;
+  }
+  document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-mmveriseti]'); if (b){ e.preventDefault(); mmVeriSetiAc(b.dataset.mmveriseti); } });
 
   // ---------- UBL-TR 1.2 XML taslağı ----------
   function xmlEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]; }); }
@@ -21899,6 +22394,9 @@ Dikkat edilmesi gereken 2 nokta:
     if (!host.dataset.kuruldu){
       host.dataset.kuruldu = '1';
       host.innerHTML =
+        '<div class="block"><div class="block-head"><h3>Mali müşavire veri seti</h3></div><div class="block-body">'+ // r432
+          '<button class="btn small" data-mmveriseti="">⇩ Mali müşavir veri seti (Excel)</button>'+
+          '<div class="helper">Seçtiğiniz ayın (ya da ayların) KDV özeti, satış / alış faturaları, giderler, tahsilat / ödeme, kasa-banka, bordro, vergi-SGK, cariler, yevmiye ve mizanı tek Excel dosyasında; ilk sayfalarda özet ve programın bulduğu hatalar / uyarılar. Mali müşavirinize e-postayla gönderebilirsiniz.</div></div></div>'+
         '<div class="block"><div class="block-head"><h3>Yedek</h3></div><div class="block-body"><div id="yedekBilgi" class="helper" style="margin:0 0 10px"></div>'+
           '<button class="btn small" id="yedekIndirBtn">⇩ Tüm veriyi indir (JSON)</button> <button class="btn secondary small" id="yedekCsvBtn">⇩ Stok + cari listesi (CSV)</button>'+
           '<div class="helper">Yedek, bu uygulamadaki tüm kayıtları tek dosyada içerir. Haftada bir indirip güvenli bir yerde saklayın.</div></div></div>'+
@@ -24783,21 +25281,22 @@ Dikkat edilmesi gereken 2 nokta:
       muhSistemFisiYaz('kdv:' + ay, muhAySonu(ay), 'Dönem sonu', aciklama, satir);
     });
   }
-  function muhBabs(ay){
-    var limit = Number(muhAyar().babsLimit) || 5000, ba = {}, bs = {};
+  // r432: sinir verilirse o tutardan küçükler de listelenir (mali müşavir veri setinde tüm cariler, -Infinity); dönen limit yine ayardaki sınır
+  function muhBabs(ay, sinir){
+    var limit = Number(muhAyar().babsLimit) || 5000, alt = sinir != null ? sinir : limit, ba = {}, bs = {};
     function ekle(m, cariId, tutar){ if (!cariId) return; var x = m[cariId] = m[cariId] || { adet: 0, tutar: 0 }; x.adet++; x.tutar += tutar; }
     state.faturalar.filter(function(f){ return f.durum === 'Kesildi' && ayAnahtari(f.tarih) === ay; }).forEach(function(f){ ekle(bs, f.musteriId, belgeTL(f, 'araToplam', 'araToplam')); });
     (state.alisFaturalari || []).filter(function(f){ return ayAnahtari(f.tarih) === ay; }).forEach(function(f){ ekle(ba, f.tedarikciId, belgeTL(f, 'araToplam', 'araToplam')); });
     (state.giderler || []).filter(function(g){ return g.cariId && ayAnahtari(g.tarih) === ay; }).forEach(function(g){ ekle(ba, g.cariId, belgeTL(g, 'tutar', 'belgeTutar')); });
     (state.satisIadeleri || []).filter(function(i){ return Number(i.araToplam) > 0 && ayAnahtari(i.tarih) === ay; }).forEach(function(i){ ekle(ba, i.cariId, (Number(i.araToplam) || 0) * muhKur(i.tarih, i.kur)); });
-    function liste(m){ return Object.keys(m).filter(function(id){ return m[id].tutar >= limit; }).map(function(id){ var c = state.musteriler.find(function(x){ return x.id === id; }) || {}; return { cari: c, adet: m[id].adet, tutar: Math.floor(m[id].tutar) }; }).sort(function(a, b){ return b.tutar - a.tutar; }); }
+    function liste(m){ return Object.keys(m).filter(function(id){ return m[id].tutar >= alt; }).map(function(id){ var c = state.musteriler.find(function(x){ return x.id === id; }) || {}; return { cari: c, adet: m[id].adet, tutar: Math.floor(m[id].tutar) }; }).sort(function(a, b){ return b.tutar - a.tutar; }); }
     return { ba: liste(ba), bs: liste(bs), limit: limit };
   }
   var _muhKdvAy = null;
   EK_RENDER.kdvbeyan = function(){
     if (!_muhKdvAy){ var b = todayISO(); _muhKdvAy = Number(b.slice(8, 10)) <= 28 ? muhAyEkle(b.slice(0, 7), -1) : b.slice(0, 7); }
     var ay = _muhKdvAy;
-    var bar = muhUstBar('kdvbeyan', '<label style="margin:0">Beyan dönemi</label><input type="month" data-muhkdvay="1" value="' + ay + '">', '<button class="btn secondary small" data-muhbabsexcel="1">⇩ Cari mutabakat (Excel)</button>');
+    var bar = muhUstBar('kdvbeyan', '<label style="margin:0">Beyan dönemi</label><input type="month" data-muhkdvay="1" value="' + ay + '">', '<button class="btn small" data-mmveriseti="' + ay + '" title="Bu ayın bütün muhasebe verisi tek Excel\'de (dönem değiştirilebilir)">⇩ Mali müşavir veri seti</button><button class="btn secondary small" data-muhbabsexcel="1">⇩ Cari mutabakat (Excel)</button>');
     var k = muhKdvDonem(ay), d = muhKdvBelgeleri(ay), fis = muhKaynakFisi('kdv:' + ay), sonGun = muhAyEkle(ay, 1) + '-28';
     var bb = muhBabs(ay);
     function oranTablo(m, baslik){
@@ -25385,7 +25884,7 @@ Dikkat edilmesi gereken 2 nokta:
     if (!_muhEdYil) _muhEdYil = todayISO().slice(0, 4);
     var yil = _muhEdYil, durum = muhEdefterDurum(), bugun = todayISO();
     var bar = muhUstBar('edefter', '<label style="margin:0">Yıl</label><select data-muhedyil="1">' + [Number(yil) - 1, Number(yil), Number(yil) + 1].map(function(y){ return '<option' + (String(y) === yil ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>',
-      '<button class="btn secondary small" data-muhedexcel="yevmiye">⇩ Yevmiye (Excel)</button><button class="btn secondary small" data-muhedexcel="kebir">⇩ Büyük defter</button><button class="btn secondary small" data-muhedexcel="mizan">⇩ Mizan</button><button class="btn secondary small" data-muhedexcel="aktarim">⇩ Fiş aktarım (Luca vb.)</button>');
+      '<button class="btn small" data-mmveriseti="" title="Dönemin bütün muhasebe verisi tek Excel\'de: kontroller, KDV, faturalar, yevmiye, mizan…">⇩ Mali müşavir veri seti</button><button class="btn secondary small" data-muhedexcel="yevmiye">⇩ Yevmiye (Excel)</button><button class="btn secondary small" data-muhedexcel="kebir">⇩ Büyük defter</button><button class="btn secondary small" data-muhedexcel="mizan">⇩ Mizan</button><button class="btn secondary small" data-muhedexcel="aktarim">⇩ Fiş aktarım (Luca vb.)</button>');
     var satirlar = '', yon = aktifRol() === 'Yönetici' || aktifRol() === 'Muhasebe', tum = muhTumFisler(), ilkAy = tum.length ? tum[0].tarih.slice(0, 7) : '9999';
     for (var i = 1; i <= 12; i++){
       var ay = yil + '-' + String(i).padStart(2, '0'), k = muhAyKontrolleri(ay), d = durum[ay], son = muhBeratSonGun(ay);
