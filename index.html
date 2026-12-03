@@ -1092,6 +1092,7 @@
   .kv-urun-tablo td:first-child { min-width:180px; }
   @media (max-width:560px){ .kv-s-deger { flex-basis:160px; } .kv-s-deger input, .kv-s-deger select { width:100px; flex-basis:100px; } }
   tr[data-kvhesap] { cursor:pointer; }
+  tr[data-vergidetay] { cursor:pointer; } /* r431: Vergi & SGK Ödemeleri › satıra tıklayınca hesap dökümü */
   tr[data-kvhesap]:hover td { background:var(--surface-alt); }
   tr.kv-toplam td { border-top:2px solid var(--border); }
   .kv-dokum-bol { border-bottom:1px solid var(--border); }
@@ -2260,7 +2261,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-03-r429</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-03-r431</div>
     </div>
   </nav>
   <main>
@@ -17772,13 +17773,15 @@ Dikkat edilmesi gereken 2 nokta:
   // Ödeme kaydı (tanimKayitlari, tur 'vergiOdeme', ₺): 360 (KDV, muhtasar) / 361 (SGK) / 193 (geçici vergi) B — kasa / banka A.
   // r430: son gün hafta sonuna / resmî tatile denk gelirse ilk iş gününe kayar (Takvim ve Beyan rehberiyle aynı: takvimIsGunu);
   // önceden bu sayfa, Onay listesi ve Uyarılar kaydırmadan gösteriyordu (ör. Kasım muhtasarı 26.12.2026 Cumartesi → 28.12.2026 Pazartesi).
+  // r431: ham = kanundaki gün (kaydırmasız), kural = yazıyla (hesap dökümünde gösterilir); gun = ilk iş gününe kaydırılmış son gün
   var VERGI_KALEMLER = [
-    { ad: 'KDV', hesap: '360', gun: function(ay){ return takvimIsGunu(muhAyEkle(ay, 1) + '-28'); } },
-    { ad: 'KDV-2 (tevkifat)', hesap: '360', gun: function(ay){ return takvimIsGunu(muhAyEkle(ay, 1) + '-28'); } },
-    { ad: 'Muhtasar (gelir + damga v., stopaj)', hesap: '360', gun: function(ay){ return takvimIsGunu(muhAyEkle(ay, 1) + '-26'); } },
-    { ad: 'SGK primleri', hesap: '361', gun: function(ay){ return takvimIsGunu(muhAySonu(muhAyEkle(ay, 1))); } },
-    { ad: 'Geçici vergi', hesap: '193', gun: function(ay){ return takvimIsGunu(muhAyEkle(ay, 2) + '-17'); } }
+    { ad: 'KDV', hesap: '360', kural: 'dönemi izleyen ayın 28\'i', ham: function(ay){ return muhAyEkle(ay, 1) + '-28'; } },
+    { ad: 'KDV-2 (tevkifat)', hesap: '360', kural: 'dönemi izleyen ayın 28\'i', ham: function(ay){ return muhAyEkle(ay, 1) + '-28'; } },
+    { ad: 'Muhtasar (gelir + damga v., stopaj)', hesap: '360', kural: 'dönemi izleyen ayın 26\'sı', ham: function(ay){ return muhAyEkle(ay, 1) + '-26'; } },
+    { ad: 'SGK primleri', hesap: '361', kural: 'dönemi izleyen ayın son günü', ham: function(ay){ return muhAySonu(muhAyEkle(ay, 1)); } },
+    { ad: 'Geçici vergi', hesap: '193', kural: 'dönemi izleyen ikinci ayın 17\'si', ham: function(ay){ return muhAyEkle(ay, 2) + '-17'; } }
   ];
+  VERGI_KALEMLER.forEach(function(k){ k.gun = function(ay){ return takvimIsGunu(k.ham(ay)); }; });
   // r430 (kullanıcı: "maaşı verdik, vergi ne zaman verilecek, o da mı o ay? doğrusu nasıl olmalı o şekilde yap"): bordro iş yapılan ayın
   // gideridir (tahakkuk, ay sonu), para ise üç ayrı günde çıkar: net maaş maaş gününde (Şirket bilgileri), muhtasar (gelir + damga v.)
   // ertesi ayın 26'sında, SGK primi ertesi ayın son gününde (hafta sonu / tatilse ilk iş günü). Bordro Özeti satırı ve Özet › Gider
@@ -17819,10 +17822,15 @@ Dikkat edilmesi gereken 2 nokta:
   // ve o dönemin satış faturaları "resmî değil" diye sevke çevrilmek üzere listeleniyordu. Geri alındı: Virgo Hidrolik biziz; bütün yükümlülükler her ay görünür.
   function vergiOdemeleri(){ return (state.tanimKayitlari||[]).filter(function(t){ return t.tur === 'vergiOdeme'; }); }
   function vergiDonemAdi(v){ return v.kalem === 'Geçici vergi' ? (Number(String(v.donem).slice(5, 7)) / 3) + '. dönem ' + String(v.donem).slice(0, 4) : muhAyAdi(v.donem || '0000-01'); }
-  function vergiStopaj(ay){
-    return muhR2(toplamla((state.alisFaturalari||[]).filter(function(f){ return ayAnahtari(f.tarih) === ay; }), function(f){
-      var B = f.belgeTutar || f; if (!Number(B.stopajTutar)) return 0; var r = muhCv(f)(B.stopajTutar); return r.tl != null ? r.tl : r.eur * muhKur(f.tarih, f.kur); }));
+  // r431: stopajlı alış faturaları belge belge (₺); vergiStopaj bunların toplamı (hesap aynı)
+  function vergiStopajListe(ay){
+    var l = [];
+    (state.alisFaturalari||[]).filter(function(f){ return ayAnahtari(f.tarih) === ay; }).forEach(function(f){
+      var B = f.belgeTutar || f; if (!Number(B.stopajTutar)) return; var r = muhCv(f)(B.stopajTutar);
+      l.push({ f: f, tl: r.tl != null ? r.tl : r.eur * muhKur(f.tarih, f.kur) }); });
+    return l;
   }
+  function vergiStopaj(ay){ return muhR2(toplamla(vergiStopajListe(ay), function(x){ return x.tl; })); }
   function vergiGecici(ay){
     var yil = ay.slice(0, 4), A = muhAyar(), G = muhGelirTablosu(yil + '-01-01', muhAySonu(ay));
     var top = Math.max(0, G.donemKar) * (Number(A.kvOrani) || 0) / 100, once = 0;
@@ -17910,11 +17918,12 @@ Dikkat edilmesi gereken 2 nokta:
     var l = vergiBorclari(), bugun = todayISO();
     var uyari = [];
     l.filter(function(x){ return x.kalem === 'KDV'; }).forEach(function(x){ if (!muhKaynakFisi('kdv:' + x.ay)) uyari.push(muhAyAdi(x.ay)); });
-    return '<div class="block"><div class="block-head"><h3>Borçlar (son 12 ay) ' + infoIco('Tutarlar programdaki kayıtlardan hesaplanır: KDV, KDV Beyanı sayfasındaki ödenecek KDV; muhtasar, bordro özetindeki gelir + damga vergisi ile alış faturalarındaki stopaj; SGK, bordro özetindeki işçi + işveren payı; geçici vergi, yıl başından dönem sonuna kadarki kâr × kurumlar vergisi oranı eksi önceki dönemler (tahmini: kanunen kabul edilmeyen giderler ve istisnalar hesaba girmez). Müşavirin tahakkuk fişindeki tutar esastır; ödeme formunda o tutarı yazın. Son gün hafta sonuna denk gelirse ilk iş gününe kayar.') + '</h3></div><div class="block-body tablewrap">' +
-      (l.length ? '<table><thead><tr><th>Beyan</th><th>Dönem</th><th>Son ödeme</th><th class="num">Borç</th><th class="num">Ödenen</th><th class="num">Kalan</th><th></th></tr></thead><tbody>' +
+    return '<div class="block"><div class="block-head"><h3>Borçlar (son 12 ay) ' + infoIco('Tutarlar programdaki kayıtlardan hesaplanır: KDV, KDV Beyanı sayfasındaki ödenecek KDV; muhtasar, bordro özetindeki gelir + damga vergisi ile alış faturalarındaki stopaj; SGK, bordro özetindeki işçi + işveren payı; geçici vergi, yıl başından dönem sonuna kadarki kâr × kurumlar vergisi oranı eksi önceki dönemler (tahmini: kanunen kabul edilmeyen giderler ve istisnalar hesaba girmez). Müşavirin tahakkuk fişindeki tutar esastır; ödeme formunda o tutarı yazın. Son gün hafta sonuna denk gelirse ilk iş gününe kayar. Satıra tıklayınca tutarın nasıl hesaplandığı ve hangi belgelerden geldiği açılır.') + '</h3></div><div class="block-body tablewrap">' +
+      (l.length ? '<div class="muted" style="font-size:12px;margin:0 0 6px">Satıra tıklayın: tutar nasıl hesaplandı, hangi bordro / faturadan geldi, ne ödendi.</div>' +
+        '<table><thead><tr><th>Beyan</th><th>Dönem</th><th>Son ödeme</th><th class="num">Borç</th><th class="num">Ödenen</th><th class="num">Kalan</th><th></th></tr></thead><tbody>' +
         l.map(function(x){
           var gec = x.kalan >= 0.01 && x.son < bugun, yakin = x.kalan >= 0.01 && !gec && x.son <= tarihEkle(bugun, 7);
-          return '<tr><td>' + esc(x.kalem) + '</td><td>' + esc(x.kalem === 'Geçici vergi' ? (Number(x.ay.slice(5, 7)) / 3) + '. dönem ' + x.ay.slice(0, 4) : muhAyAdi(x.ay)) + '</td>' +
+          return '<tr data-vergidetay="' + escAttr(x.kalem + '|' + x.ay) + '" title="Nasıl hesaplandı: tıklayın"><td>' + esc(x.kalem) + '</td><td>' + esc(x.kalem === 'Geçici vergi' ? (Number(x.ay.slice(5, 7)) / 3) + '. dönem ' + x.ay.slice(0, 4) : muhAyAdi(x.ay)) + '</td>' +
             '<td class="' + (gec ? 'neg' : '') + '"' + (yakin ? ' style="color:var(--warn-strong);font-weight:600"' : '') + '>' + kvTarihTR(x.son) + (gec ? ' (geçti)' : (yakin ? ' (yaklaştı)' : '')) + '</td><td class="num">' + muhTutar(x.tahakkuk) + '</td><td class="num">' + muhTutar(x.odenen) + '</td>' +
             '<td class="num ' + (x.kalan >= 0.01 ? 'neg' : (x.kalan <= -0.01 ? '' : 'pos')) + '">' + (Math.abs(x.kalan) < 0.01 ? '✓' : muhTutar(x.kalan)) + '</td>' +
             '<td>' + (x.kalan >= 0.01 ? '<button class="btn small" data-vergiode="' + escAttr(x.kalem) + '|' + x.ay + '|' + x.kalan + '">Öde</button>' : '') + '</td></tr>';
@@ -17922,15 +17931,155 @@ Dikkat edilmesi gereken 2 nokta:
       (uyari.length ? '<div class="neg" style="margin-top:8px">KDV mahsup fişi yapılmamış ay: ' + uyari.map(esc).join(', ') + '. Ödemeden önce Dönem Sonu İşlemleri\'nde KDV mahsubunu yapın (yoksa 360 hesabı ters bakiye verir).</div>' : '') +
       '</div></div>';
   }
+  // ---------- r431: Vergi & SGK Ödemeleri › satıra tıklayınca hesap dökümü ----------
+  // (kullanıcı isteği: "vergi ödemelerinde üzerine tıklanınca nasıl hesaplandı nerden geldi görünsün")
+  // Pencere: üstte borç / ödenen / kalan / son gün; "Nasıl hesaplandı" (formül satırları ve her satırın kaynağı); "Nereden geldi" (kaynak
+  // belgeler, tıklayınca belge açılır: bordro kişi kişi, stopajlı / tevkifatlı alış faturaları, KDV'ye giren her belge, geçici vergide gelir
+  // tablosu); yapılan ödemeler; son günün kuralı ve hafta sonu / tatil kayması. Tutarlar vergiTahakkuk ile aynı hesaptan gelir.
+  var VD_GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+  function vdGunAdi(t){ return VD_GUN[KV_MODEL.haftaGunu(t.slice(0, 7), Number(t.slice(8, 10)))] || ''; }
+  function vdLink(git, yazi){ return git && sekmeIzinli(git.split('/')[0]) ? '<a href="#' + escAttr(git) + '">' + esc(yazi) + '</a>' : esc(yazi); }
+  function vdSatir(ad, nereden, tutar, cls){ var r = [ad, nereden || '<span class="muted">—</span>', typeof tutar === 'number' ? byTl(tutar) : tutar]; if (cls) r.cls = cls; return r; }
+  function vdSonGunYazi(kalem, ay){
+    var k = VERGI_KALEMLER.find(function(x){ return x.ad === kalem; }); if (!k) return '';
+    var ham = k.ham(ay), son = k.gun(ay), y = 'Kural: ' + k.kural + ' → <b>' + kvTarihTR(ham) + ' ' + vdGunAdi(ham) + '</b>.';
+    if (son !== ham){
+      var w = KV_MODEL.haftaGunu(ham.slice(0, 7), Number(ham.slice(8, 10))), tatil = KV_MODEL.tatilAdi(ham.slice(0, 7), ham.slice(8, 10));
+      y += ' ' + (w === 0 || w === 6 ? 'Hafta sonuna' : 'Resmî tatile' + (tatil ? ' (' + esc(tatil) + ')' : '')) + ' denk geldiği için ilk iş gününe kayar: <b>' + kvTarihTR(son) + ' ' + vdGunAdi(son) + '</b>.';
+    }
+    return y;
+  }
+  // Hesap satırları, kaynak belge tabloları, açıklama ve ilgili sayfalar
+  function vergiDetayVeri(kalem, ay){
+    var t = vergiTahakkuk(kalem, ay), S = [], T = [], f = '', git = [];
+    var b = bordrolar().find(function(x){ return x.ay === ay; }), n = function(k){ return b ? Number(b[k]) || 0 : 0; };
+    var bLnk = b ? vdLink('bordro/' + b.id, 'Bordro Özeti · ' + muhAyAdi(ay)) : '', bKay = b ? bLnk + (b.otomatik ? ' <span class="muted">(program hesapladı)</span>' : b.kisiKisi ? ' <span class="muted">(kişi kişi girildi)</span>' : '') : '<span class="neg">bordro girilmedi</span>';
+    var kisiler = b && Array.isArray(b.kisiler) ? b.kisiler : [];
+    var farkNot = function(top, bordroTop, ne){ return Math.abs(muhR2(top - bordroTop)) >= 1 ? '<div class="muted" style="font-size:12px">Kişilerin toplamı ' + byTl(top) + ', bordrodaki ' + ne + ' ' + byTl(bordroTop) + ': bordro toplamı müşavirin tahakkukuna göre düzeltilmiş olabilir; borç bordro toplamından hesaplanır.</div>' : ''; };
+    if (kalem === 'Muhtasar (gelir + damga v., stopaj)'){
+      var st = vergiStopajListe(ay), stTop = muhR2(toplamla(st, function(x){ return x.tl; }));
+      if (b && b.netGiris) S.push(vdSatir('Ücretlerin gelir + damga vergisi', bKay + ' <span class="muted">· müşavirin muhtasar tahakkukundan girildi</span>', bordroHesap(b).vergi));
+      else if (b){ S.push(vdSatir('Ücretlerden kesilen gelir vergisi', bKay, n('gv'))); S.push(vdSatir('Ücretlerden kesilen damga vergisi', bKay, n('dv'))); }
+      else S.push(vdSatir('Ücretlerin gelir + damga vergisi', bKay, 0));
+      S.push(vdSatir('Stopaj (şahıstan kira, serbest meslek…)', st.length ? st.length + ' alış faturası <span class="muted">(aşağıda)</span>' : '<span class="muted">bu ay stopajlı alış faturası yok</span>', stTop));
+      S.push(vdSatir('= Muhtasar borcu', '', t, 'oz-ara'));
+      if (kisiler.length){
+        var kt = { brut: 0, matrah: 0, gv: 0, dv: 0 };
+        T.push({ b: 'Ücret vergileri kişi kişi · ' + bLnk, bas: ['Personel', 'Brüt', 'GV matrahı', 'Gelir vergisi', 'Damga vergisi', 'Toplam'],
+          s: kisiler.map(function(p){ var g = Number(p.gv) || 0, d = Number(p.dv) || 0; kt.brut += Number(p.brut) || 0; kt.matrah += Number(p.matrah) || 0; kt.gv += g; kt.dv += d;
+            return [esc(p.ad || '?'), byTl(Number(p.brut) || 0), p.matrah != null ? byTl(Number(p.matrah) || 0) : '—', byTl(g), byTl(d), byTl(g + d)]; }),
+          top: ['Toplam · ' + kisiler.length + ' kişi', byTl(kt.brut), byTl(kt.matrah), byTl(kt.gv), byTl(kt.dv), byTl(kt.gv + kt.dv)], not: farkNot(kt.gv + kt.dv, n('gv') + n('dv'), 'gelir + damga vergisi') });
+      }
+      if (st.length) T.push({ b: 'Stopajlı alış faturaları', bas: ['Tarih', 'Belge', 'Kimden', 'Stopaj oranı', 'Stopaj (₺)'],
+        s: st.map(function(x){ var a = x.f; return [kvTarihTR(a.tarih), vdLink('alisfatura/' + a.id, 'Alış faturası ' + (a.faturaNo || a.no || '')), esc(cariAdi(a.tedarikciId)), a.stopajOrani ? '%' + fmt2(a.stopajOrani) : '—', byTl(x.tl)]; }),
+        top: ['Toplam', '', '', '', byTl(stTop)] });
+      f = '<b>Muhtasar</b> = bordrodaki ücretlerin gelir vergisi + damga vergisi + o ayın alış faturalarındaki stopaj.<br>' +
+        '<b>Gelir vergisi:</b> brüt ücretten SGK ve işsizlik işçi payı düşülür (GV matrahı); yıl başından biriken matraha göre dilim oranı uygulanır, asgari ücret istisnası düşülür.<br>' +
+        '<b>Damga vergisi:</b> brüt ücretin binde 7,59\'u; asgari ücrete denk gelen kısmı istisna.<br>' +
+        '<b>Stopaj:</b> şahıstan kira, serbest meslek gibi ödemelerde faturadaki stopaj tutarı (₺ karşılığı).';
+      git = [['bordro', 'Bordro Özeti'], ['alisfatura', 'Alış Faturaları']];
+    } else if (kalem === 'SGK primleri'){
+      if (b && b.netGiris) S.push(vdSatir('SGK prim toplamı (işçi + işveren + işsizlik)', bKay + ' <span class="muted">· SGK tahakkuk fişinden girildi</span>', bordroHesap(b).sgk));
+      else if (b){
+        var br = n('brut'), y = function(v){ return br > 0 ? ' <span class="muted">brüt × %' + fmt2(v / br * 100) + '</span>' : ''; };
+        S.push(vdSatir('Brüt ücret <span class="muted">(bilgi, toplama girmez)</span>', bKay, '<span class="muted">' + byTl(br) + '</span>'));
+        S.push(vdSatir('SGK işçi payı' + y(n('sgkIsci')), 'bordro · ücretten kesilir', n('sgkIsci')));
+        S.push(vdSatir('İşsizlik sigortası işçi payı' + y(n('issizIsci')), 'bordro · ücretten kesilir', n('issizIsci')));
+        S.push(vdSatir('SGK işveren payı' + y(n('sgkIsveren')), 'bordro · şirketin ek maliyeti, teşvik / asgari ücret desteği düşülmüş', n('sgkIsveren')));
+        S.push(vdSatir('İşsizlik sigortası işveren payı' + y(n('issizIsveren')), 'bordro · şirketin ek maliyeti', n('issizIsveren')));
+      } else S.push(vdSatir('SGK primi', bKay, 0));
+      S.push(vdSatir('= SGK borcu', '', t, 'oz-ara'));
+      if (kisiler.length){
+        var ks = { gun: 0, brut: 0, isci: 0, isv: 0 };
+        T.push({ b: 'SGK primi kişi kişi · ' + bLnk, bas: ['Personel', 'Gün', 'Brüt', 'İşçi payı (SGK + işsizlik)', 'İşveren payı (SGK + işsizlik)', 'Toplam'],
+          s: kisiler.map(function(p){ var isci = (Number(p.sgkIsci) || 0) + (Number(p.issizIsci) || 0), isv = (Number(p.isvSgk) || 0) - (Number(p.destek) || 0) + (Number(p.isvIssiz) || 0);
+            ks.gun += Number(p.gun) || 0; ks.brut += Number(p.brut) || 0; ks.isci += isci; ks.isv += isv;
+            return [esc(p.ad || '?'), p.gun != null ? fmt2(p.gun) : '—', byTl(Number(p.brut) || 0), byTl(isci), byTl(isv), byTl(isci + isv)]; }),
+          top: ['Toplam · ' + kisiler.length + ' kişi', fmt2(ks.gun), byTl(ks.brut), byTl(ks.isci), byTl(ks.isv), byTl(ks.isci + ks.isv)], not: farkNot(ks.isci + ks.isv, b ? bordroHesap(b).sgk : 0, 'SGK toplamı') });
+      }
+      f = '<b>SGK borcu</b> = işçi payı (SGK + işsizlik, brüt ücretten kesilir) + işveren payı (SGK + işsizlik, şirketin ek maliyeti; imalat teşviki ve asgari ücret desteği düşülmüş).<br>' +
+        'Oranlar brüt ücret üzerinden; prime esas kazancın tavanı aşılırsa tavandan hesaplanır. Teşvikten yararlanmak için prim son günde ödenmiş olmalı.';
+      git = [['bordro', 'Bordro Özeti'], ['puantaj', 'İK & İzin']];
+    } else if (kalem === 'KDV'){
+      var k = muhKdvDonem(ay), B = muhKdvBelgeleri(ay), ls = B.liste || [], hS = 0, hI = 0, nS = 0, nI = 0;
+      ls.forEach(function(x){ if (x.yon === 'S'){ hS += x.kdv; nS++; } else { hI += x.kdv; nI++; } });
+      S.push(vdSatir('Hesaplanan KDV <span class="muted">(satışta müşteriden alınan)</span>', '391 Hesaplanan KDV · ' + nS + ' belge satırı', k.H || 0));
+      S.push(vdSatir('− İndirilecek KDV <span class="muted">(alış ve giderde ödenen)</span>', '191 İndirilecek KDV · ' + nI + ' belge satırı', k.I || 0));
+      S.push(vdSatir('− Önceki aydan devreden', k.devreden > 0.004 ? esc(muhAyAdi(muhAyEkle(ay, -1))) + ' KDV\'sinden kalan (o ay indirilecek fazlaydı)' : '<span class="muted">yok</span>', k.devreden || 0));
+      S.push(k.odenecek > 0.004 || !(k.sonrakiDevreden > 0.004) ? vdSatir('= Ödenecek KDV', '', k.odenecek || 0, 'oz-ara') : vdSatir('= Sonraki aya devreden <span class="muted">(ödeme yok)</span>', '', k.sonrakiDevreden, 'oz-ara'));
+      T.push({ b: 'KDV\'ye giren belgeler', bas: ['Tarih', 'Belge', 'Cari', 'Taraf', 'Oran', 'Matrah (₺)', 'KDV (₺)'],
+        s: ls.map(function(x){ return [kvTarihTR(x.tarih), vdLink(x.git, x.tur + (x.no ? ' ' + x.no : '')), esc(x.cari || '') + (x.not ? ' <span class="muted">· ' + esc(x.not) + '</span>' : ''), x.yon === 'S' ? 'Hesaplanan' : 'İndirilecek', '%' + fmt2(x.oran), byTl(x.matrah), byTl(x.kdv)]; }),
+        top: null,
+        not: '<div style="font-size:12.5px;margin-top:6px">Belgelerin toplamı: hesaplanan <b>' + byTl(hS) + '</b> (' + nS + ' satır) · indirilecek <b>' + byTl(hI) + '</b> (' + nI + ' satır)</div>' + (Math.abs(muhR2(hS - (k.H || 0))) >= 1 || Math.abs(muhR2(hI - (k.I || 0))) >= 1 ? '<div class="neg" style="font-size:12px">Belge dökümü ile muhasebe fişleri (391 / 191) arasında fark var: hesaplanan ' + byTl(hS - (k.H || 0)) + ', indirilecek ' + byTl(hI - (k.I || 0)) + '. Elle girilmiş muhasebe fişi ya da muhasebeye işlenmemiş bir belge olabilir; borç muhasebe fişlerinden hesaplanır (KDV Beyanı sayfasıyla aynı).</div>' : '') });
+      f = '<b>Ödenecek KDV</b> = satışlarda hesaplanan KDV − alış ve giderlerde ödenen (indirilecek) KDV − önceki aydan devreden. Eksi çıkarsa ödeme yoktur, fark sonraki aya devreder.<br>' +
+        'Tutarlar muhasebe fişlerindeki 391 / 191 hesaplarından gelir (KDV Beyanı sayfasıyla aynı); fişler faturalardan, giderlerden ve kur farkı faturalarından kendiliğinden oluşur. Tevkifatlı satışta yalnız satıcıya kalan KDV hesaplanana girer.';
+      git = [['kdvbeyan', 'KDV Beyanı'], ['faturalar', 'Satış Faturaları'], ['alisfatura', 'Alış Faturaları']];
+    } else if (kalem === 'KDV-2 (tevkifat)'){
+      var D = muhKdvBelgeleri(ay).kdv2, dl = D.liste || [];
+      S.push(vdSatir('Tevkifatlı alışlarda faturadaki KDV', (D.adet || 0) + ' alış faturası', muhR2(D.kdv || 0)));
+      S.push(vdSatir('− Satıcının tahsil ettiği kısım', 'faturada satıcıya ödenen KDV', muhR2((D.kdv || 0) - (D.tevkifat || 0))));
+      S.push(vdSatir('= Tevkif edilen <span class="muted">(KDV-2 ile sizin ödediğiniz)</span>', '', t, 'oz-ara'));
+      if (dl.length) T.push({ b: 'Tevkifatlı alış faturaları', bas: ['Tarih', 'Belge', 'Kimden', 'Tevkifat', 'Matrah (₺)', 'KDV (₺)', 'Tevkif edilen (₺)'],
+        s: dl.map(function(x){ return [kvTarihTR(x.tarih), vdLink(x.git, x.tur + (x.no ? ' ' + x.no : '')), esc(x.cari || ''), esc(x.oran || '—'), byTl(x.matrah), byTl(x.kdv), byTl(x.tevkifat)]; }),
+        top: ['Toplam', '', '', '', byTl(D.matrah || 0), byTl(D.kdv || 0), byTl(D.tevkifat || 0)] });
+      f = '<b>KDV-2</b>: tevkifatlı alışta (fason işçilik, temizlik, servis, yemek, güvenlik…) satıcının KDV\'sinin tevkifat oranı kadarını (ör. 5/10) satıcıya değil, sorumlu sıfatıyla vergi dairesine siz ödersiniz. Tutar alış faturasındaki tevkifat tutarıdır (₺ karşılığı).';
+      git = [['alisfatura', 'Alış Faturaları']];
+    } else if (kalem === 'Geçici vergi'){
+      var yil = ay.slice(0, 4), oran = Number(muhAyar().kvOrani) || 0, G = muhGelirTablosu(yil + '-01-01', muhAySonu(ay)), once = [], onceT = 0;
+      for (var m = 3; m < Number(ay.slice(5, 7)); m += 3){ var pa = yil + '-' + String(m).padStart(2, '0'), pv = vergiTahakkuk(kalem, pa); once.push([pa, pv]); onceT += pv; }
+      var gt = vdLink('malitablolar', 'Gelir tablosu · 1 Ocak – ' + kvTarihTR(muhAySonu(ay)));
+      S.push(vdSatir('Net satışlar', gt, G.net || 0));
+      S.push(vdSatir('− Satışların maliyeti', 'muhasebe fişleri (62, 7/A)', G.smm || 0));
+      S.push(vdSatir('− Faaliyet giderleri', 'pazarlama, genel yönetim, Ar-Ge', G.faaliyetGider || 0));
+      if (Math.abs(G.digerGelir || 0) > 0.004 || Math.abs(G.digerGider || 0) > 0.004) S.push(vdSatir('± Diğer gelir / gider', 'kur farkı, faiz geliri…', muhR2((G.digerGelir || 0) - (G.digerGider || 0))));
+      if (Math.abs(G.finansman || 0) > 0.004) S.push(vdSatir('− Finansman giderleri', 'kredi faizi, komisyon…', G.finansman || 0));
+      if (Math.abs((G.olagandisiGelir || 0) - (G.olagandisiGider || 0)) > 0.004) S.push(vdSatir('± Olağandışı gelir / gider', '', muhR2((G.olagandisiGelir || 0) - (G.olagandisiGider || 0))));
+      S.push(vdSatir('= Yıl başından kâr', '', G.donemKar || 0, 'oz-ara'));
+      S.push(vdSatir('× Kurumlar vergisi %' + fmt2(oran), 'Muhasebe ayarları', muhR2(Math.max(0, G.donemKar || 0) * oran / 100)));
+      once.forEach(function(x){ S.push(vdSatir('− ' + (Number(x[0].slice(5, 7)) / 3) + '. dönem geçici vergisi', 'önceki dönem', x[1])); });
+      S.push(vdSatir('= Geçici vergi borcu', '', t, 'oz-ara'));
+      f = '<b>Geçici vergi</b> = yıl başından dönem sonuna kadarki kâr × kurumlar vergisi oranı − önceki dönemlerin geçici vergisi. Kâr muhasebe fişlerinden (gelir tablosu) hesaplanır; kanunen kabul edilmeyen giderler, istisnalar ve geçmiş yıl zararları hesaba girmez: kesin tutar müşavirin beyanındadır.';
+      git = [['malitablolar', 'Gelir Tablosu']];
+    }
+    return { t: t, S: S, T: T, f: f, git: git };
+  }
+  function vergiDetay(kalem, ay){
+    var V = vergiDetayVeri(kalem, ay), od = vergiOdemeleri().filter(function(x){ return x.kalem === kalem && x.donem === ay; }).sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')); });
+    var odT = muhR2(toplamla(od, function(x){ return x.tutar; })), kalan = muhR2(V.t - odT), son = vergiKalemSonGun(kalem, ay), bugun = todayISO();
+    var donem = kalem === 'Geçici vergi' ? (Number(ay.slice(5, 7)) / 3) + '. dönem ' + ay.slice(0, 4) : muhAyAdi(ay), bk = beyanKey(kalem);
+    var ozet = '<div class="by-ozet">' + byOzetParca('Borç', byTl(V.t)) + byOzetParca('Ödenen', byTl(odT), odT > 0.004 && kalan < 0.01 ? 'pos' : '') +
+      byOzetParca('Kalan', Math.abs(kalan) < 0.01 ? '✓' : byTl(kalan), kalan >= 0.01 ? 'neg' : '') + byOzetParca('Son gün', bySonGunYazi(son)) + '</div>';
+    var tab = function(o){ return '<div class="oz-alt-baslik">' + o.b + '</div>' + ozetDetayTablo(o.bas, o.s, o.top) + (o.not || ''); };
+    var odHtml = od.length ? ozetDetayTablo(['Tarih', 'Ödendiği hesap', 'Tahakkuk / dekont no', 'Açıklama', 'Tutar'], od.map(function(x){ return [vdLink('vergiodeme/' + x.id, kvTarihTR(x.tarih)), esc(x.hesapId ? hesapAdi(x.hesapId) : '—'), esc(x.belgeNo || '—'), esc(x.aciklama || ''), byTl(Number(x.tutar) || 0)]; }),
+        ['Ödenen', '', '', Math.abs(kalan) < 0.01 ? 'kalan yok' : (kalan > 0 ? 'kalan ' + byTl(kalan) : byTl(-kalan) + ' fazla ödendi'), byTl(odT)])
+      : '<div class="muted" style="font-size:12.5px">Bu döneme ödeme girilmedi' + (kalan >= 0.01 ? (son < bugun ? ': <span class="neg">son gün geçti</span>' : '') : '') + '.</div>';
+    var bt = function(tb, ad, id){ return sekmeIzinli(tb) ? '<button type="button" class="btn secondary small" data-vdgit="' + escAttr(tb + (id ? '/' + id : '')) + '">' + esc(ad) + ' →</button>' : ''; };
+    var html = '<div class="oz-detay">' + ozet +
+      '<div class="oz-alt-baslik">Nasıl hesaplandı</div>' + ozetDetayTablo(['Kalem', 'Nereden geldi', 'Tutar'], V.S, null) +
+      V.T.map(tab).join('') +
+      '<div class="oz-alt-baslik">Ödemeler</div>' + odHtml +
+      '<div class="oz-alt-baslik">Son ödeme günü</div><div class="hesap-formul">' + vdSonGunYazi(kalem, ay) + '</div>' +
+      '<details class="oz-detay-nasil"><summary>Hesabın açıklaması</summary><div>' + V.f + '<br><span class="muted">Tutarlar programdaki kayıtlardan hesaplanır; kesin tutar müşavirin tahakkuk fişidir. Fark varsa ödemeye müşavirin tutarını yazın.</span></div></details>' +
+      '<div class="oz-detay-alt">' + (kalan >= 0.01 && sekmeIzinli('vergiodeme') ? '<button type="button" class="btn small" data-vdode="1">Öde (' + esc(byTl(kalan)) + ')</button>' : '') +
+        (bk && sekmeIzinli('beyan') && beyanIzinli() ? bt('beyan', 'Beyan rehberinde kontrol', bk + ':' + ay) : '') + V.git.map(function(g){ return bt(g[0], g[1]); }).join('') + '</div></div>';
+    modalAc({ title: kalem + ' · ' + donem + ' — nasıl hesaplandı', kaydetYok: true, genislik: 'tam', html: html,
+      onOpen: function(el, kapat){
+        el.addEventListener('click', function(e){
+          if (e.target.closest('[data-vdode]')){ kapat(); setTimeout(function(){ crudYeni(VERGI_ODEME_TANIM, { kalem: kalem, donem: ay, tutar: kalan }); }, 0); return; }
+          var g = e.target.closest('[data-vdgit]'); if (g){ var p = g.dataset.vdgit.split('/'); kapat(); if (p[1]) gitKayit(p[0], p.slice(1).join('/')); else gitSekme(p[0]); return; }
+          var h = e.target.closest('a[href^="#"]'); if (h && h.getAttribute('href').length > 1){ e.preventDefault(); var hedef = h.getAttribute('href'); kapat(); location.hash = hedef; }
+        }); } });
+  }
   EK_RENDER.vergiodeme = function(){
     var host = byId('vergiodemeIcerik'); if (!host) return;
     if (!host.dataset.vkur){
       host.dataset.vkur = '1';
       host.innerHTML = '<div id="vergiTablo"></div><div id="vergiListe"></div>';
       host.addEventListener('click', function(e){
-        var b = e.target.closest('[data-vergiode]'); if (!b) return;
-        var p = b.dataset.vergiode.split('|');
-        crudYeni(VERGI_ODEME_TANIM, { kalem: p[0], donem: p[1], tutar: Number(p[2]) || 0 });
+        var b = e.target.closest('[data-vergiode]');
+        if (b){ var p = b.dataset.vergiode.split('|'); crudYeni(VERGI_ODEME_TANIM, { kalem: p[0], donem: p[1], tutar: Number(p[2]) || 0 }); return; }
+        var r = e.target.closest('[data-vergidetay]'); // r431: satıra tıklayınca hesap dökümü
+        if (r){ var q = r.dataset.vergidetay.split('|'); vergiDetay(q[0], q[1]); }
       });
     }
     setHtmlIdle('vergiTablo', vergiTabloHtml());
@@ -24580,7 +24729,7 @@ Dikkat edilmesi gereken 2 nokta:
     return l.length ? l[l.length - 1] : { H: 0, I: 0, devreden: 0, odenecek: 0, sonrakiDevreden: 0, hesaplanan: {}, indirilecek: {} };
   }
   function muhKdvBelgeleri(ay){
-    var satis = {}, istisna = { matrah: 0, adet: 0 }, alis = {}, tevkifatli = {}, kdv2 = { matrah: 0, kdv: 0, tevkifat: 0, adet: 0 }, ihracKayitli = { matrah: 0, kdv: 0, adet: 0 }, istisnaKod = {};
+    var satis = {}, istisna = { matrah: 0, adet: 0 }, alis = {}, tevkifatli = {}, kdv2 = { matrah: 0, kdv: 0, tevkifat: 0, adet: 0, liste: [] }, ihracKayitli = { matrah: 0, kdv: 0, adet: 0 }, istisnaKod = {};
     // r343: belge dökümü — özet tablolarına giren her belge (oran başına bir satır); yon 'S' hesaplanan, 'I' indirilecek
     var liste = [], _b = null;
     function ekle(m, o, mt, kdv){ var x = m[o] = m[o] || { matrah: 0, kdv: 0, adet: 0 }; x.matrah += mt; x.kdv += kdv; x.adet++;
@@ -24602,7 +24751,10 @@ Dikkat edilmesi gereken 2 nokta:
       if (f.faturaTipi !== 'İhraç kayıtlı alış') (f.kdvDagilim && f.kdvDagilim.length ? f.kdvDagilim : [{ oran: Number(f.kdvOrani) || 0, matrah: Math.abs(Number(f.araToplam) || 0), kdv: Math.abs(Number(f.kdvTutar) || 0) }]).forEach(function(d){ ekle(iade ? satis : alis, Number(d.oran) || 0, Math.abs(d.matrah) * kur, Math.abs(d.kdv) * kur); });
       var gTL = Number(f.gumrukKdvTL) > 0 ? Number(f.gumrukKdvTL) : (Number(f.gumrukKdv) > 0 ? Number(f.gumrukKdv) * muhKur(f.tarih, f.kur) : 0);
       if (gTL > 0){ _b = Object.assign({}, _b, { tur: 'Gümrük KDV\'si', no: f0.gumrukBeyanNo || _b.no }); ekle(alis, Number(f.gumrukKdvOrani) || 20, gTL / ((Number(f.gumrukKdvOrani) || 20) / 100), gTL); }
-      if (Number(f.tevkifatTutar) > 0){ kdv2.matrah += (Number(f.araToplam) || 0) * kur; kdv2.kdv += (Number(f.kdvTutar) || 0) * kur; kdv2.tevkifat += Number(f.tevkifatTutar) * kur; kdv2.adet++; } });
+      if (Number(f.tevkifatTutar) > 0){ kdv2.matrah += (Number(f.araToplam) || 0) * kur; kdv2.kdv += (Number(f.kdvTutar) || 0) * kur; kdv2.tevkifat += Number(f.tevkifatTutar) * kur; kdv2.adet++;
+        // r431: belge belge (Vergi & SGK Ödemeleri › KDV-2 hesap dökümü)
+        kdv2.liste.push({ tarih: f0.tarih, tur: 'Alış faturası' + (f0.faturaTipi ? ' · ' + f0.faturaTipi : ''), no: f0.faturaNo || f0.no || '', cari: cariAdi(f0.tedarikciId), git: 'alisfatura/' + f0.id, oran: f0.tevkifatOrani || '',
+          matrah: muhR2((Number(f.araToplam) || 0) * kur), kdv: muhR2((Number(f.kdvTutar) || 0) * kur), tevkifat: muhR2(Number(f.tevkifatTutar) * kur) }); } });
     (state.giderler || []).filter(function(g){ return ayAnahtari(g.tarih) === ay; }).forEach(function(g){ _b = { tarih: g.tarih, tur: 'Gider · ' + (g.tur || ''), no: g.belgeNo || '', cari: g.cariId ? cariAdi(g.cariId) : (g.aciklama || ''), git: 'giderler/' + g.id };
       // r408: kalemli giderde oran oran (yuvarlama KDV matrahına girmez); eski / tek oranlı giderde kaydın kendisi
       if (Array.isArray(g.kdvDagilim) && g.kdvDagilim.length){ var kg = belKur(g); g.kdvDagilim.forEach(function(d){ ekle(alis, Number(d.oran) || 0, (Number(d.matrah) || 0) * kg, (Number(d.kdv) || 0) * kg); }); }
