@@ -351,6 +351,9 @@
   .bk-sgk label { display:flex; align-items:center; gap:6px; margin:0; font-size:12.5px; font-weight:600; color:var(--ink); }
   .bk-sgk input { width:120px; text-align:right; font-variant-numeric:tabular-nums; }
   .bk-sgk input.bk-elle { background:var(--warn-soft); border-color:var(--warn); }
+  .bk-sgk label.bk-isaret { font-weight:400; font-size:12.5px; cursor:pointer; }
+  .bk-sgk label.bk-isaret input { flex:none; width:auto; }
+  .bk-sgk [data-bksgknot] { flex-basis:100%; }
   .bk-tablo input.bk-elle, .bk-elle-ornek { background:var(--warn-soft); border-color:var(--warn); }
   .bk-elle-ornek { padding:0 4px; border:1px solid var(--warn); border-radius:2px; }
   .bk-tablo tr.bk-haric td { opacity:.5; }
@@ -2257,7 +2260,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-03-r427</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-03-r428</div>
     </div>
   </nav>
   <main>
@@ -18099,7 +18102,7 @@ Dikkat edilmesi gereken 2 nokta:
       hucre(x.gv + x.dv, 'gelir vergisi ₺' + muhTutar(x.gv) + ' + damga vergisi ₺' + muhTutar(x.dv)), hucre(x.isvSgk + x.isvIssiz - x.destek, 'SGK ₺' + muhTutar(x.isvSgk) + ' + işsizlik %2 ₺' + muhTutar(x.isvIssiz) + (x.destek ? ' − asgari ücret desteği ₺' + muhTutar(x.destek) : '')), '<b>' + onayTl(x.maliyet) + '</b>']); });
     var tablo = ozetDetayTablo(ms(['Personel', 'Gün', 'Net maaş'], 'Mesai').concat(av(['Hak edilen net'], ['Avans', 'Kalan ödenecek'])).concat(['Brüt', 'İşçi SGK', 'Gelir + damga v.', 'İşveren SGK', 'Maliyet']), sat,
       ms(['Toplam', '', ''], '').concat(av([onayTl(T.net)], ['−' + onayTl(T.avans), onayTl(T.kalan)])).concat([onayTl(T.brut), onayTl(T.sgkIsci + T.issizIsci), onayTl(T.gv + T.dv), onayTl(T.isvSgk + T.isvIssiz - T.destek), onayTl(T.maliyet)])) +
-      '<div class="muted" style="font-size:11px;margin-top:4px">İşçi SGK = SGK %14 + işsizlik %1 · İşveren SGK = SGK + işsizlik %2 − destek · tutarın üzerine gelince ayrıntı</div>';
+      '<div class="muted" style="font-size:11px;margin-top:4px">İşçi SGK = SGK %14 + işsizlik %1 · İşveren SGK = SGK + işsizlik %2' + (yp.destek ? ' − destek' : '') + ' · tutarın üzerine gelince ayrıntı</div>';
     var dagY = BORDRO_GIDER.filter(function(g){ return Number(h.dag[g[0]]) > 0; }).map(function(g){ return g[1] + ' %' + h.dag[g[0]]; }).join(', ');
     return (h.uyari.length ? '<div class="helper neg" style="margin:0 0 8px">' + h.uyari.map(esc).join('<br>') + '</div>' : '') +
       '<div class="onay-ozet"><span>Çalışanlara net <b>' + onayTl(T.net) + '</b>' + (avVar ? ' (avans düşülünce ' + onayTl(T.kalan) + ')' : '') + '</span><span>SGK\'ya <b>' + onayTl(T.sgkToplam) + '</b></span><span>Vergi dairesine (muhtasar, ücret) <b>' + onayTl(T.gv + T.dv) + '</b></span><span>Şirkete maliyeti <b>' + onayTl(T.maliyet) + '</b></span></div>' +
@@ -18259,7 +18262,13 @@ Dikkat edilmesi gereken 2 nokta:
     else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); // 40.000 → 40000 (binlik ayırıcı)
     var n = Number(s); return isNaN(n) ? 0 : (neg ? -n : n);
   }
-  function bkBaglam(ay){ var P = kvParam(); return { ay: ay, ayNo: Number(ay.slice(5, 7)), yp: KV_MODEL.yilParam(P, Number(ay.slice(0, 4))), tesvik: P.imalatTesvik }; }
+  // r428: teşvik / destek işaretleri: kayıtlı bordroda kendi işareti (tesvikVar / destekVar), yoksa Tanımlar › Vergi & bordro
+  function bkBaglam(ay, b){
+    var P = kvParam(), yil = Number(ay.slice(0, 4)), bayrak = !!(b && b.tesvikVar != null);
+    return { ay: ay, ayNo: Number(ay.slice(5, 7)), yp: KV_MODEL.yilParam(P, yil), kayitBayrak: bayrak,
+      tesvik: bayrak ? !!b.tesvikVar : !!P.imalatTesvik, destekVar: bayrak ? !!b.destekVar : !!P.asgariDestekVar,
+      destekTutar: yil <= (Number(P.asgariDestekSonYil) || 0) ? Number(P.asgariDestek) || 0 : 0 };
+  }
   // Önceki ayların GV matrahı: o yılın önceki bordrolarındaki kişi satırından; olmayan ay aylık netten tahmin (bordroOtoHesap'taki gibi)
   function bkKum(pid, ay, netAylik){
     var yil = Number(ay.slice(0, 4)), ayNo = Number(ay.slice(5, 7)), P = kvParam(), yp = KV_MODEL.yilParam(P, yil), p = pid ? (state.personel || []).find(function(x){ return x.id === pid; }) : null;
@@ -18297,7 +18306,7 @@ Dikkat edilmesi gereken 2 nokta:
   function bkIndirimTahmin(s, C){
     var b = Number(s.brut) || 0, gp = Math.min(1, Math.max(0, (Number(s.gun) || 0) / 30));
     s.tesT = C.tesvik ? muhR2(b * 0.05) : 0;
-    s.destekT = muhR2(Math.max(0, Math.min((C.yp.destek || 0) * gp, (Number(s.isvBrut) || 0) - s.tesT)));
+    s.destekT = C.destekVar ? muhR2(Math.max(0, Math.min((C.destekTutar || 0) * gp, (Number(s.isvBrut) || 0) - s.tesT))) : 0;
     return muhR2(s.tesT + s.destekT);
   }
   function bkIsveren(s, C){ var b = Number(s.brut) || 0; s.isvBrut = muhR2(b * BK_ISV_ORAN / 100); s.isvIssiz = muhR2(b * 0.02); s.indirim = bkIndirimTahmin(s, C); }
@@ -18330,9 +18339,9 @@ Dikkat edilmesi gereken 2 nokta:
     return x.mesaiSaat ? 'mesai İK\'dan: ' + MESAI_TURLERI.filter(function(t){ return Number((x.mesaiDetay || {})[t.k]) > 0; }).map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' ' + fmt2(x.mesaiDetay[t.k]) + ' sa %' + fmt2(mesaiZam(t)); }).join(', ') + ' zamlı' : '';
   }
   // Yeni bordro: program hesabı (bordroOtoHesap) + kartında net maaşı olmayan / bütün günleri ücretsiz olan personel boş satır
-  function bkSatirlarYeni(ay, h){
-    h = h || bordroOtoHesap(ay);
-    var C = bkBaglam(ay), l = [];
+  function bkSatirlarYeni(ay, h, C){
+    h = h || bordroOtoHesap(ay); C = C || bkBaglam(ay);
+    var l = [];
     (state.personel || []).forEach(function(p){
       if (!(KV_MODEL.kistOran(ay, p.iseGiris, p.istenCikis, 0) > 0)) return; // bu ay kadroda değil
       var x = h.kisiler.find(function(k){ return k.personelId === p.id; }), s;
@@ -18352,8 +18361,10 @@ Dikkat edilmesi gereken 2 nokta:
   // Kayıtlı bordro: kişi satırları aynen; o ay kadroda olup bordroda olmayan personel işaretsiz (dahil değil) satır.
   // r426 öncesi kayıtta işveren SGK teşvik / destek düşülmüş tek tutardı: %21,75'i ve aradaki fark (teşvik + destek) ondan çıkarılır.
   // r427 öncesi kayıtta maaş / prim yok: maaş = net − mesai.
-  function bkSatirlarKayit(b){
-    var C = bkBaglam(b.ay), l = (b.kisiler || []).map(function(k){
+  // r428: işaretsiz (r428 öncesi) kayıtta teşvik / destek tahmindi: SGK tutarı yazılmadıysa işaretlere göre yeniden hesaplanır.
+  function bkSatirlarKayit(b, C){
+    C = C || bkBaglam(b.ay, b);
+    var yeniden = !C.kayitBayrak && !(b.sgkTahakkuk != null && b.sgkTahakkuk !== ''), l = (b.kisiler || []).map(function(k){
       var p = k.personelId ? (state.personel || []).find(function(x){ return x.id === k.personelId; }) : null, n = function(f){ return Number(k[f]) || 0; };
       var s = bkSatir({ personelId: k.personelId || '', ad: k.ad || '', rol: k.rol || '', gider: k.gider || bordroGiderHesabi(k.rol), gun: k.gun != null ? n('gun') : 30, iAy: n('iAy') || bkIstisnaAy(p, b.ay), netMaas: n('netMaas') || (p ? personelNetTL(p) : 0),
         mesaiSaat: n('mesaiSaat'), mesaiNet: n('mesaiNet'), mesaiElle: !!k.mesaiElle, mesaiNot: k.mesaiNot || '', prim: n('prim'), avans: n('avans'), kaynak: k.kaynak === 'brut' ? 'brut' : 'net', elle: Object.assign({}, k.elle || {}),
@@ -18365,10 +18376,10 @@ Dikkat edilmesi gereken 2 nokta:
       if (k.kumOnce != null) s.kumOnce = n('kumOnce');
       else { var kk = bkKum(s.personelId, b.ay, bkAylik(s)); s.kumOnce = kk.kum; s.kumBilgi = kk; }
       var ib = KV_MODEL.bordroBrut(s.brut, s.kumOnce, s.iAy || C.ayNo, C.yp, C.tesvik); s.istGV = muhR2(ib.istisnaGV); s.istDV = muhR2(ib.istisnaDV);
-      bkIndirimTahmin(s, C); // yalnız dağıtım ağırlığı; kayıttaki teşvik / destek aynen kalır
+      var t = bkIndirimTahmin(s, C); if (yeniden) s.indirim = t; // işaretli kayıtta yalnız dağıtım ağırlığı; teşvik / destek kayıttaki gibi
       bkTopla(s); return s;
     });
-    bkSatirlarYeni(b.ay).forEach(function(s){ if (!l.some(function(x){ return x.personelId && x.personelId === s.personelId; })){ s.dahil = false; l.push(s); } });
+    bkSatirlarYeni(b.ay, null, C).forEach(function(s){ if (!l.some(function(x){ return x.personelId && x.personelId === s.personelId; })){ s.dahil = false; l.push(s); } });
     return l;
   }
   function bkToplam(l){ var T = {}; BK_HESAP.concat(['net', 'avans', 'kalan', 'maliyet', 'sgkToplam', 'maas', 'mesaiSaat', 'mesaiNet', 'prim', 'tesT', 'destekT']).forEach(function(k){ T[k] = muhR2(toplamla(l, function(s){ return s[k]; })); }); return T; }
@@ -18390,12 +18401,12 @@ Dikkat edilmesi gereken 2 nokta:
     var en = 'p720', topR = 0; Object.keys(dg).forEach(function(k){ dag[k] = Math.round(dg[k] / dTop * 100); topR += dag[k]; if (dg[k] > dg[en]) en = k; }); dag[en] += 100 - topR;
     return dag;
   }
-  function bkKayit(ay, l, belgeNo, eski, sgkHedef){
+  function bkKayit(ay, l, belgeNo, eski, sgkHedef, C){
     var T = bkToplam(l), kim = aktifKullaniciAdi() || '';
     var elleAciklama = eski && eski.aciklama && !eski.otomatik && !eski.kisiKisi ? eski.aciklama : '';
     return Object.assign({ tur: 'bordro', ay: ay, tarih: muhAySonu(ay), kisi: l.length, belgeNo: belgeNo || '', netOdenen: 0, sgkToplam: 0, muhtasar: 0, netGiris: false,
       brut: T.brut, sgkIsci: T.sgkIsci, issizIsci: T.issizIsci, gv: T.gv, dv: T.dv, sgkIsveren: muhR2(T.isvBrut - T.indirim), issizIsveren: T.isvIssiz, avans: T.avans,
-      digerKesinti: eski ? Number(eski.digerKesinti) || 0 : 0, sgkTahakkuk: sgkHedef == null ? null : muhR2(sgkHedef),
+      digerKesinti: eski ? Number(eski.digerKesinti) || 0 : 0, sgkTahakkuk: sgkHedef == null ? null : muhR2(sgkHedef), tesvikVar: !!C.tesvik, destekVar: !!C.destekVar,
       aciklama: elleAciklama || ('Kişi kişi girildi · ' + kvTarihTR(todayISO()) + (kim ? ' · ' + kim : '')), kisiKisi: true, otomatik: false, onaylayan: kim, onayTarihi: nowISO(),
       kisiler: l.map(function(s){
         var o = { personelId: s.personelId || '', ad: String(s.ad || '').trim(), rol: s.rol || '', gider: s.gider, gun: s.gun, iAy: s.iAy || 0, netMaas: s.netMaas || 0,
@@ -18437,10 +18448,11 @@ Dikkat edilmesi gereken 2 nokta:
     if (!izinVar(islem)){ toast(izinYokMesaji(islem), true); return; }
     var C, satir = [], kayit = null, oh = null, el = null, sgkHedef = null; // sgkHedef: SGK tahakkuk fişinden yazılan ödenecek tutar (null: program tahmini)
     function yukle(yeniAy){
-      ay = yeniAy; C = bkBaglam(ay); oh = null; sgkHedef = null;
+      ay = yeniAy; oh = null; sgkHedef = null;
       kayit = eski || bordrolar().find(function(b){ return b.ay === ay; }) || null;
-      if (kayit && Array.isArray(kayit.kisiler) && kayit.kisiler.length){ satir = bkSatirlarKayit(kayit); if (kayit.sgkTahakkuk != null && kayit.sgkTahakkuk !== '') sgkHedef = Math.max(0, Number(kayit.sgkTahakkuk) || 0); }
-      else { oh = h && h.ay === ay ? h : bordroOtoHesap(ay); satir = bkSatirlarYeni(ay, oh); }
+      var kk = kayit && Array.isArray(kayit.kisiler) && kayit.kisiler.length; C = bkBaglam(ay, kk ? kayit : null);
+      if (kk){ satir = bkSatirlarKayit(kayit, C); if (kayit.sgkTahakkuk != null && kayit.sgkTahakkuk !== '') sgkHedef = Math.max(0, Number(kayit.sgkTahakkuk) || 0); }
+      else { oh = h && h.ay === ay ? h : bordroOtoHesap(ay); satir = bkSatirlarYeni(ay, oh, C); }
     }
     yukle(ay);
     function uyariHtml(){
@@ -18480,9 +18492,10 @@ Dikkat edilmesi gereken 2 nokta:
         return 'SGK tahakkuk fişinden yazıldı: primler ₺' + muhTutar(prim) + ' − teşvik / destek ₺' + muhTutar(T.indirim) + ' (kişilere dağıtıldı). Kutuyu boşaltırsanız program tahmini gelir.' +
           (fazla > 0.004 ? ' Yazılan tutar primlerden ₺' + muhTutar(fazla) + ' fazla (gecikme zammı ya da başka kalem olabilir): teşvik / destek 0 alındı; kontrol edin.' : '');
       }
+      if (!C.tesvik && !C.destekVar && !(T.indirim > 0.004)) return 'Teşvik / destek yok: SGK\'ya işçi ve işveren primlerinin tamamı ödenir (₺' + muhTutar(prim) + '). SGK tahakkuk fişindeki tutar farklıysa yazın.';
       var p = [T.tesT > 0.004 ? 'imalat teşviki (5 puan) ₺' + muhTutar(T.tesT) : '', T.destekT > 0.004 ? 'asgari ücret desteği ₺' + muhTutar(T.destekT) : ''].filter(Boolean);
       return 'Program tahmini: primler ₺' + muhTutar(prim) + (T.indirim > 0.004 ? ' − teşvik / destek ₺' + muhTutar(T.indirim) + (p.length && Math.abs(T.tesT + T.destekT - T.indirim) < 0.05 ? ' (' + p.join(' + ') + ')' : '') : '') +
-        '. Teşvik ve destek ücret pusulasında yer almaz, SGK tahakkuk fişinde düşülür: fişteki ödenecek tutarı yazın' + (T.indirim > 0.004 ? '; teşvik / destek yoksa primler toplamını yazın.' : '.');
+        '. Teşvik ve destek ücret pusulasında yer almaz, SGK tahakkuk fişinde düşülür; şirket almıyorsa işaretleri kaldırın. Fişteki ödenecek tutar farklıysa yazın.';
     }
     function toplamGuncelle(){
       var l = satir.filter(function(s){ return s.dahil; });
@@ -18524,6 +18537,7 @@ Dikkat edilmesi gereken 2 nokta:
       el.querySelector('[data-bkgovde]').innerHTML = satir.map(satirHtml).join('') || '<tr><td colspan="' + (BK_SUTUN.length + 2) + '" class="empty">Satır yok</td></tr>';
       var bn = el.querySelector('[data-bk="belgeNo"]'); if (bn) bn.value = kayit ? kayit.belgeNo || '' : '';
       var si = el.querySelector('[data-bk="sgk"]'); if (si) si.value = '';
+      var ct = el.querySelector('[data-bk="tesvik"]'), cd = el.querySelector('[data-bk="destek"]'); if (ct) ct.checked = !!C.tesvik; if (cd) cd.checked = !!C.destekVar;
       toplamGuncelle();
     }
     var z = bkMesaiZam(), ayS = bordroAySecenek(); if (!ayS.some(function(o){ return o.value === ay; })) ayS.unshift({ value: ay, label: muhAyAdi(ay) });
@@ -18535,7 +18549,10 @@ Dikkat edilmesi gereken 2 nokta:
       '<div class="onay-ozet" data-bkozet></div>' +
       '<div class="tablewrap"><table class="bk-tablo"><thead><tr><th>Personel</th>' + BK_SUTUN.map(function(c){ return '<th class="num" title="' + escAttr(bkIpucu(c)) + '">' + esc(c[1]) + '</th>'; }).join('') + '<th class="num" title="Brüt + işveren payı − teşvik / destek (şirkete maliyet, gider)">Maliyet</th></tr></thead>' +
       '<tbody data-bkgovde></tbody><tfoot><tr data-bktoplam></tr></tfoot></table></div>' +
-      '<div class="bk-sgk"><label>SGK\'ya ödenecek <span class="muted">(SGK tahakkuk fişinden)</span><input type="text" inputmode="decimal" autocomplete="off" data-bk="sgk" title="SGK tahakkuk fişindeki ödenecek tutar (işçi + işveren primleri, teşvik / destek düşülmüş). Boş bırakırsanız program tahmini."></label><span class="muted" data-bksgknot></span></div>' +
+      '<div class="bk-sgk"><label>SGK\'ya ödenecek <span class="muted">(SGK tahakkuk fişinden)</span><input type="text" inputmode="decimal" autocomplete="off" data-bk="sgk" title="SGK tahakkuk fişindeki ödenecek tutar (işçi + işveren primleri, teşvik / destek düşülmüş). Boş bırakırsanız program hesabı."></label>' +
+        '<label class="bk-isaret" title="Şirket imalat sektöründe 5 puan SGK teşviki (hazine indirimi) alıyorsa işaretleyin: işveren SGK payından brütün %5\'i düşülür. Tanımlar › Vergi & bordro\'ya da kaydedilir."><input type="checkbox" data-bk="tesvik"> 5 puan SGK teşviki alınıyor</label>' +
+        '<label class="bk-isaret" title="Şirket asgari ücret desteği alıyorsa işaretleyin: kişi başı ₺' + muhTutar(C.destekTutar) + ' (gün payı) SGK borcundan düşülür. Tanımlar › Vergi & bordro\'ya da kaydedilir."><input type="checkbox" data-bk="destek"> Asgari ücret desteği alınıyor</label>' +
+        '<span class="muted" data-bksgknot></span></div>' +
       '<div class="muted" style="font-size:11.5px;margin-top:6px" data-bkdag></div>' +
       '<div class="oz-detay-alt"><button type="button" class="btn secondary small" data-bkekle="1">+ Listede olmayan kişi</button>' +
       '<label class="bk-karta"><input type="checkbox" data-bk="kartaYaz" checked> Kartında aylık net maaş olmayan personelin kartına aylık neti yaz (maaş × 30 ÷ gün; sonraki aylar ve mesai oradan hesaplanır)</label></div>' +
@@ -18543,7 +18560,7 @@ Dikkat edilmesi gereken 2 nokta:
         '<b>Net</b> = maaş + fazla mesai + prim; avans düşülünce net ödenen. Fazla mesai = aylık net ÷ 225 × ' + fmt2(1 + z / 100) + ' (%' + fmt2(z) + ' zam) × saat. ' +
         'SGK işçi payı brütün %14\'ü, işsizlik %1\'i. <b>Gelir vergisi</b> matrahı brüt − SGK − işsizlik; yıl başından birikimli matrahla dilim dilim hesaplanır, asgari ücretin vergisi istisna olarak düşülür. <b>Damga vergisi</b> asgari ücreti aşan brütün binde 7,59\'u. ' +
         'Eksik gün (30\'dan az) varsa ayın neti doğrudan brüte çevrilir; asgari ücret istisnası gün oranında azaltılmaz. Yıl içinde işe girende istisna giriş ayından sayılır (giriş ayı 1. ay, ilk dilim %15). ' +
-        '<b>İşveren payı</b> pusuladaki gibi SGK %21,75 + işsizlik %2. ' + (C.tesvik || C.yp.destek ? [C.tesvik ? 'İmalat teşviki (5 puan)' : '', C.yp.destek ? 'asgari ücret desteği (kişi başı ₺' + muhTutar(C.yp.destek) + ', gün payı)' : ''].filter(Boolean).join(' ve ') + ' pusulada görünmez, SGK tahakkuk fişinde düşülür: tablonun altındaki <b>SGK\'ya ödenecek</b> kutusuna fişteki tutarı yazın. ' : '') +
+        '<b>İşveren payı</b> pusuladaki gibi SGK %21,75 + işsizlik %2. 5 puan SGK teşviki ve asgari ücret desteği (kişi başı ₺' + muhTutar(C.destekTutar) + ', gün payı) pusulada görünmez, SGK tahakkuk fişinde düşülür: şirket alıyorsa tablonun altında işaretleyin (Tanımlar › Vergi & bordro\'ya da kaydedilir); işaretsizse düşülmez. SGK tahakkuk fişindeki ödenecek tutar farklıysa <b>SGK\'ya ödenecek</b> kutusuna yazın. ' +
         'Oranlar ve asgari ücret (brüt ₺' + muhTutar(C.yp.asgari) + ') Tanımlar › Vergi & bordro\'dan. Kaydedince Bordro Özeti\'ne işlenir, muhasebe fişi oluşur; net maaş, muhtasar ve SGK ödemeleri oradan / onay listesinden yapılır.</div></details>' +
       '</div>';
     modalAc({ title: 'Kişi kişi bordro', genislik: 'tam', kaydetEtiket: 'Bordroyu işle', html: html,
@@ -18558,6 +18575,10 @@ Dikkat edilmesi gereken 2 nokta:
           var x = e.target; if (!x.dataset) return;
           if (x.dataset.bk === 'ay'){ yukle(x.value); ciz(); return; }
           if (x.dataset.bk === 'sgk'){ toplamGuncelle(); return; } // yazım düzelir
+          if (x.dataset.bk === 'tesvik' || x.dataset.bk === 'destek'){ // r428: teşvik / destek alınıyor mu
+            if (x.dataset.bk === 'tesvik') C.tesvik = x.checked; else C.destekVar = x.checked;
+            satir.forEach(function(s, i){ s.indirim = bkIndirimTahmin(s, C); bkTopla(s); satirGuncelle(i); }); toplamGuncelle(); return;
+          }
           if (x.dataset.bki == null) return;
           var i = Number(x.dataset.bki), s = satir[i]; if (!s) return;
           if (x.dataset.bkk === 'dahil'){ s.dahil = x.checked; satirGuncelle(i); toplamGuncelle(); return; }
@@ -18576,12 +18597,18 @@ Dikkat edilmesi gereken 2 nokta:
         if (l.some(function(s){ return !String(s.ad || '').trim(); })){ toast('Listede olmayan kişinin adını yazın.', true); return false; }
         var ters = l.filter(function(s){ return s.net < 0; }); if (ters.length){ toast(ters.map(function(s){ return s.ad; }).join(', ') + ': kesintiler brütten fazla; rakamları kontrol edin.', true); return false; }
         var baska = bordrolar().find(function(b){ return b.ay === ay && (!kayit || b.id !== kayit.id); }); if (baska){ toast(muhAyAdi(ay) + ' bordrosu bu arada girilmiş; pencereyi kapatıp onu düzenleyin.', true); return false; }
-        var veri = bkKayit(ay, l, (fe.querySelector('[data-bk="belgeNo"]') || {}).value || '', kayit, sgkHedef), k = kayit, kartaYaz = (fe.querySelector('[data-bk="kartaYaz"]') || {}).checked;
+        var veri = bkKayit(ay, l, (fe.querySelector('[data-bk="belgeNo"]') || {}).value || '', kayit, sgkHedef, C), k = kayit, kartaYaz = (fe.querySelector('[data-bk="kartaYaz"]') || {}).checked;
+        var P0 = kvParam(), ayarDegisti = !!P0.imalatTesvik !== !!C.tesvik || !!P0.asgariDestekVar !== !!C.destekVar;
         var kart = kartaYaz && izinVar('duzenle') ? l.filter(function(s){ var p = s.personelId && (state.personel || []).find(function(x){ return x.id === s.personelId; }); return p && !(personelNetTL(p) > 0) && bkAylik(s) > 0; }) : [];
         (k ? kayitGuncelle('tanimKayitlari', k.id, veri) : kayitEkle('tanimKayitlari', veri)).then(function(){
           var o = k && k.maasOdeme && Number(k.maasOdeme.tutar) > 0 ? muhR2(bordroHesap(veri).net - Number(k.maasOdeme.tutar)) : 0;
           toast('✓ ' + muhAyAdi(ay) + ' bordrosu işlendi (' + l.length + ' kişi)' + (Math.abs(o) >= 0.01 ? ' · ödenen net maaşla ₺' + muhTutar(o) + ' fark var' : '') + (k ? '' : '; net maaş, muhtasar ve SGK ödemeleri onay listesinde'));
           return Promise.all(kart.map(function(s){ return kayitGuncelle('personel', s.personelId, { netMaasTL: bkAylik(s) }); })).then(function(){ if (kart.length) toast('✓ ' + kart.length + ' personel kartına aylık net maaş yazıldı'); });
+        }).then(function(){ // r428: teşvik / destek işareti Tanımlar'a (onay listesi, nakit planı, personel maliyeti aynı ayarla)
+          if (!ayarDegisti) return;
+          return configWrite({ sirket: Object.assign({}, (state.config && state.config.sirket) || {}, { imalatTesvik: !!C.tesvik, asgariDestekVar: !!C.destekVar, tesvikSecildi: true }) })
+            .then(function(){ toast('✓ Tanımlar › Vergi & bordro: teşvik ' + (C.tesvik ? 'alınıyor' : 'yok') + ', asgari ücret desteği ' + (C.destekVar ? 'alınıyor' : 'yok')); })
+            .catch(function(e){ toast('Teşvik / destek ayarı Tanımlar\'a yazılamadı: ' + dbErrMsg(e), true); });
         }).catch(function(e){ toast('Kaydedilemedi: ' + dbErrMsg(e), true); });
         return true;
       } });
@@ -22727,7 +22754,8 @@ Dikkat edilmesi gereken 2 nokta:
       fiyat: 0, fiyatArtisOcak: 0, talasGeliriAylik: 0, ekGelirAylik: 0, tahsilatGun: 0, kdvTevkifat: 0,
       // Personel (net ₺/ay)
       personel: [],
-      maasArtisOcak: 0, imalatTesvik: true, asgariDestek: 1270, asgariDestekSonYil: 2026, kidemKarsilik: true, maasOdemeGunu: 5, yemekServisKisi: 0, servisKisi: 0,
+      maasArtisOcak: 0, imalatTesvik: false, asgariDestekVar: false, asgariDestek: 1270, asgariDestekSonYil: 2026, // r428: teşvik / destek varsayılan yok (alınıyorsa Tanımlar'da ya da bordroda işaretlenir)
+      kidemKarsilik: true, maasOdemeGunu: 5, yemekServisKisi: 0, servisKisi: 0,
       // Vergi parametreleri
       asgariBrut: 33030, asgariArtisOcak: 25,
       dilimler: [190000, 400000, 1500000, 5300000], dilimOran: [15, 20, 27, 35, 40], dilimArtisOcak: 25,
@@ -22808,7 +22836,7 @@ Dikkat edilmesi gereken 2 nokta:
       var asg = P.asgariBrut * Math.pow(1 + P.asgariArtisOcak/100, k);
       var dil = P.dilimler.map(function(d){ return d * Math.pow(1 + P.dilimArtisOcak/100, k); });
       // Asgari ücret desteği (5510 geç. 112. md.): kişi başı aylık sabit tutar, SGK prim borcundan düşülür; kanun yalnız 2026'yı kapsar
-      var destek = yil <= (Number(P.asgariDestekSonYil) || 0) ? Number(P.asgariDestek) || 0 : 0;
+      var destek = P.asgariDestekVar && yil <= (Number(P.asgariDestekSonYil) || 0) ? Number(P.asgariDestek) || 0 : 0; // r428: yalnız "alınıyor" işaretliyse
       return { asgari: asg, asgariNet: asg * 0.85, dil: dil, oran: P.dilimOran, destek: destek };
     }
     // Bir ay için brütten nete: işçi kesintileri (asgari ücret istisnası + kümülatif matrah dahil)
@@ -27140,14 +27168,16 @@ Dikkat edilmesi gereken 2 nokta:
     ['Personel ve ödeme düzeni', 'Kadro Tanımlar › Personel listesinden gelir.', [
       ['maasOdemeGunu', 'Maaş ödeme günü', 'num', 'ayın günü'],
       ['cumartesiZam', 'Cumartesi mesai zammı', 'num', '%'],
-      ['pazarZam', 'Pazar mesai zammı', 'num', '%'], ['imalatTesvik', 'İmalat SGK 5 puan teşviki', 'bool', ''],
-      ['asgariDestek', 'Asgari ücret desteği', 'num', '₺/kişi/ay'], ['asgariDestekSonYil', 'Asgari ücret desteği son yılı', 'num', 'yıl']], 'sirketPersonel'],
+      ['pazarZam', 'Pazar mesai zammı', 'num', '%'], ['imalatTesvik', 'İmalat SGK 5 puan teşviki alınıyor', 'bool', ''],
+      ['asgariDestekVar', 'Asgari ücret desteği alınıyor', 'bool', ''], ['asgariDestek', 'Asgari ücret desteği tutarı', 'num', '₺/kişi/ay'], ['asgariDestekSonYil', 'Asgari ücret desteği son yılı', 'num', 'yıl']], 'sirketPersonel'],
     ['Vergi ve mevzuat', 'Yasal oranlar; mevzuat değişince güncelleyin.\n\nŞirket kuruluş tarihi: o güne kadar iş Virgo Hidrolik olarak yürür; önceki üretim Virgo hesabında sayılır. Vergi, SGK, muhtasar, bordro ve fatura uyarıları bu tarihten bağımsız her ay görünür. Şirket kurulunca vergi dairesine kayıt (işe başlama) tarihini yazın.', [
       ['asgariBrut', 'Asgari ücret (brüt)', 'num', '₺/ay'], ['kdvOrani', 'KDV', 'num', '%'], ['kvOrani', 'Kurumlar vergisi', 'num', '%'],
       ['kurulusTarihi', 'Şirket kuruluş tarihi', 'date', 'öncesi Virgo dönemi']], 'sirketVergi']
   ];
   var SIRKET_ANAHTAR = []; SIRKET_ALANLAR.forEach(function(g){ g[2].forEach(function(f){ SIRKET_ANAHTAR.push(f[0]); }); });
   function sirketDeger(k){ var s = (state.config && state.config.sirket) || {}; var v = s[k]; return (v === undefined || v === null || v === '') ? undefined : v; }
+  // r428: imalat teşviki r428 öncesi öneriyle ("Evet") kaydediliyordu; bilerek seçilmediyse (tesvikSecildi yok) sayılmaz, varsayılan: yok
+  function sirketGecerli(k){ return k === 'imalatTesvik' && !sirketDeger('tesvikSecildi') ? undefined : sirketDeger(k); }
   function sirketKur(){ return state.config ? Number(state.config.eurTryKuru) || 0 : 0; }
   // Tanımlar boşken (ilk açılış) modelin yasal varsayılanları öneri olarak gösterilir; kaydedince Tanımlar'a yazılır
   function sirketOneri(k){ return KV_MODEL.varsayilan()[k]; }
@@ -27162,7 +27192,7 @@ Dikkat edilmesi gereken 2 nokta:
       var h = hostlar[gi]; if (!h) return;
       h.innerHTML = (gi === 0 ? oneri : '') + '<div class="block"><div class="block-head"><h3>' + esc(g[0]) + ' ' + infoIco(g[1]) + '</h3></div><div class="block-body"><div class="sirket-grid">' +
           g[2].map(function(f){
-            var v = sirketDeger(f[0]); if (v === undefined) v = sirketOneri(f[0]);
+            var v = sirketGecerli(f[0]); if (v === undefined) v = sirketOneri(f[0]);
             var inp = f[2] === 'bool' ? '<select data-sirket="' + f[0] + '" data-tip="bool"><option value="1"' + (v ? ' selected' : '') + '>Evet</option><option value="0"' + (!v ? ' selected' : '') + '>Hayır</option></select>'
               : f[2] === 'date' ? '<input type="date" data-sirket="' + f[0] + '" data-tip="date" value="' + escAttr(/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '') + '">' // r414
               : '<input type="number" step="any" min="0" data-sirket="' + f[0] + '" value="' + escAttr(v == null ? '' : v) + '"' + (/^₺/.test(f[3]) ? ' data-para="TRY"' : '') + '>';
@@ -27172,9 +27202,10 @@ Dikkat edilmesi gereken 2 nokta:
     // öneriyle dolan alanlar henüz kayıtlı değil: kaydet düğmesi açık gelsin
     if (bos && typeof tanimDurumCiz === 'function'){ TANIM_KIRLI.sirket = true; tanimDurumCiz(); }
   }
-  function sirketFormDeger(k){ var el = document.querySelector('#panel-tanimlar [data-sirket="' + k + '"]'); if (!el) return sirketDeger(k); return el.dataset.tip === 'bool' ? el.value === '1' : el.dataset.tip === 'date' ? (/^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : '') : (Number(el.value) || 0); }
+  function sirketFormDeger(k){ var el = document.querySelector('#panel-tanimlar [data-sirket="' + k + '"]'); if (!el) return k === 'imalatTesvik' ? !!sirketGecerli(k) : sirketDeger(k); return el.dataset.tip === 'bool' ? el.value === '1' : el.dataset.tip === 'date' ? (/^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : '') : (Number(el.value) || 0); }
   function sirketKayitVerisi(){
     var o = Object.assign({}, (state.config && state.config.sirket) || {}); SIRKET_ANAHTAR.forEach(function(k){ o[k] = sirketFormDeger(k); });
+    o.tesvikSecildi = true; // r428: teşvik bilerek seçildi
     return { sirket: o };
   }
   EK_HER_ZAMAN.push(sirketCiz);
@@ -27213,7 +27244,7 @@ Dikkat edilmesi gereken 2 nokta:
   var KV_REF = SIRKET_ANAHTAR.concat(['gunduzSaat', 'cumartesi', 'cumartesiSaat', 'pazar', 'pazarSaat', 'personel']);
   function kvTanimRef(k){
     var c = state.config || {};
-    if (SIRKET_ANAHTAR.indexOf(k) > -1) return sirketDeger(k);
+    if (SIRKET_ANAHTAR.indexOf(k) > -1) return sirketGecerli(k);
     var gun = c.kapasiteGunler && c.kapasiteGunler.length === 7 ? c.kapasiteGunler : null;
     if (k === 'aktifMakine') return Number(c.kapasiteMakineSayisi) > 0 ? Number(c.kapasiteMakineSayisi) : undefined;
     if (k === 'gunduzSaat') return gun && gun[0].calisiyor && Number(gun[0].saat) > 0 && Number(gun[0].saat) <= 12 ? Number(gun[0].saat) : undefined;
