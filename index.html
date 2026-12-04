@@ -2261,7 +2261,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-04-r433</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-04-r434</div>
     </div>
   </nav>
   <main>
@@ -2284,9 +2284,9 @@
       <!-- r391: düzen modu çubuğu ve bölümler. Bölümlerin yeri m25_ozet_duzen.js'te (ozetDuzenUygula): sıralı liste, tam / sol / sağ -->
       <div class="oz-duzen-cubuk" id="ozetDuzenCubuk" hidden><span>Bölümleri oklarla taşıyın: <b>↑ ↓</b> sıra, <b>← →</b> sol / sağ sütun, <b>⇔</b> tam genişlik; <b>Gizle</b> ile kaldırın. Ayar sizin için, bu tarayıcıda saklanır.</span><span class="oz-duzen-cubuk-btn"><button type="button" class="btn secondary small" data-ozduzen="sifirla">Varsayılana dön</button><button type="button" class="btn small" data-ozduzen="bitir">✓ Bitti</button></span></div>
       <div id="ozetAlan">
-      <div class="block onay-blok" id="ozetOnay" hidden></div>
       <div class="block ozet-serit" id="ozetDonemSerit"><div class="block-body" id="ozetDonemSeritIc"></div></div>
       <div class="cards ozet-kpi" id="ozetCards"></div>
+      <div class="block onay-blok" id="ozetOnay" hidden></div>
       <div class="block" id="ozetMakineler">
             <div class="block-head"><h3>Makineler <span class="info-ico" tabindex="0">!<span class="info-bubble">Durum: makinenin son üretim kaydı (bugün kayıt varsa "bugün"). Satırın üzerine gelince son iş görünür.
 Doluluk: bu ay üretilen her ürünün birim süresine (dk/adet) göre harcanan süre ÷ ayın 1'inden bugüne kapasite (Tanımlar &gt; Kapasite). Yeşil %70 altı · mavi %70–100 · kırmızı kapasite aşıldı.
@@ -18088,14 +18088,20 @@ Dikkat edilmesi gereken 2 nokta:
   };
   // ---------- r412: Onayınızı bekleyen işler (kullanıcı isteği) ----------
   // "Bordroları sen hesapla, otomatik olması gereken şekilde hazırla, bana sun; onaylarsam işle. Bütün vergi işlemleri böyle olsun: KDV, muhtasar…
-  // hepsini gününde hazırla, olması gerekeni nedenleriyle yaz." Program her işi döneminin bittiği gün hazırlar ve Özet'in en üstünde nedenleriyle
-  // gösterir; onaylanmayan hiçbir şey kaydedilmez:
+  // hepsini gününde hazırla, olması gerekeni nedenleriyle yaz." Program her işi döneminin bittiği gün hazırlar ve Özet'te nedenleriyle
+  // gösterir (r434: en üstten dönem şeridi ve kartların altına alındı); onaylanmayan hiçbir şey kaydedilmez:
   //   · Bordro (ayın son 3 gününden itibaren): kişi kişi netten brüte → onayla Bordro Özeti kaydı + muhasebe fişi (bordroFisleri)
   //   · Net maaş ödemesi (bordro onaylanınca): onayla bordroya ödeme (335 B / kasa-banka A)
   //   · KDV (ay bitince): KDV Beyanı'ndaki hesap → onayla KDV mahsup fişi (yoksa) + ödeme kaydı; ödenecek yoksa yalnız mahsup fişi (devreden)
   //   · KDV-2, muhtasar (ücret GV + DV + stopaj), SGK primleri, geçici vergi: Vergi & SGK borcu → onayla ödeme kaydı (tutar değiştirilebilir)
   // Son 3 ay bakılır (daha eskisi Vergi & SGK Ödemeleri sayfasında). "Listeden kaldır" denen iş bir daha sorulmaz (config.onayKapali).
   var ONAY_AY_GERI = 3;
+  // r434 (kullanıcı: "Kasım bordrosu girilmesine rağmen uyarılarda görünüyor"): bordro takibi programa girilen ilk bordronun ayında başlar.
+  // Ondan önceki aylar için "Bordro özeti girişi" (Takvim / Uyarılar) ve "… bordrosu" onayı sorulmaz: o aylarda maaş programda yoktu
+  // (Özet de maaşı ilk bordro ayından itibaren bordrodan, öncesinde Giderler'den sayar: ozetBordroIlkAy). Önceden Kasım girilince
+  // "Gecikti: Bordro özeti girişi · Ekim 2026 (son gün 15.11.2026)" kalıyordu ve Kasım'ın uyarısı sanılıyordu.
+  // İlk bordrodan sonraki ayların eksiği (ör. Eylül ve Kasım var, Ekim yok) uyarılmaya devam eder.
+  function bordroTakipOncesi(ay){ var ilk = ozetBordroIlkAy(); return !!ilk && !!ay && ay < ilk; }
   function onayKapaliListe(){ var l = state.config && state.config.onayKapali; return Array.isArray(l) ? l : []; }
   function onayMaasGunu(ay){ return muhAyEkle(ay, 1) + '-' + String(Math.min(28, Math.max(1, Number(sirketDeger('maasOdemeGunu')) || 5))).padStart(2, '0'); }
   // Bordroyu kişi kişi hesaplar (₺). Net maaş Tanımlar › Personel'den (sözleşme net); ay 30 gün: Puantaj / İzinler'deki ücretsiz izin, rapor,
@@ -18158,7 +18164,7 @@ Dikkat edilmesi gereken 2 nokta:
     var bekleyenBordro = {};
     if (sekmeIzinli('bordro')){
       bordroAylar.forEach(function(ay){
-        if (bordrolar().some(function(b){ return b.ay === ay; })) return;
+        if (bordrolar().some(function(b){ return b.ay === ay; }) || bordroTakipOncesi(ay)) return;
         var h = bordroOtoHesap(ay); if (!h.kisiler.length) return;
         bekleyenBordro[ay] = 1;
         l.push({ id: 'bordro:' + ay, tur: 'bordro', ay: ay, son: onayMaasGunu(ay), baslik: muhAyAdi(ay) + ' bordrosu', tutar: h.T.maliyet, tutarAd: 'şirkete maliyeti',
@@ -18898,7 +18904,8 @@ Dikkat edilmesi gereken 2 nokta:
         if (ac.bordro && sekmeIzinli('bordro')){
           var kisi = (state.personel || []).filter(function(x){ return KV_MODEL.kistOran(p, x.iseGiris, x.istenCikis, 0) > 0 && (personelNetTL(x) > 0 || personelIsverenTL(x) > 0); }).length;
           var bGir = bordrolar().some(function(b){ return b.ay === p; }), mGir = (state.giderler || []).some(function(g){ return g.tur === 'Maaş' && ayda(g, p) && !ozetBordroylaCakisir(g, ozetBordroIlkAy()); });
-          if (kisi || bGir) ekle({ anahtar: 'bordro:' + p, seri: 'bordro', tarih: kSon, baslik: tur.bordro.ad, donem: muhAyAdi(p), tab: 'bordro',
+          // r434: programdaki ilk bordrodan önceki ay sorulmaz (bordro takibi o ay başladı); maaş gideri girilmişse ✓ olarak görünmeye devam eder
+          if ((kisi || bGir) && (mGir || !bordroTakipOncesi(p))) ekle({ anahtar: 'bordro:' + p, seri: 'bordro', tarih: kSon, baslik: tur.bordro.ad, donem: muhAyAdi(p), tab: 'bordro',
             alt: bGir || mGir ? '' : kisi + ' personel; girilmeyince Özet\'te maaş tahmini sayılır', oto: bGir ? { yapildi: true, not: 'bordro girildi' } : mGir ? { yapildi: true, not: 'maaş gideri girildi' } : null });
         }
         if (ac.kira && sekmeIzinli('giderler')){
@@ -30150,9 +30157,9 @@ Dikkat edilmesi gereken 2 nokta:
   // "Özeti düzenle" düzen modunu açar: her bölümün üstünde ↑ ↓ ← → ⇔ ve Gizle / Göster düğmeleri. Ayar kullanıcıya özel, bu tarayıcıda saklanır.
   var OZET_DUZEN_KEY = 'ozerp_ozet_duzen_v1';
   var OZET_BIRIMLER = [
-    { k: 'ozetOnay', ad: 'Onayınızı bekleyen işler', yer: 'tam' }, // r412
     { k: 'ozetDonemSerit', ad: 'Dönem şeridi', yer: 'tam' },
     { k: 'ozetCards', ad: 'Kartlar', yer: 'tam' },
+    { k: 'ozetOnay', ad: 'Onayınızı bekleyen işler', yer: 'tam' }, // r412; r434: en üstten özetin (dönem şeridi + kartlar) altına
     { k: 'ozetMakineler', ad: 'Makineler', yer: 'sol' },
     { k: 'ozetEkUst', ad: 'Uyarılar', yer: 'sag' },
     { k: 'ozetDarbogaz', ad: 'Operasyon darboğazı', yer: 'sag' },
@@ -30173,7 +30180,13 @@ Dikkat edilmesi gereken 2 nokta:
     var t = {}; try { t = JSON.parse(localStorage.getItem(OZET_DUZEN_KEY) || '{}') || {}; } catch(e){}
     var d = t[aktifKullaniciId() || '-'] || {}, gizli = [], l = [];
     (d.gizli || []).forEach(function(k){ (OZET_ESKI_ANAHTAR[k] || [k]).forEach(function(x){ if (ozetBirim(x) && gizli.indexOf(x) < 0) gizli.push(x); }); });
-    if (d.v === 2 && Array.isArray(d.l)) d.l.forEach(function(x){ if (x && ozetBirim(x.k) && ['tam', 'sol', 'sag'].indexOf(x.yer) > -1 && !l.some(function(y){ return y.k === x.k; })) l.push({ k: x.k, yer: x.yer }); });
+    if ((d.v === 2 || d.v === 3) && Array.isArray(d.l)) d.l.forEach(function(x){ if (x && ozetBirim(x.k) && ['tam', 'sol', 'sag'].indexOf(x.yer) > -1 && !l.some(function(y){ return y.k === x.k; })) l.push({ k: x.k, yer: x.yer }); });
+    // r434: v2'de kaydedilmiş düzende onay bölümü eski varsayılan yerinde (en üstte) duruyor: bir kez kartların altına alınır.
+    // Sonra kullanıcı nereye taşırsa orada kalır (yeni kayıt v3).
+    if (d.v === 2){
+      var oi = -1, ki = -1; l.forEach(function(x, j){ if (x.k === 'ozetOnay') oi = j; if (x.k === 'ozetCards') ki = j; });
+      if (oi > -1 && ki > -1 && oi < ki){ var on = l.splice(oi, 1)[0]; l.splice(ki, 0, { k: on.k, yer: 'tam' }); }
+    }
     // listede olmayan bölüm (yeni eklenen) varsayılan yerine: kendisinden sonraki bölümün önüne
     OZET_BIRIMLER.forEach(function(b, i){
       if (l.some(function(y){ return y.k === b.k; })) return;
@@ -30182,7 +30195,7 @@ Dikkat edilmesi gereken 2 nokta:
     });
     return { l: l, gizli: gizli };
   }
-  function ozetDuzenYaz(d){ try { var t = JSON.parse(localStorage.getItem(OZET_DUZEN_KEY) || '{}') || {}; t[aktifKullaniciId() || '-'] = { v: 2, l: d.l, gizli: d.gizli }; localStorage.setItem(OZET_DUZEN_KEY, JSON.stringify(t)); } catch(e){} }
+  function ozetDuzenYaz(d){ try { var t = JSON.parse(localStorage.getItem(OZET_DUZEN_KEY) || '{}') || {}; t[aktifKullaniciId() || '-'] = { v: 3, l: d.l, gizli: d.gizli }; localStorage.setItem(OZET_DUZEN_KEY, JSON.stringify(t)); } catch(e){} }
   // Satırlar: tam genişlik bölüm tek başına; art arda sol / sağ bölümler bir iki sütunlu satır (idx: listedeki sıra numaraları)
   function ozetSatirlar(l, gor){
     var rows = [], cur = null;
