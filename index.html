@@ -2261,7 +2261,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-03-r432</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-04-r433</div>
     </div>
   </nav>
   <main>
@@ -20418,6 +20418,7 @@ Dikkat edilmesi gereken 2 nokta:
     { k: 'kdv', ad: 'KDV', alt: 'KDV özeti (KDV-1 / KDV-2), belge dökümü, cari bazında alış / satış (mutabakat)' },
     { k: 'fatura', ad: 'Faturalar', alt: 'satış ve alış faturaları (başlık + kalem), satış iadeleri, kur farkı faturaları' },
     { k: 'gider', ad: 'Giderler', alt: 'gider fişleri (fatura, makbuz, SMM…)' },
+    { k: 'stok', ad: 'Stok', alt: 'dönem sonu stok adetleri, birim maliyet ve ₺ değeri (envanter); dönem içi stok giriş / çıkış hareketleri' },
     { k: 'nakit', ad: 'Tahsilat, ödeme, kasa & banka', alt: 'tahsilatlar, ödemeler, hesap hareketleri (devir ve bakiye), çek / senet' },
     { k: 'personel', ad: 'Bordro, vergi & SGK', alt: 'aylık bordro, kişi kişi bordro, beyan / prim tahakkuku ve ödemeleri' },
     { k: 'cari', ad: 'Cariler', alt: 'VKN / TCKN kontrolü, vergi dairesi, adres ve dönem sonu bakiyesi' },
@@ -20448,7 +20449,7 @@ Dikkat edilmesi gereken 2 nokta:
     var bas = basAy + '-01', bit = muhAySonu(bitAy), aylar = mmAylar(basAy, bitAy);
     var ic = function(t){ t = String(t || '').slice(0, 10); return t >= bas && t <= bit; };
     var sec = function(k){ return !secim || secim[k] !== false; };
-    var cfg = state.config || {}, sayfalar = [], kontrol = [];
+    var cfg = state.config || {}, sayfalar = [], kontrol = [], stokOzet = null;
     function K(onem, konu, d, aciklama){ kontrol.push([ayAnahtari(d.tarih) || '', onem, konu, d.tur || '', d.tarih || '', d.no || '', d.cari || '', aciklama]); }
     var paraOnce = _muhPara; _muhPara = 'TRY';
     try {
@@ -20650,6 +20651,44 @@ Dikkat edilmesi gereken 2 nokta:
             muhR2(yerel ? g.belgeTutar : g.tutar), muhR2(yerel ? g.belgeKdv : g.kdvTutar), mt].concat(mmOranHucreleri(gk.l, dg, kur))
             .concat([kd, muhR2(mt + kd), g.odemeDurumu || '', g.odeyenOrtak ? g.odeyenOrtak + ' (ortak)' : '', g.hesapId ? hesapAdi(g.hesapId) : '', Number(g.donemAy) > 1 ? Number(g.donemAy) : '']); }) });
     }
+    if (sec('stok')){ // r433: stok adetleri — dönem sonu miktarı = bugünkü miktar − dönem sonundan sonraki hareketler; maliyet o tarihteki ağırlıklı ortalama
+      var stH = (state.stokHareketleri || []).filter(function(h){ return h.stokId && Number(h.miktar); });
+      var stTrf = function(h){ return h.kaynakTur === 'transfer' || /^Transfer/.test(h.tur || ''); }; // depolar arası: toplam miktarı değiştirmez
+      var stSonra = {}, stDonem = {}, stMal = {};
+      stH.forEach(function(h){
+        var t = String(h.tarih || '').slice(0, 10), m = Number(h.miktar) || 0, o = String(h.olusturma || '');
+        if (t > bit){
+          stSonra[h.stokId] = (stSonra[h.stokId] || 0) + m;
+          // dönem sonundan sonraki ilk maliyet değişikliğinin "önceki maliyeti" = dönem sonundaki maliyet
+          var x = stMal[h.stokId];
+          if (h.maliyetOnce !== '' && h.maliyetOnce != null && (!x || t < x.t || (t === x.t && o < x.o))) stMal[h.stokId] = { t: t, o: o, v: Number(h.maliyetOnce) || 0 };
+        } else if (t >= bas && !stTrf(h)){ var d = stDonem[h.stokId] || (stDonem[h.stokId] = { g: 0, c: 0 }); if (m > 0) d.g += m; else d.c -= m; }
+      });
+      if (!kovaDocs.stokHareketleri) K('Uyarı', 'Stok hareketleri yüklenmedi', { tarih: bit, tur: 'Stok', no: '', cari: '' }, 'Stok hareketleri henüz yüklenmemişti: dönem sonu miktarı yerine bugünkü miktar yazıldı. Birkaç saniye sonra veri setini yeniden indirin.');
+      var stKur = muhKur(bit), stMaliyetsiz = [], stS = [], stTip = {};
+      state.stok.slice().sort(function(a, b){ return STOK_TIPLERI.indexOf(a.tip) - STOK_TIPLERI.indexOf(b.tip) || String(a.kod || a.ad || '').localeCompare(String(b.kod || b.ad || ''), 'tr'); }).forEach(function(s){
+        var d = stDonem[s.id] || { g: 0, c: 0 }, son = muhR2x4((Number(s.miktar) || 0) - (stSonra[s.id] || 0)), ilk = muhR2x4(son - d.g + d.c);
+        if (Math.abs(son) < 1e-9 && Math.abs(ilk) < 1e-9 && !d.g && !d.c) return;
+        var mus = s.tip === 'Müşteri Malı', pb = s.pb === 'TRY' ? 'TRY' : 'EUR', kur = pb === 'TRY' ? 1 : stKur;
+        var bm = stMal[s.id] ? stMal[s.id].v : (Number(s.maliyet) || 0), deger = mus ? 0 : muhR2(Math.max(0, son) * bm * kur), not = [];
+        if (mus) not.push('müşteri malı: işletmenin envanterine girmez, değerlenmedi');
+        else if (son > 1e-9 && !(bm > 0)){ not.push('birim maliyet yok: değer hesaplanmadı'); stMaliyetsiz.push(s.kod || s.ad || '?'); }
+        if (son < -1e-9){ not.push('eksi stok'); K('Uyarı', 'Eksi stok', { tarih: bit, tur: 'Stok · ' + (s.tip || 'kart'), no: s.kod || '', cari: s.ad || '' }, (s.ad || s.kod || 'Stok kartı') + ': dönem sonunda ' + fmt2(son) + ' ' + (s.birim || 'adet') + ' — çıkış girişten fazla (mal kabul / üretim girişi eksik ya da sayım farkı).'); }
+        if (stMal[s.id]) not.push('maliyet: ' + kvTarihTR(stMal[s.id].t) + ' öncesindeki ağırlıklı ortalama');
+        if (!mus) stTip[s.tip || 'Diğer'] = (stTip[s.tip || 'Diğer'] || 0) + deger;
+        stS.push([s.kod || '', s.ad || '', s.tip || '', s.grup || '', s.birim || 'adet', ilk, muhR2x4(d.g), muhR2x4(d.c), son, mus ? '' : pb, mus ? '' : muhR2x4(bm), mus ? '' : muhR2x4(kur), mus ? '' : muhR2x4(bm * kur), mus ? '' : deger, not.join(' · ')]);
+      });
+      if (stMaliyetsiz.length) K('Uyarı', 'Stok maliyeti yok', { tarih: bit, tur: 'Stok', no: '', cari: '' }, stMaliyetsiz.length + ' stok kaleminde dönem sonu miktarı var ama birim maliyet girilmemiş, envanter değeri eksik çıkar: ' + stMaliyetsiz.slice(0, 8).join(', ') + (stMaliyetsiz.length > 8 ? ' …' : '') + '.');
+      stokOzet = { tip: stTip, kur: stKur };
+      sayfalar.push({ ad: 'Stok durumu', kolonlar: [{ ad: 'Stok kodu', g: 14 }, { ad: 'Stok adı', g: 34 }, { ad: 'Tip', g: 11 }, { ad: 'Grup', g: 14 }, { ad: 'Birim', g: 7 },
+        { ad: 'Dönem başı miktar', tip: 'sayi', g: 11 }, { ad: 'Dönem içi giriş', tip: 'sayi', g: 11 }, { ad: 'Dönem içi çıkış', tip: 'sayi', g: 11 }, { ad: 'Dönem sonu miktar', tip: 'sayi', g: 11 },
+        { ad: 'Maliyet PB', g: 7 }, { ad: 'Birim maliyet (kart PB)', tip: 'kur', g: 12 }, { ad: 'Kur (dönem sonu)', tip: 'kur', g: 9 }, { ad: 'Birim maliyet (₺)', tip: 'kur', g: 12 }, { ad: 'Dönem sonu değer (₺)', tip: 'para', g: 15 }, { ad: 'Not', g: 44 }],
+        satirlar: stS });
+      var stD = stH.filter(function(h){ return ic(h.tarih); }).sort(function(a, b){ return String(a.tarih).localeCompare(String(b.tarih)) || String(a.olusturma || '').localeCompare(String(b.olusturma || '')); });
+      sayfalar.push({ ad: 'Stok hareketleri', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Stok kodu', g: 14 }, { ad: 'Stok adı', g: 32 }, { ad: 'Hareket türü', g: 16 }, { ad: 'Miktar (+ giriş / − çıkış)', tip: 'sayi', g: 12 },
+        { ad: 'Birim', g: 7 }, { ad: 'Depo', g: 12 }, { ad: 'Belge / kaynak no', g: 18 }, { ad: 'Lot / heat no', g: 14 }, { ad: 'Açıklama', g: 36 }, { ad: 'Kullanıcı', g: 14 }],
+        satirlar: stD.map(function(h){ var s = stokKart(h.stokId) || {}; return [String(h.tarih || '').slice(0, 10), s.kod || '', s.ad || h.stokAd || '', h.tur || '', Number(h.miktar) || 0, h.birim || s.birim || 'adet', h.depo || '', h.kaynakNo || '', h.lotNo || '', h.aciklama || '', h.kullanici || '']; }) });
+    }
     if (sec('nakit')){
       sayfalar.push({ ad: 'Tahsilatlar', kolonlar: [{ ad: 'Tarih', tip: 'tarih', g: 11 }, { ad: 'Müşteri', g: 30 }, { ad: 'VKN / TCKN', g: 13 }, { ad: 'Yöntem', g: 12 }, { ad: 'Kasa / banka', g: 18 }, { ad: 'Kapanan fatura', g: 18 }, { ad: 'Dekont / belge no', g: 16 },
         { ad: 'Para birimi', g: 7 }, { ad: 'Tutar (belge PB)', tip: 'para', g: 14, toplam: false }, { ad: 'Kur', tip: 'kur', g: 9 }, { ad: 'Tutar (₺)', tip: 'para', g: 15 }, { ad: 'Not', g: 30 }],
@@ -20746,6 +20785,8 @@ Dikkat edilmesi gereken 2 nokta:
     oz.push(['Program', 'OZerp ' + surum.replace(/^sürüm:\s*/, 'sürüm ')]);
     oz.push(['Tutarlar', 'Türk lirası (₺, yasal defter). € / $ belgeler belgedeki kurla, kur yazılı değilse o günün TCMB kuruyla çevrildi; KDV Beyanı ekranıyla aynı hesap.']);
     oz.push(['Kontroller', say.Hata + ' hata · ' + say['Uyarı'] + ' uyarı · ' + say.Bilgi + ' bilgi — ayrıntı "Kontroller" sayfasında (önce hatalar).']);
+    if (stokOzet) oz.push(['Dönem sonu stok (₺)', P(muhR2(Object.keys(stokOzet.tip).reduce(function(a, k){ return a + stokOzet.tip[k]; }, 0))), // r433
+      Object.keys(stokOzet.tip).filter(function(k){ return stokOzet.tip[k] > 0; }).map(function(k){ return k + ' ₺' + muhTutar(stokOzet.tip[k]); }).join(' · ') + ' — miktar × birim maliyet (ağırlıklı ortalama), € kalemler ' + kvTarihTR(bit) + ' kuruyla (₺' + fmt2(stokOzet.kur) + '); müşteri malı hariç. Ayrıntı "Stok durumu" sayfasında.']);
     oz.push([]);
     oz.push(['AYLIK ÖZET']);
     var ozBas = ['Ay', 'Satış faturası', 'Satış matrahı (₺)', 'Hesaplanan KDV — 391 (₺)', 'Alış faturası', 'Alış matrahı (₺)', 'Gider fişi', 'Gider matrahı (₺)', 'İndirilecek KDV — 191 (₺)',
@@ -20767,14 +20808,16 @@ Dikkat edilmesi gereken 2 nokta:
     oz.push(['SAYFALAR']);
     oz.push(['Sayfa', 'Satır', 'İçerik']);
     var ACIKLAMA = {
-      'Kontroller': 'Programın bulduğu hata / uyarılar belge belge: taslak ya da resmi no\'suz fatura, VKN eksik / geçersiz, KDV hesabı tutmayan belge, mükerrer numara, belgesiz gider, belge ile muhasebe arasında KDV farkı, kasa eksi bakiye, ödenmemiş beyan',
+      'Kontroller': 'Programın bulduğu hata / uyarılar belge belge: taslak ya da resmi no\'suz fatura, VKN eksik / geçersiz, KDV hesabı tutmayan belge, mükerrer numara, belgesiz gider, belge ile muhasebe arasında KDV farkı, kasa eksi bakiye, ödenmemiş beyan, eksi / maliyetsiz stok',
       'KDV özeti': 'Ay ay KDV-1 (oran başına teslimler, tevkifatlı işlemler, istisnalar, indirimler) ve KDV-2; hesaplanan / indirilecek / devreden / ödenecek (391 / 191 / 190)',
       'KDV belge dökümü': 'KDV özetine giren her belge, oran başına bir satır',
       'Cari mutabakat (Ba-Bs)': 'Cari başına aylık KDV hariç alış / satış toplamı (tüm cariler); son sütun Ba / Bs sınırı',
       'Satış faturaları': 'Kesilmiş satış faturaları (taslak / iptal hariç): oran başına matrah ve KDV, tevkifat, istisna kodu, e-belge durumu',
       'Satış fatura kalemleri': 'Kesilmiş faturaların satırları', 'Alış faturaları': 'Alış faturaları: oran başına matrah ve KDV, tevkifat (KDV-2), stopaj, gümrük KDV\'si, ödeme durumu',
       'Alış fatura kalemleri': 'Kalemli girilen alış faturalarının satırları', 'Satış iadeleri': 'Muhasebeye işlenen satış iadeleri', 'Kur farkı faturaları': 'Dönemdeki kur farkı belgeleri (iptal hariç)',
-      'Giderler': 'Gider fişleri: belge türü / no, oran başına matrah ve KDV, ödeme bilgisi', 'Tahsilatlar': 'Müşterilerden tahsilatlar', 'Ödemeler': 'Tedarikçi / fasoncu ödemeleri',
+      'Giderler': 'Gider fişleri: belge türü / no, oran başına matrah ve KDV, ödeme bilgisi',
+      'Stok durumu': 'Stok kartı başına dönem başı / giriş / çıkış / dönem sonu miktarı, birim maliyet (ağırlıklı ortalama) ve dönem sonu ₺ değeri; müşteri malı değerlenmez',
+      'Stok hareketleri': 'Dönemdeki her stok giriş / çıkışı (mal kabul, üretim, sevk, sayım düzeltmesi, depolar arası transfer)', 'Tahsilatlar': 'Müşterilerden tahsilatlar', 'Ödemeler': 'Tedarikçi / fasoncu ödemeleri',
       'Kasa ve banka': 'Her kasa / banka hesabının dönem başı devri, hareketleri ve dönem sonu bakiyesi (hesabın para biriminde)', 'Çek ve senet': 'Dönemde düzenlenen, vadesi gelen ya da durumu değişen ve portföyde duran çek / senetler',
       'Bordro': 'Aylık bordro icmali: brüt, kesintiler, işveren payı, net, ödeme', 'Bordro kişi kişi': 'Personel başına bordro satırları', 'Vergi ve SGK': 'KDV, KDV-2, muhtasar, SGK, geçici vergi: programın hesapladığı tahakkuk ve yapılan ödemeler',
       'Cariler': 'Dönemde belgesi ya da bakiyesi olan cariler: VKN kontrolü, vergi dairesi, adres, dönem başı / sonu bakiye (120 / 320)', 'Yevmiye': 'Dönemin yevmiye maddeleri (₺)', 'Mizan': 'Dönem sonu itibarıyla devirli mizan (₺); süzgeçte "Seviye = Ana" ile ana hesaplar',
@@ -20874,7 +20917,7 @@ Dikkat edilmesi gereken 2 nokta:
           var ay = mmAylar(a, z).length;
           o.innerHTML = '<b>' + (ay === 1 ? muhAyAdi(a) : muhAyAdi(a) + ' – ' + muhAyAdi(z) + ' (' + ay + ' ay)') + ':</b> ' +
             state.faturalar.filter(function(f){ return f.durum === 'Kesildi' && ic2(f.tarih); }).length + ' satış faturası, ' + n(state.alisFaturalari) + ' alış faturası, ' + n(state.giderler) + ' gider, ' +
-            n(state.tahsilatlar) + ' tahsilat, ' + n(state.odemeler) + ' ödeme' + (ay > 12 ? '<br><span class="neg">Uzun dönem: dosya büyük olabilir, hazırlanması biraz sürebilir.</span>' : '');
+            n(state.tahsilatlar) + ' tahsilat, ' + n(state.odemeler) + ' ödeme, ' + (state.stok || []).filter(function(x){ return Math.abs(Number(x.miktar) || 0) > 1e-9; }).length + ' stok kalemi' + (ay > 12 ? '<br><span class="neg">Uzun dönem: dosya büyük olabilir, hazırlanması biraz sürebilir.</span>' : '');
         }
         el.addEventListener('change', function(e){ if (e.target.id === 'mmBas' || e.target.id === 'mmBit') onizle(); });
         el.addEventListener('click', function(e){ var h = e.target.closest('[data-mmhizli]'); if (!h) return; var x = hizli[Number(h.dataset.mmhizli)]; byId('mmBas').value = x[1]; byId('mmBit').value = x[2]; onizle(); });
