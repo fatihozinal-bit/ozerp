@@ -60,5 +60,30 @@ module.exports = {
   // r438 (B5): stok kaç gün yeter (60 günlük üretime sarf hızı, temin süresi, açık satınalma)
   'stok.yeterlilik': `stokYeterlilik().map(function(r){ return [r.s.id, r.gunluk, r.mik, r.gun, r.temin, r.zMik, r.gunY, r.durum]; })`,
   // r438: yeni uyarılar (olağandışı, stok bitiyor, müşteri yoğunlaşması)
-  'uyari.r438': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; olaganDisiUyarilari(e); stokYeterlilikUyarilari(e); musteriYogunlasmaUyarisi(e); return l; })()`
+  'uyari.r438': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; olaganDisiUyarilari(e); stokYeterlilikUyarilari(e); musteriYogunlasmaUyarisi(e); return l; })()`,
+  // r439 (B4): Aylık grafiğin 3 aylık eğilim tahmini (sönümlü Holt; fatura € bazında, bugünkü kurla ₺)
+  'ozet.aylikTahmin': `(function(){ var T = ozetAylikTahminVeri(), f = function(t){ return t ? { yontem: t.yontem, n: t.n, m: t.m ? [t.m.a, t.m.b, t.m.f] : null, l: t.l.map(function(x){ return [x.h, x.orta, x.alt, x.ust]; }) } : null; };
+    return { aylar: T.aylar, adet: f(T.adet), fatura: f(T.fatura) }; })()`,
+  // r439 (C9): SPC — her parça / karakteristik için ortalama, σ (kısa / uzun), kontrol sınırları, Cpk / Ppk, sinyaller
+  'kalite.spc': `(function(){ var o = {}; state.stok.filter(function(s){ return (s.kontrolPlani || []).length; }).forEach(function(s){ s.kontrolPlani.forEach(function(p){
+    var N = spcNoktalar(s.id, p.karakteristik); if (N.length < 2){ o[s.id + '|' + p.karakteristik] = N.length; return; } var S = spcHesap(N);
+    o[s.id + '|' + p.karakteristik] = { n: S.n, ort: S.ort, sk: S.sk, su: S.su, ucl: S.ucl, lcl: S.lcl, cpk: S.cpk, ppk: S.ppk, disari: S.disari, seri: S.seri.length, seriN: S.seriN || 0, seriYon: S.seriYon || 0, tolDis: S.tolDis }; }); }); return o; })()`,
+  // r439 (C3): nakit dönüşüm süresi (ay sonları + bugün): alacak, borç, stok günleri
+  'finans.nakitDonusum': `nakitDonusumSeri().map(function(x){ return [x.gun, x.alacak, x.satis, x.borc, x.alim, x.stok, x.cikis, x.dso, x.dpo, x.dio, x.ccc]; })`,
+  // r439 (D2): veri sağlığı kontrolleri (ad, bulunan sayısı)
+  'veri.saglik': `veriSagligi().map(function(k){ return [k.ad, k.n]; })`,
+  // r439 (D3, D5, A4): geçici hedef / bütçe / TÜFE ile (ölçümden sonra eski ayar geri konur)
+  'ozet.hedef': `(function(){ var eski = state.config; try {
+    state.config = Object.assign({}, eski, { hedefler: { '2026-12': { uretim: 1900000, fatura: 1500000, gider: 1000000 } }, giderButce: { 'Elektrik': 20000, 'Kira': 50000 }, tufe: { '2026-09': 2.1, '2026-10': 2.5, '2026-11': 0.9 } });
+    var D = hedefDurum(), l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; hedefUyarilari(e);
+    var kd = ozetKiyasDonemi();
+    return { satir: D.satir.map(function(s){ return [s.ad, s.gercek, s.tahmin, s.hedef]; }), tur: D.tur, uyari: l, planPay: ozetPlanPay(), basabasHedef: ozetBasabas().hedef,
+      tufe: [tufeKat('2026-10', '2026-12'), tufeKat('2025-12', '2026-12'), tufeKat('2026-09', '2026-11')], reel: ozReelSatirlar(kd, 344480, 345575, 353960) };
+  } finally { state.config = eski; } })()`,
+  // r439 (D6, D4, D7): sabah özeti metni, e-İrsaliye eşiği, rol düzenleri
+  'ozet.sabah': `sabahOzetiMetin(sabahOzetiVeri())`,
+  'ozet.eIrsaliye': `eIrsaliyeDurum()`,
+  'ozet.rolDuzen': `['Yönetici', 'Muhasebe', 'Planlama', 'Operatör', 'Kalite', 'Satış'].map(function(r){ var k = ozetRolAnahtar(r); return [r, k, ozetRolDuzen(k).gizli]; })`,
+  // r439: yeni uyarılar (SPC, e-İrsaliye eşiği; hedef uyarısı ozet.hedef'te)
+  'uyari.r439': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; spcUyarilari(e); eIrsaliyeUyarisi(e); hedefUyarilari(e); return l; })()`
 };
