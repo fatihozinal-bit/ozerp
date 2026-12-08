@@ -40,5 +40,25 @@ module.exports = {
   // r437: yeni uyarılar (ödeme gecikmesi kötüleşen müşteri, nakit projeksiyonu eşik altı)
   'uyari.r437': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; odemeAliskanlikUyarilari(e); nakit13Uyarisi(e); return l; })()`,
   // r437 (C2): kazanç şelalesi (kesilen fatura → iade, maaş, kira, malzeme, enerji, diğer gider → kazanç)
-  'ozet.selale': `ozetSelaleVeri(ozetFaturaGelir(), ozetGiderKayitlari())`
+  'ozet.selale': `ozetSelaleVeri(ozetFaturaGelir(), ozetGiderKayitlari())`,
+  // r438 (A3): bugüne düşen plan (Aylık Kapasite) ve dün akşamına kadarki üretim
+  'ozet.planPay': `(function(){ var P = ozetPlanPay(), t = ozetTahmin(toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), 0); return { P: P, ciroOnce: t.ciroOnce, oran: P && P.planGecen ? t.ciroOnce / P.planGecen : null }; })()`,
+  // r438 (C1): başabaş noktası (sabit gider ÷ katkı oranı), geçiş günü tahmini
+  'ozet.basabas': `(function(){ var B = ozetBasabas(); return { sabitL: B.sabitL, sabit: B.sabit, degisken: B.degisken, kalanSabit: B.kalanSabit, F: B.F, fatura: B.fatura, ayL: B.ayL, vOran: B.vOran, katki: B.katki,
+    bas: B.bas, oran: B.oran, gecildi: B.gecildi || null, tahminAy: B.tahminAy, tahminGecis: B.tahminGecis || null, tahminP10: B.tahminP10, tahminP90: B.tahminP90, gercek: B.gercek }; })()`,
+  // r438 (C4): son 12 ayın müşteri yoğunlaşması ve ABC (müşteri, ürün)
+  'ozet.yogunlasma': `(function(){ var Y = musteriYogunlasma(); return { basAy: Y.basAy, bitAy: Y.bitAy, top: Y.top, ilk3: Y.ilk3, m: Y.m.map(function(x){ return [x.id, x.tl, x.pay, x.sinif, x.n]; }), u: Y.u.map(function(x){ return [x.ad, x.tl, x.miktar, x.sinif]; }) }; })()`,
+  // r438 (C5): son 90 günün arızaları, MTBF / MTTR ve 12 haftalık OEE (ya da kullanılabilirlik)
+  'makine.guvenilirlik': `state.makineler.map(function(m){ var G = makineGuvenilirlik(m.id); return [m.ad, G.n, G.durusDk, G.calismaDk, G.mtbfSa, G.mttrSa, G.olcu, G.hafta.map(function(w){ return w[G.olcu]; })]; })`,
+  // r438 (C6): üretim takvimi (12 hafta): haftanın günü ortalaması, en düşük günler, gün gün oran
+  'ozet.takvimIsi': `(function(){ var T = ozetTakvimIsi(); return { bas: T.bas, planVar: T.planVar, pazar: T.pazar, hgOrt: T.hgOrt, dusuk: T.dusuk.map(function(x){ return [x.g, x.oran, x.durusDk]; }),
+    gunler: T.gunler.map(function(x){ return [x.g, Math.round(x.tl), x.oran == null ? null : Math.round(x.oran * 1000) / 1000, x.tatil || '']; }) }; })()`,
+  // r438 (C7): olağandışı hareketler (modifiye z-skor > 3,5)
+  'uyari.olaganDisi': `olaganDisiHesap().map(function(x){ return [x.tur, x.ad, x.ay || x.g || '', x.x, x.med, x.z, x.metin]; })`,
+  // r438 (C8): teslimat performansı (son 3 ay, önceki 3 ay, ay ay)
+  'ozet.teslimat': `(function(){ var T = teslimatPerformansi(), f = function(o){ return { n: o.n, z: o.z, oran: o.oran, sure: o.sure, gec: o.gec }; }; return { son3: f(T.son3), onceki3: f(T.onceki3), acikGec: T.acikGec.length, aylar: T.aylar }; })()`,
+  // r438 (B5): stok kaç gün yeter (60 günlük üretime sarf hızı, temin süresi, açık satınalma)
+  'stok.yeterlilik': `stokYeterlilik().map(function(r){ return [r.s.id, r.gunluk, r.mik, r.gun, r.temin, r.zMik, r.gunY, r.durum]; })`,
+  // r438: yeni uyarılar (olağandışı, stok bitiyor, müşteri yoğunlaşması)
+  'uyari.r438': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; olaganDisiUyarilari(e); stokYeterlilikUyarilari(e); musteriYogunlasmaUyarisi(e); return l; })()`
 };
