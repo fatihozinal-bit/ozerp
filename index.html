@@ -2261,7 +2261,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-04-r435</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-08-r436</div>
     </div>
   </nav>
   <main>
@@ -3957,6 +3957,11 @@ Dikkat edilmesi gereken 2 nokta:
   // Tüm veri bellekte tutulur; her değişiklik sırayla sunucuya yazılır. Başka pencere/tarayıcıdaki
   // değişiklikler birkaç saniyede bir sürüm kontrolüyle alınır.
   var klasorModu = false, testOrtami = false, _bekleyenAktarim = 0;
+  // r436 (D1, otomatik testler): yalnız test ortamında (sunucu /api/durum'da test:true derse) iç hesaplar test betiğine açılır.
+  // test/calistir.js değerleri window.__ozerp.hesapla('ozetTahmin(...)') ile okur; gerçek veride (test:false) bu nesne hiç kurulmaz.
+  function testKancasiKur(){
+    window.__ozerp = { hesapla: function(ifade){ return eval(ifade); }, state: function(){ return state; } };
+  }
   function klasorSunucusuVarMi(){
     if (!/^https?:$/.test(location.protocol)) return Promise.resolve(null);
     var ctrl = window.AbortController ? new AbortController() : null;
@@ -4538,6 +4543,7 @@ Dikkat edilmesi gereken 2 nokta:
           _bekleyenAktarim = durum.bekleyenAktarim || 0;
           var ilk = await fetch('/api/veri', { cache: 'no-store' }).then(function(r){ return r.json(); });
           localMode = true; klasorModu = true; testOrtami = !!durum.test;
+          if (testOrtami) testKancasiKur();
           db = createLocalDb(klasorDeposu(ilk));
           statusBox.innerHTML = durum.test
             ? '<span style="color:var(--warn-strong)">● TEST ORTAMI</span><br><span class="muted">deneme verisi · OzERP/veri-test klasöründe</span>'
