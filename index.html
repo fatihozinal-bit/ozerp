@@ -687,6 +687,21 @@
   #gateMsg { font-size: 12px; color: var(--bad); min-height: 16px; margin-top: 8px; line-height: 1.45; }
   #gateMsg.bilgi { color: var(--ink-soft); }
   #girisOverlay { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 16px; }
+  /* r442: açılış ekranı (giriş ekranının altında, kullanıcı seçme ekranının üstünde) */
+  #acilisEkrani { position: fixed; inset: 0; z-index: 950; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px; transition: opacity .18s; }
+  #acilisEkrani.bitti { opacity: 0; pointer-events: none; }
+  #acilisEkrani .acilis-ic { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: acilisBelir .25s ease .45s both; }
+  @keyframes acilisBelir { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  #acilisEkrani .gate-marka { font-weight: 700; font-size: 13px; letter-spacing: .18em; color: var(--accent); text-align: center; }
+  .acilis-donen { width: 26px; height: 26px; border: 3px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: acilisDon .8s linear infinite; }
+  @keyframes acilisDon { to { transform: rotate(360deg); } }
+  #acilisYazi { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .acilis-cubuk { width: 220px; height: 4px; background: var(--surface-alt); border-radius: 2px; overflow: hidden; visibility: hidden; }
+  .acilis-cubuk.var { visibility: visible; }
+  .acilis-cubuk i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  #acilisYavas { font-size: 12px; color: var(--ink-soft); text-align: center; max-width: 320px; }
+  #acilisYavas:empty { display: none; }
+  @media (prefers-reduced-motion: reduce) { .acilis-donen { animation: none; } #acilisEkrani .acilis-ic { animation: none; } }
   #girisOverlay.open { display: flex; }
   #girisBox { max-width: 400px; width: 100%; display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 40px rgba(21,32,43,.12); padding: 26px 24px 22px; }
   #girisBox input { width: 100%; font-size: 14px; padding: 9px 10px; }
@@ -2301,6 +2316,8 @@
 </head>
 <body>
 <div id="topBanner"></div>
+<!-- r442: açılış ekranı — veriler gelip ekran ilk kez çizilene kadar boş iskelet yerine bu görünür; yazısı hızlı açılışta hiç görünmez -->
+<div id="acilisEkrani" role="status" aria-live="polite"><div class="acilis-ic"><div class="gate-marka">OZerp</div><div class="acilis-donen" aria-hidden="true"></div><div id="acilisYazi">Açılıyor…</div><div class="acilis-cubuk"><i id="acilisCubuk"></i></div><div id="acilisYavas"></div></div></div>
 <div id="girisOverlay"><div id="girisBox">
   <div class="gate-marka" style="font-weight:700;font-size:13px;letter-spacing:.18em;color:var(--accent)">OZerp</div>
   <div id="girisNormal" style="display:flex;flex-direction:column;gap:10px">
@@ -2430,7 +2447,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-09-r443</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-09-r444</div>
     </div>
   </nav>
   <main>
@@ -4223,6 +4240,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function tarayiciKopyasi(){ try { return JSON.parse(localStorage.getItem('utakip_localdb_v1') || '{}') || {}; } catch(e){ return {}; } }
   // Program sunucusu kapalıyken ayrı bir tarayıcı kopyasıyla çalışılmaz (girilen veri klasöre gitmez, kaybolur): bilgi ekranı gösterilir
   function sunucuKapaliEkrani(hata){
+    acilisBitti();
     var kopya = tarayiciKopyasi(), n = Object.keys(kopya).length;
     var ov = document.createElement('div'); ov.id = 'sunucuKapali';
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:var(--bg,#f6f7f9);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
@@ -4375,12 +4393,39 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       };
       return api;
     }
-    async function hepsiniYukle(){
-      var boyut = 1000;
-      for (var bas = 0; ; bas += boyut){
-        var r = await sb.from('docs').select('col,id,data').order('col').order('id').range(bas, bas+boyut-1);
-        if (r.error) throw hata(r.error);
-        r.data.forEach(function(row){ cache[row.col+'/'+row.id] = row.data; });
+    // r442: ilk sayfa kayıt sayısını da getirir; kalan sayfalar aynı anda (6'şar) istenir. Önceden sayfalar sırayla
+    // isteniyordu: büyük veride açılış saniyelerce sürüyor, bu sırada boş ekran görünüyordu. ilerle(yüklenen, toplam): açılış ekranı için
+    async function hepsiniYukle(ilerle){
+      var boyut = 1000, yuklenen = 0;
+      function sayfa(bas, say){
+        return sb.from('docs').select('col,id,data', say ? { count: 'exact' } : undefined).order('col').order('id').range(bas, bas+boyut-1).then(function(r){
+          if (r.error) throw hata(r.error);
+          r.data.forEach(function(row){ cache[row.col+'/'+row.id] = row.data; });
+          yuklenen += r.data.length;
+          return r;
+        });
+      }
+      var ilk = await sayfa(0, true), toplam = typeof ilk.count === 'number' ? ilk.count : null;
+      if (ilerle) ilerle(yuklenen, toplam);
+      if (ilk.data.length < boyut) return;
+      var devam = boyut;
+      if (toplam != null){
+        var baslar = []; for (var b = boyut; b <= toplam; b += boyut) baslar.push(b);
+        var sonBas = baslar.length ? baslar[baslar.length - 1] : 0, sonDolu = !baslar.length, i = 0;
+        var isci = async function(){
+          while (i < baslar.length){
+            var s = baslar[i++], r = await sayfa(s);
+            if (s === sonBas && r.data.length === boyut) sonDolu = true;
+            if (ilerle) ilerle(yuklenen, Math.max(toplam, yuklenen));
+          }
+        };
+        await Promise.all([isci(), isci(), isci(), isci(), isci(), isci()]);
+        if (!sonDolu) return;
+        devam = sonBas + boyut; // sayımdan sonra kayıt eklendiyse kalanlar sırayla
+      }
+      for (var bas = devam; ; bas += boyut){
+        var r = await sayfa(bas);
+        if (ilerle) ilerle(yuklenen, toplam != null ? Math.max(toplam, yuklenen) : null);
         if (r.data.length < boyut) break;
       }
     }
@@ -4402,7 +4447,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         paket.forEach(function(b){ var path = b.col+'/'+b.id; cache[path] = b.data; degisti(path); });
       }
     }
-    return { doc: docRef, collection: collectionRef, topluYaz: topluYaz, hazirla: async function(){ await hepsiniYukle(); canliDinle(); } };
+    return { doc: docRef, collection: collectionRef, topluYaz: topluYaz, hazirla: async function(ilerle){ await hepsiniYukle(ilerle); canliDinle(); } };
   }
 
   // Oturum yoksa giriş ekranını gösterir, giriş yapılınca çözülür.
@@ -4687,6 +4732,23 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }).catch(function(e){ toast('Oluşturulamadı: '+dbErrMsg(e), true); });
   });
 
+  // r442: açılış ekranı. Yazı + çubuk veriyle güncellenir; ekran ilk çizim (ayarlar gelmiş) bitince kalkar.
+  var _acilisAcik = true;
+  function acilisYaz(t, oran){
+    if (!_acilisAcik) return;
+    var y = byId('acilisYazi'); if (y && t) y.textContent = t;
+    var c = byId('acilisCubuk'); if (c && oran != null){ c.parentNode.classList.add('var'); c.style.width = Math.round(Math.max(0, Math.min(1, oran)) * 100) + '%'; }
+  }
+  function acilisBitti(){
+    if (!_acilisAcik) return; _acilisAcik = false;
+    var e = byId('acilisEkrani'); if (!e) return;
+    e.classList.add('bitti'); setTimeout(function(){ e.remove(); }, 250);
+  }
+  setTimeout(function(){ // bağlantı çok yavaşsa (ya da bir şey takıldıysa) kişi beklemekle yetinmesin
+    var y = byId('acilisYavas'); if (!_acilisAcik || !y) return;
+    y.innerHTML = 'Bağlantı yavaş görünüyor, beklemeye devam ediliyor. <button type="button" class="btn secondary small" id="acilisYenile" style="margin-top:8px">Sayfayı yenile</button>';
+    byId('acilisYenile').addEventListener('click', function(){ location.reload(); });
+  }, 20000);
   async function init(){
     var statusBox = document.getElementById('statusBox');
     if (window.claude && window.claude.use){
@@ -4699,8 +4761,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         var sb = (await supabaseKutuphanesi()).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
         var oturum = await supabaseGiris(sb);
         statusBox.innerHTML = '<span class="muted">bağlanıyor…</span>';
+        acilisYaz('Veriler yükleniyor…');
         var sdb = createSupabaseDb(sb);
-        await sdb.hazirla();
+        await sdb.hazirla(function(n, top){ acilisYaz('Veriler yükleniyor… ' + fmt(n) + (top ? ' / ' + fmt(top) : '') + ' kayıt', top ? n / top : null); });
+        acilisYaz('Ekran hazırlanıyor…', 1);
         db = sdb; supabaseModu = true;
         statusBox.innerHTML = '<span class="live">● bağlı</span> — veriler eşzamanlı<br><span class="muted">'+esc(oturum.user.email||'')+'</span> <button class="btn secondary small" id="cikisBtn">çıkış</button>';
         document.getElementById('cikisBtn').addEventListener('click', function(){ sb.auth.signOut().then(function(){ location.reload(); }); });
@@ -4729,6 +4793,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
             history.replaceState(null, '', location.pathname);
           }
           _bekleyenAktarim = durum.bekleyenAktarim || 0;
+          acilisYaz('Veriler yükleniyor…');
           var ilk = await fetch('/api/veri', { cache: 'no-store' }).then(function(r){ return r.json(); });
           localMode = true; klasorModu = true; testOrtami = !!durum.test;
           if (testOrtami) testKancasiKur();
@@ -5164,6 +5229,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
      renderGorevForm, renderGorevListesi, renderEkModuller].filter(function(fn){ var t = listeSekmesi(fn); return !t || t === tab; }).forEach(function(fn){
       try { fn(); } catch(e){ renderHatasi(fn.name, e); }
     });
+    if (_acilisAcik && state.config) acilisBitti(); // r442
   }
 
   // Tek bir makinenin aylık çalışma saati: Tanımlar > Kapasite ayarı'ndaki çalışma günü/saati
@@ -5959,7 +6025,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var ks = (i === 0 ? th.kh : kpHesap(KV_MODEL.ayEkle(bu, i), plan)).ks || {}, gs = ks.gunSaat || {};
       (ks.gunler || []).forEach(function(g){ var x = gs[g] || { d: 0, n: 0 }, e = x.d + x.n * gv; if (g < bugun && e > 0 && ilkU && g >= ilkU && !saat[g]){ gecmis.push(g); saat[g] = e; } });
     });
-    gecmis = gecmis.sort().slice(-40); R.ornekGun = gecmis.length; R.ornekBas = gecmis[0] || ''; // r442: ornekBas = ürün karışımının başlangıcı
+    gecmis = gecmis.sort().slice(-40); R.ornekGun = gecmis.length; R.ornekBas = gecmis[0] || ''; // r443: ornekBas = ürün karışımının başlangıcı
     var uret = gecmis.length ? ozetUretimKovala(function(g){ return g; }, gecmis[0], tarihEkle(bugun, -1)) : {};
     var oranlar = gecmis.map(function(g){ return ((uret[g] || {}).tl || 0) / saat[g]; }), ort = oranlar.length ? toplamla(oranlar, function(x){ return x; }) / oranlar.length : 0;
     var ks = th.kh.ks || {}, gs = ks.gunSaat || {}, etkin = function(g){ var x = gs[g] || { d: 0, n: 0 }; return x.d + x.n * gv; }, ayGun = ks.gunler || [];
@@ -6002,7 +6068,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     R.gercek = []; for (var d = 1; d <= bg; d++){ var gd = bu + '-' + String(d).padStart(2, '0'); kum += ((ub[gd] || {}).tl || 0) * fk; R.gercek.push({ g: gd, v: kum }); }
     R.planEgri = [];
     if (th.planAy > 0.5 && th.topSa > 0){ var ps = 0; for (d = 1; d <= gunSay; d++){ gd = bu + '-' + String(d).padStart(2, '0'); ps += etkin(gd); R.planEgri.push({ g: gd, v: th.planAy * ps / th.topSa }); } }
-    // faturaya göre gelir: kesilen fatura − iade + faturası kesilmemiş sevk + elimizdeki mamul stok (r442) + kalan günlerin üretimi
+    // faturaya göre gelir: kesilen fatura − iade + faturası kesilmemiş sevk + elimizdeki mamul stok (r443) + kalan günlerin üretimi
     var fg = ozetDonemIcin(bu, ozetFaturaGelir), sv = { tl: 0, adet: 0, n: 0 }; try { sv = ozetSevkBekleyen(); } catch(e){}
     R.faturaNet = fg.net; R.faturaN = fg.kes.length; R.sevkTl = sv.tl; R.sevkAdet = sv.adet; R.sevkN = sv.n;
     R.stokL = []; if (taban === 'fatura') try { R.stokL = ozetTahminStok(); } catch(e){ renderHatasi('Ay sonu tahmini · stok', e); }
@@ -6011,7 +6077,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var kg = ozetKalanGider(); R.kalanGider = kg.tl; R.kalanGiderKdv = kg.kdv; R.kalanGiderBrut = kg.brut; R.kalanGiderSimdiden = kg.simdiden; R.kalanGiderL = kg.l; R.kalanGiderAy = kg.ay;
     // tabanTl: kalan üretimden önceki gelir (başabaş ve hedef de bunu kullanır); giderTop: girilen + ayın kalanında beklenen
     R.tabanTl = taban === 'fatura' ? R.faturaNet + R.sevkTl + R.stokTl : R.gerceklesen; R.giderTop = R.gider + R.kalanGider;
-    ozetAySonuKar(R, th); // r442: gelir → FAVÖK → amortisman → vergi → net kâr; KDV; kasaya etkisi; ürün ürün adet
+    ozetAySonuKar(R, th); // r443: gelir → FAVÖK → amortisman → vergi → net kâr; KDV; kasaya etkisi; ürün ürün adet
     R.uretimNet = th.net; // önceki hesap (üretim karşılığı − gider; kalan gider yok)
     return R;
   }
@@ -6043,11 +6109,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         var k = ozetGiderTurAd(x); tur[k] = (tur[k] || 0) + x.tl / aylar.length; top += x.tl / aylar.length; kdv += (Number(x.kdv) || 0) / aylar.length; }); });
       ozetDonemIcin(bu, ozetGiderKayitlari).forEach(function(x){ if (x.grup === 'fatura' && !x.tahmini && sonra(x)) simdiden += x.tl; });
       var tl = Math.max(0, top - simdiden);
-      // r442: bu giderin KDV'si (ay sonu KDV tahmini için): geçmiş ayların KDV ÷ tutar oranıyla
+      // r443: bu giderin KDV'si (ay sonu KDV tahmini için): geçmiş ayların KDV ÷ tutar oranıyla
       return { tl: tl, kdv: top > 0.5 ? tl * kdv / top : 0, brut: top, simdiden: simdiden, ay: aylar.length, l: Object.keys(tur).map(function(k){ return { ad: k, tl: tur[k] }; }).sort(function(a, b){ return b.tl - a.tl; }) };
     });
   }
-  // ===================== r442: ay sonu kâr tahmini =====================
+  // ===================== r443: ay sonu kâr tahmini =====================
   // Kullanıcı isteği: "ay sonu tahmini elimizdeki stok + ay sonuna kadar üretebileceğimiz adetin hesabını yapar, o ayın giderlerini düşer,
   // kalan paradan ne kadar KDV geri gelecek, amortisman düşünce net kâra ne kalacak görmek lazım". ERP'lerdeki tahmini gelir tablosu gibi adım adım:
   //   1 Gelir (KDV hariç) = kesilen fatura − iade + faturası kesilmemiş sevk + elimizdeki mamul stok (stok kartı fiyatıyla) + kalan günlerin üretimi.
@@ -6135,7 +6201,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // iki kısa tutar yan yana: ₺1,60 / 1,90 Mn (birim aynıysa bir kez; dar kartta sığsın)
   function ozKisaCift(a, b){ var A = ozKisaTl(a), B = ozKisaTl(b).replace(/^₺/, ''), m = / (Mn|bin)$/.exec(A); return m && B.slice(-m[0].length) === m[0] && !/^−/.test(B) ? A.slice(0, -m[0].length) + ' / ' + B : A + ' / ' + B; }
   function ozetTahminKart(th){
-    // r442: kartın değeri net kâr (amortisman ve kurumlar vergisi sonrası, medyan). r443 (kullanıcı isteği: "hesap yalın olsun, çok yazı olmasın"):
+    // r443: kartın değeri net kâr (amortisman ve kurumlar vergisi sonrası, medyan). r444 (kullanıcı isteği: "hesap yalın olsun, çok yazı olmasın"):
     // kartta yalnız hesabın satırları (gelir, gider, amortisman, vergi, KDV); %80 aralık, üretim / plan çubuğu ve ulaşma olasılığı ayrıntıda
     var R = ozetTahminAralik(th), N = R.net, K = R.kdv, tK = function(v){ return ozKisaTl(v); }, sat = function(ad, v){ return '<div class="oz-kirilim"><span>' + ad + '</span><b>' + tK(v) + '</b></div>'; };
     var l = [sat('Gelir', R.gelir.p50), sat('Gider', -R.giderTop)];
@@ -6475,11 +6541,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     l.push({ ad: kaz < -0.004 ? 'Zarar' : 'Kazanç', v: kaz, tur: 'son' });
     return l;
   }
-  // r442: tur 'ara' = ara toplam (sıfırdan o ana kadarki birikime; ör. Gelir, FAVÖK); artı adım mavi, eksi adım turuncu. oranAd: ipucundaki oranın adı
+  // r443: tur 'ara' = ara toplam (sıfırdan o ana kadarki birikime; ör. Gelir, FAVÖK); artı adım mavi, eksi adım turuncu. oranAd: ipucundaki oranın adı
   function ozetSelaleSvg(l, fat, W, oranAd){
     W = W || 640;
     var pl = 66, pr = 10, pt = 24, n = l.length, adim = (W - pl - pr) / n, bw = Math.min(60, adim * 0.62), degerYaz = adim >= 58, kisa = adim < 76;
-    var dik = adim < 46, H = dik ? 250 : 220, pb = dik ? 60 : 30; // r442: dar ekranda çok çubuk varsa adlar eğik yazılır (üst üste binmesin)
+    var dik = adim < 46, H = dik ? 250 : 220, pb = dik ? 60 : 30; // r443: dar ekranda çok çubuk varsa adlar eğik yazılır (üst üste binmesin)
     var kum = 0, sev = [0]; l.forEach(function(x){ if (x.tur === 'bas') kum = x.v; else if (x.tur !== 'son' && x.tur !== 'ara') kum += x.v; sev.push(kum); }); sev.push(l[n - 1].v);
     var lo = Math.min.apply(null, sev), hi = Math.max.apply(null, sev), span = (hi - lo) || 1; lo -= lo < 0 ? span * 0.08 : 0; hi += span * 0.08;
     var y = function(v){ return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); }, s = '', onceki = 0, KISA = { 'Kesilen fatura': 'Fatura', 'Diğer gider': 'Diğer', 'Kredi faizi': 'Faiz', 'Kalan üretim': 'Üretim', 'Üretilecek': 'Üretim', 'Kalan gider': 'K. gider', 'Amortisman': 'Amort.', 'Bugüne kadar üretim': 'Üretim' };
@@ -6595,7 +6661,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (bu && !B.gecildi){
       try {
         var c = toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), R = ozetTahminAralik(ozetTahmin(c, ozetGiderTl()));
-        var bas0 = R.tabanTl; // r442: faturaya göre tabanda elimizdeki mamul stok da (ay sonu tahminiyle aynı)
+        var bas0 = R.tabanTl; // r443: faturaya göre tabanda elimizdeki mamul stok da (ay sonu tahminiyle aynı)
         B.tahminAy = bas0 + R.kalanUretim.p50; B.tahminTaban = R.taban;
         B.tahminEgri = (R.fan || []).map(function(f){ return { g: f.g, v: bas0 + f.p50 - R.gerceklesen }; });
         var tc = B.tahminEgri.find(function(x){ return x.v >= B.bas - 0.5; }); if (tc) B.tahminGecis = tc.g;
@@ -25288,9 +25354,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         h: ozetDetayTablo(['Hesap','Tutar'], [['<a href="#" data-ozdetayac="ciro" title="Ürün ürün karşılık">Üretim karşılığı ›</a>', tlEur(kc)], ['<a href="#" data-ozdetayac="gider" title="Gider belgeleri ve tahmini maaş / kira">− Gider ›</a>', tlEur(-kg)]], ['Kazanç', tlEur(kc - kg)]) + '<div class="muted" style="font-size:11.5px;margin-top:6px">Satıra tıklayınca o rakamın ayrıntısı açılır.</div>',
         git: 'giderler', gitAd: 'Giderler' };
     } else if (k === 'tahmin'){
-      // r442 (kullanıcı isteği: "ay sonu tahmini nasıl çalışıyor anlamadım"): ay sonu kâr tahmini adım adım, ERP'lerdeki tahmini gelir tablosu gibi:
+      // r443 (kullanıcı isteği: "ay sonu tahmini nasıl çalışıyor anlamadım"): ay sonu kâr tahmini adım adım, ERP'lerdeki tahmini gelir tablosu gibi:
       // gelir (kesilen fatura + sevk + elimizdeki stok + kalan üretim) → gider → FAVÖK → amortisman → kurumlar vergisi → net kâr; ayrıca KDV ve ürün ürün adet.
-      // r443 (kullanıcı isteği: "hesap yalın olsun, çok yazı olmasın"): üstte yalnız üç tablo (net kâr, KDV, ürünler; ₺, kısa notlar);
+      // r444 (kullanıcı isteği: "hesap yalın olsun, çok yazı olmasın"): üstte yalnız üç tablo (net kâr, KDV, ürünler; ₺, kısa notlar);
       // şelale, üretim yelpazesi, kalan gider, amortisman ve kasaya etkisi kapalı "Grafik ve ayrıntı" bölümünde
       var tc = toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), tg = ozetGiderTl(), tt = ozetTahmin(tc, tg);
       var R = ozetTahminAralik(tt), N = R.net, K = R.kdv, V = R.vergiZincir, fatT = R.taban === 'fatura';
