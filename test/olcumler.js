@@ -90,5 +90,8 @@ module.exports = {
   'ozet.tufe': `(function(){ var eski = state.config; try {
     state.config = Object.assign({}, eski, { tufeResmi: { '2026-08': 1.5, '2026-09': 2.0, '2026-10': 2.4, '2026-11': 0.85 }, tufe: { '2026-10': 2.5, '2026-12': '' } });
     return { tablo: tufeTablo(), kat: [tufeKat('2026-08', '2026-11'), tufeKat('2026-10', '2026-12'), tufeKat('2026-06', '2026-09')], oran: [tufeOran('2026-10'), tufeOran('2026-12'), tufeOran('2026-07')] };
-  } finally { state.config = eski; } })()`
+  } finally { state.config = eski; } })()`,
+  // r441: kredi / leasing faizi Özet giderinde; Özet kazancı → gelir tablosu köprüsü (fark = stoğa giren hammadde + tahmini maaş/kira + diğer)
+  'ozet.krediFaiz': `ozetKrediFaizGiderleri().map(function(x){ return [x.tarih, x.tur, Math.round(x.tl * 100) / 100]; })`,
+  'ozet.kazancMuhasebe': `(function(){ var fk = ozetFaturaGelir(), V = ozetKazancMuhasebeVeri(fk.net - ozetGiderTl()); return V && { kaz: Math.round(V.kaz), stok: Math.round(V.stok), tah: Math.round(V.tah), faiz: Math.round(V.faiz), diger: Math.round(V.diger), donemKar: Math.round(V.donemKar) }; })()`
 };
