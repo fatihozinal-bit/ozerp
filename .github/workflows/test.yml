@@ -1,0 +1,34 @@
+# OzERP otomatik testleri: her push'ta ve pull request'te program örnek veriyle (test/ornek-veri.js) açılır,
+# hesaplar test/beklenen.json ile karşılaştırılır ve bütün sekmeler açılıp hata aranır. Gerçek veriye bağlanmaz.
+# Bir hesap bilerek değiştiyse: yerelde `node test/calistir.js --guncelle`, farkı inceleyip beklenen.json'u da kaydedin.
+name: Test
+on:
+  push:
+    paths-ignore: ['kur.json', 'tufe.json']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright'ı kur
+        working-directory: test
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Testleri çalıştır
+        run: node test/calistir.js --ekran
+      - name: Ekran görüntüleri (hata olursa)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekran
+          path: test/ekran/
+          retention-days: 7

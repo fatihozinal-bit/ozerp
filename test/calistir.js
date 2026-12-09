@@ -1,0 +1,119 @@
+// OzERP otomatik testleri
+//   node test/calistir.js             ölçümleri beklenenle karşılaştırır, bütün sekmeleri açıp hata arar
+//   node test/calistir.js --guncelle  test/beklenen.json'u şimdiki sonuçlarla yeniden yazar (bilerek yapılan bir değişiklikten sonra;
+//                                     farkı `git diff test/beklenen.json` ile inceleyip öyle kaydedin)
+//   node test/calistir.js --ekran     ayrıca test/ekran/ klasörüne her sekmenin ekran görüntüsünü yazar
+// Program test sunucusunda (test/sunucu.js) örnek veriyle (test/ornek-veri.js) açılır; saat 08.12.2026 10:00 (İstanbul) sabittir.
+// Gerçek veriye (Supabase / klasör) hiç bağlanmaz. Gereken: Node 18+, playwright (npm install && npx playwright install chromium).
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const { baslat } = require('./sunucu');
+const { ornekVeri } = require('./ornek-veri');
+const OLCUMLER = require('./olcumler');
+
+const BEKLENEN = path.join(__dirname, 'beklenen.json');
+const SAAT = '2026-12-08T10:00:00+03:00';
+const guncelle = process.argv.includes('--guncelle'), ekran = process.argv.includes('--ekran');
+
+// Sayılar 2 basamağa yuvarlanır (kayan nokta gürültüsü fark sayılmasın)
+function yuvarla(x){
+  if (typeof x === 'number') return Math.round(x * 100) / 100 + 0; // -0 → 0
+  if (Array.isArray(x)) return x.map(yuvarla);
+  if (x && typeof x === 'object'){ const o = {}; Object.keys(x).sort().forEach(k => { o[k] = yuvarla(x[k]); }); return o; }
+  return x;
+}
+function farklar(a, b, yol, l){
+  if (JSON.stringify(a) === JSON.stringify(b)) return l;
+  if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)){
+    new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => farklar(a[k], b[k], yol + (Array.isArray(a) ? '[' + k + ']' : '.' + k), l));
+    return l;
+  }
+  l.push(yol + ': beklenen ' + JSON.stringify(b) + ', bulunan ' + JSON.stringify(a));
+  return l;
+}
+
+async function programiAc(tarayici, port, hatalar){
+  const ctx = await tarayici.newContext({ viewport: { width: 1400, height: 1000 }, timezoneId: 'Europe/Istanbul', locale: 'tr-TR', serviceWorkers: 'block' });
+  // dış kaynaklar (yazı tipi, kütüphaneler) yüklenmez: test ağsız ve her yerde aynı çalışsın
+  await ctx.route(u => u.hostname !== '127.0.0.1', r => r.fulfill({ status: 200, body: '' }));
+  const p = await ctx.newPage();
+  await p.clock.setFixedTime(new Date(SAAT));
+  p.on('pageerror', e => hatalar.push('sayfa hatası: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error') hatalar.push('konsol: ' + m.text().slice(0, 300)); });
+  p.on('dialog', d => d.dismiss().catch(() => {}));
+  await p.goto('http://127.0.0.1:' + port + '/');
+  await p.waitForFunction(() => window.__ozerp && window.__ozerp.state().config && document.querySelector('#ozetCards .card'), null, { timeout: 30000 });
+  await p.waitForTimeout(800);
+  return p;
+}
+
+(async () => {
+  const s = await baslat(ornekVeri(), 0);
+  const tarayici = await chromium.launch();
+  const hatalar = [];
+  let sonuc = 0;
+  try {
+    const p = await programiAc(tarayici, s.port, hatalar);
+
+    // 1) ölçümler
+    const bulunan = {};
+    for (const ad of Object.keys(OLCUMLER)){
+      const r = await p.evaluate(ifade => { try { return { d: JSON.parse(JSON.stringify(window.__ozerp.hesapla(ifade))) }; } catch (e){ return { hata: String(e && e.message || e) }; } }, OLCUMLER[ad]);
+      if (r.hata) hatalar.push(ad + ': ' + r.hata);
+      bulunan[ad] = r.hata ? { HATA: r.hata } : yuvarla(r.d === undefined ? null : r.d);
+    }
+    if (guncelle){
+      fs.writeFileSync(BEKLENEN, JSON.stringify(bulunan, null, 1) + '\n');
+      console.log('beklenen.json yazıldı: ' + Object.keys(bulunan).length + ' ölçüm');
+    } else {
+      const beklenen = fs.existsSync(BEKLENEN) ? JSON.parse(fs.readFileSync(BEKLENEN, 'utf8')) : {};
+      const l = [];
+      Object.keys(bulunan).forEach(ad => { if (!(ad in beklenen)) l.push(ad + ': beklenen değer yok (--guncelle ile ekleyin)'); else farklar(bulunan[ad], beklenen[ad], ad, l); });
+      Object.keys(beklenen).forEach(ad => { if (!(ad in bulunan)) l.push(ad + ': ölçüm kaldırılmış (--guncelle ile silin)'); });
+      if (l.length){ sonuc = 1; console.log('✗ ' + l.length + ' fark:\n  ' + l.slice(0, 60).join('\n  ') + (l.length > 60 ? '\n  …' : '')); }
+      else console.log('✓ ' + Object.keys(bulunan).length + ' ölçüm beklenenle aynı');
+    }
+
+    // 1b) mali müşavirin elle doğruladığı örnekler (test/musavir.json): --guncelle bunlara dokunmaz, tolerans içinde eşit olmalı
+    const MUSAVIR = path.join(__dirname, 'musavir.json');
+    const ornekler = fs.existsSync(MUSAVIR) ? JSON.parse(fs.readFileSync(MUSAVIR, 'utf8')) : [];
+    const musavirFark = [];
+    for (const o of ornekler){
+      const r = await p.evaluate(ifade => { try { return { d: JSON.parse(JSON.stringify(window.__ozerp.hesapla(ifade))) }; } catch (e){ return { hata: String(e && e.message || e) }; } }, o.ifade);
+      if (r.hata){ musavirFark.push(o.ad + ': ' + r.hata); continue; }
+      const tol = o.tolerans == null ? 0.01 : o.tolerans;
+      const esit = (x, y) => typeof y === 'number' ? typeof x === 'number' && Math.abs(x - y) <= tol
+        : y && typeof y === 'object' ? x && typeof x === 'object' && Object.keys(y).every(k => esit(x[k], y[k])) : x === y;
+      if (!esit(r.d, o.beklenen)) musavirFark.push(o.ad + ' (' + (o.kaynak || 'müşavir') + '): beklenen ' + JSON.stringify(o.beklenen) + ', program ' + JSON.stringify(yuvarla(r.d)));
+    }
+    if (ornekler.length){
+      if (musavirFark.length){ sonuc = 1; console.log('✗ müşavir örnekleri: ' + musavirFark.length + ' fark:\n  ' + musavirFark.join('\n  ')); }
+      else console.log('✓ ' + ornekler.length + ' müşavir örneği tutuyor');
+    }
+
+    // 2) bütün sekmeler açılır; her birinde sayfa / konsol hatası ya da ekrandaki hata kaydı aranır
+    const sekmeler = await p.$$eval('.navbtn[data-tab]', l => l.map(b => b.dataset.tab));
+    if (ekran) fs.mkdirSync(path.join(__dirname, 'ekran'), { recursive: true });
+    for (const sekme of sekmeler){
+      const once = hatalar.length;
+      await p.evaluate(t => { const b = document.querySelector('.navbtn[data-tab="' + t + '"]'); if (b) b.click(); }, sekme);
+      await p.waitForTimeout(250);
+      const kayit = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+      if (kayit.length) hatalar.push(sekme + ': ekrandaki hata kaydı: ' + kayit.join(' | '));
+      await p.evaluate(() => window.__ozerp.hesapla('errorLog.length = 0, 0'));
+      for (let i = once; i < hatalar.length; i++) if (!hatalar[i].startsWith(sekme + ':')) hatalar[i] = sekme + ': ' + hatalar[i];
+      if (ekran) await p.screenshot({ path: path.join(__dirname, 'ekran', sekme + '.png') });
+    }
+    console.log((hatalar.length ? '✗' : '✓') + ' ' + sekmeler.length + ' sekme açıldı' + (hatalar.length ? ', ' + hatalar.length + ' hata:\n  ' + hatalar.join('\n  ') : ', hata yok'));
+    if (hatalar.length) sonuc = 1;
+  } catch (e){
+    console.log('✗ test çalışamadı: ' + (e && e.stack || e));
+    sonuc = 1;
+  } finally {
+    await tarayici.close();
+    s.sunucu.close();
+  }
+  process.exit(sonuc);
+})();

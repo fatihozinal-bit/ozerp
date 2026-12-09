@@ -1,0 +1,94 @@
+// Testin karşılaştırdığı ölçümler: her biri program içinde (window.__ozerp.hesapla) değerlendirilen bir ifade.
+// Sonuçlar test/beklenen.json'daki değerlerle karşılaştırılır (sayılar 2 basamağa yuvarlanır).
+// Yeni bir hesap eklendiğinde buraya ölçümü yazın, sonra `node test/calistir.js --guncelle` ile beklenen değeri kaydedip farkı inceleyin.
+'use strict';
+
+module.exports = {
+  // Özet kartları ekranda göründüğü gibi: [etiket, değer, alt satır]
+  'ozet.kartlar': `Array.from(document.querySelectorAll('#ozetCards .card')).map(function(c){
+    var t = function(s){ var e = c.querySelector(s); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; };
+    return [t('.label'), t('.value'), t('.sub')]; })`,
+  'ozet.gider': `ozetGiderGruplari()`,
+  'ozet.tahmin': `(function(){ var k = ozetUrunleri().map(ozetUrunKatki), c = toplamla(k, function(x){ return x.top; }), t = ozetTahmin(c, ozetGiderTl()); delete t.kh; return t; })()`,
+  'ozet.faturaGelir': `(function(){ var f = ozetFaturaGelir(); return { adet: f.kes.length, tl: f.tl, iadeTl: f.iadeTl, taslakTl: f.taslakTl, net: f.net }; })()`,
+  'ozet.kasa': `(function(){ var k = ozetKasa(); return { simdi: k.simdi, nakit: k.nakit, kart: k.kart, hesaplar: k.l.map(function(x){ return [x.ad || (x.h && x.h.ad), x.tl != null ? x.tl : x.bakiye]; }) }; })()`,
+  'kapasite.2026-12': `kpHesap('2026-12', kpPlan()).top`,
+  'vergi.borclar': `vergiBorclari()`,
+  'kdv.2026-10': `(function(){ var k = muhKdvDonem('2026-10'); return { H: k.H, I: k.I, devreden: k.devreden, odenecek: k.odenecek, sonrakiDevreden: k.sonrakiDevreden }; })()`,
+  'kdv.2026-11': `(function(){ var k = muhKdvDonem('2026-11'); return { H: k.H, I: k.I, devreden: k.devreden, odenecek: k.odenecek, sonrakiDevreden: k.sonrakiDevreden }; })()`,
+  'gelirTablosu.2026-01..11': `(function(){ var G = muhGelirTablosu('2026-01-01', '2026-11-30'), o = {}; Object.keys(G).forEach(function(k){ if (typeof G[k] === 'number') o[k] = G[k]; }); return o; })()`,
+  'cari.acikAlacak': `(function(){ var k = faturaKalanlari(), o = {}; state.faturalar.forEach(function(f){ if ((k[f.id] || 0) > 0.005) o[f.musteriId] = (o[f.musteriId] || 0) + k[f.id]; }); return o; })()`,
+  'sevkFatura.durum': `(function(){ var d = sevkFaturaVerisi().durum; return { faturasizAdet: d.faturasizAdet, acikTl: d.acikTl, acik: d.acik.length, gecikmis: d.gecikmis.length, acikSip: d.acikSip.length, sevkBekleyen: d.sevkBekleyen, tamam: d.tamam.length }; })()`,
+  'stok.miktar': `state.stok.map(function(s){ return [s.id, s.miktar]; }).sort()`,
+  'kredi.kalan': `krediler().map(function(k){ return [k.ad, krediKalan(k)]; })`,
+  // r437 (A1): kart rozetinin karşılaştırdığı dönemler: bu ay bugüne kadar, geçen ayın aynı günleri
+  'ozet.rozet': `(function(){ var kd = ozetKiyasDonemi(), f = function(x){ return { gider: x.gider, fatura: x.fatura, iade: x.iade, kazanc: x.kazanc, fireOran: x.fireOran, adet: x.fn }; };
+    return { yazi: kd.yazi, kesimOnce: kd.kesimOnce, yil: kd.yil, bu: f(ozetAyDeger(kd.ay, todayISO())), once: f(ozetAyDeger(kd.once, kd.kesimOnce)), kasaAyBasi: ozetKasaGunleri([muhAySonu(kd.once)])[0] }; })()`,
+  // r437 (A2): kartlardaki 12 aylık mini grafiklerin değerleri [ay, gider, fatura, kazanç, fire %, ay sonu kasa]
+  'ozet.mini': `(function(){ var a = ozetMiniAylar(), k = ozetKasaGunleri(a.map(muhAySonu)); return a.map(function(x, i){ var v = ozetAyDeger(x, ''); return [x, v.gider, v.fatura, v.kazanc, v.fireOran, k[i]]; }); })()`,
+  // r437 (B1): ay sonu tahmin aralığı (son 40 çalışma günü, 5 günlük bloklar, 2.000 deneme, sabit tohum)
+  'ozet.tahminAralik': `(function(){ var c = toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), R = ozetTahminAralik(ozetTahmin(c, ozetGiderTl()));
+    return { taban: R.taban, ornekGun: R.ornekGun, merkez: R.merkez, yeterli: R.yeterli, gerceklesen: R.gerceklesen, planAy: R.planAy, kalanGun: R.kalanGun, kalanSa: R.kalanSa,
+      kalanUretim: R.kalanUretim, uretim: R.uretim, planOlasilik: R.planOlasilik, faturaNet: R.faturaNet, sevkTl: R.sevkTl, sevkAdet: R.sevkAdet, gider: R.gider,
+      kalanGider: R.kalanGider, kalanGiderL: R.kalanGiderL, net: R.net }; })()`,
+  // r437 (B2): 13 haftalık nakit projeksiyonu [hafta başı, giriş, çıkış, hafta sonu bakiye]
+  'ozet.nakit13': `(function(){ var N = ozetNakit13(); return { bas: N.bas, esik: N.esik, enDusuk: N.enDusuk, giris: N.giris, cikis: N.cikis, son: N.son, tur: N.tur, suphe: N.suphe.length,
+    hafta: N.H.map(function(h){ return [h.bas, h.giris, h.cikis, h.bakiye]; }) }; })()`,
+  // r437 (B3): müşterinin ödeme alışkanlığı (kapanmış faturalar, tutarla ağırlıklı)
+  'cari.odemeAliskanligi': `(function(){ var a = cariOdemeAliskanligi(), o = {}; Object.keys(a).sort().forEach(function(id){ var c = a[id];
+    o[id] = { n: c.n, ortGun: c.ortGun, ortGecikme: c.ortGecikme, yeni: [c.yeni.n, c.yeni.ortGecikme], eski: [c.eski.n, c.eski.ortGecikme], kotulesme: c.kotulesme }; }); return o; })()`,
+  // r437: yeni uyarılar (ödeme gecikmesi kötüleşen müşteri, nakit projeksiyonu eşik altı)
+  'uyari.r437': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; odemeAliskanlikUyarilari(e); nakit13Uyarisi(e); return l; })()`,
+  // r437 (C2): kazanç şelalesi (kesilen fatura → iade, maaş, kira, malzeme, enerji, diğer gider → kazanç)
+  'ozet.selale': `ozetSelaleVeri(ozetFaturaGelir(), ozetGiderKayitlari())`,
+  // r438 (A3): bugüne düşen plan (Aylık Kapasite) ve dün akşamına kadarki üretim
+  'ozet.planPay': `(function(){ var P = ozetPlanPay(), t = ozetTahmin(toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), 0); return { P: P, ciroOnce: t.ciroOnce, oran: P && P.planGecen ? t.ciroOnce / P.planGecen : null }; })()`,
+  // r438 (C1): başabaş noktası (sabit gider ÷ katkı oranı), geçiş günü tahmini
+  'ozet.basabas': `(function(){ var B = ozetBasabas(); return { sabitL: B.sabitL, sabit: B.sabit, degisken: B.degisken, kalanSabit: B.kalanSabit, F: B.F, fatura: B.fatura, ayL: B.ayL, vOran: B.vOran, katki: B.katki,
+    bas: B.bas, oran: B.oran, gecildi: B.gecildi || null, tahminAy: B.tahminAy, tahminGecis: B.tahminGecis || null, tahminP10: B.tahminP10, tahminP90: B.tahminP90, gercek: B.gercek }; })()`,
+  // r438 (C4): son 12 ayın müşteri yoğunlaşması ve ABC (müşteri, ürün)
+  'ozet.yogunlasma': `(function(){ var Y = musteriYogunlasma(); return { basAy: Y.basAy, bitAy: Y.bitAy, top: Y.top, ilk3: Y.ilk3, m: Y.m.map(function(x){ return [x.id, x.tl, x.pay, x.sinif, x.n]; }), u: Y.u.map(function(x){ return [x.ad, x.tl, x.miktar, x.sinif]; }) }; })()`,
+  // r438 (C5): son 90 günün arızaları, MTBF / MTTR ve 12 haftalık OEE (ya da kullanılabilirlik)
+  'makine.guvenilirlik': `state.makineler.map(function(m){ var G = makineGuvenilirlik(m.id); return [m.ad, G.n, G.durusDk, G.calismaDk, G.mtbfSa, G.mttrSa, G.olcu, G.hafta.map(function(w){ return w[G.olcu]; })]; })`,
+  // r438 (C6): üretim takvimi (12 hafta): haftanın günü ortalaması, en düşük günler, gün gün oran
+  'ozet.takvimIsi': `(function(){ var T = ozetTakvimIsi(); return { bas: T.bas, planVar: T.planVar, pazar: T.pazar, hgOrt: T.hgOrt, dusuk: T.dusuk.map(function(x){ return [x.g, x.oran, x.durusDk]; }),
+    gunler: T.gunler.map(function(x){ return [x.g, Math.round(x.tl), x.oran == null ? null : Math.round(x.oran * 1000) / 1000, x.tatil || '']; }) }; })()`,
+  // r438 (C7): olağandışı hareketler (modifiye z-skor > 3,5)
+  'uyari.olaganDisi': `olaganDisiHesap().map(function(x){ return [x.tur, x.ad, x.ay || x.g || '', x.x, x.med, x.z, x.metin]; })`,
+  // r438 (C8): teslimat performansı (son 3 ay, önceki 3 ay, ay ay)
+  'ozet.teslimat': `(function(){ var T = teslimatPerformansi(), f = function(o){ return { n: o.n, z: o.z, oran: o.oran, sure: o.sure, gec: o.gec }; }; return { son3: f(T.son3), onceki3: f(T.onceki3), acikGec: T.acikGec.length, aylar: T.aylar }; })()`,
+  // r438 (B5): stok kaç gün yeter (60 günlük üretime sarf hızı, temin süresi, açık satınalma)
+  'stok.yeterlilik': `stokYeterlilik().map(function(r){ return [r.s.id, r.gunluk, r.mik, r.gun, r.temin, r.zMik, r.gunY, r.durum]; })`,
+  // r438: yeni uyarılar (olağandışı, stok bitiyor, müşteri yoğunlaşması)
+  'uyari.r438': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; olaganDisiUyarilari(e); stokYeterlilikUyarilari(e); musteriYogunlasmaUyarisi(e); return l; })()`,
+  // r439 (B4): Aylık grafiğin 3 aylık eğilim tahmini (sönümlü Holt; fatura € bazında, bugünkü kurla ₺)
+  'ozet.aylikTahmin': `(function(){ var T = ozetAylikTahminVeri(), f = function(t){ return t ? { yontem: t.yontem, n: t.n, m: t.m ? [t.m.a, t.m.b, t.m.f] : null, l: t.l.map(function(x){ return [x.h, x.orta, x.alt, x.ust]; }) } : null; };
+    return { aylar: T.aylar, adet: f(T.adet), fatura: f(T.fatura) }; })()`,
+  // r439 (C9): SPC — her parça / karakteristik için ortalama, σ (kısa / uzun), kontrol sınırları, Cpk / Ppk, sinyaller
+  'kalite.spc': `(function(){ var o = {}; state.stok.filter(function(s){ return (s.kontrolPlani || []).length; }).forEach(function(s){ s.kontrolPlani.forEach(function(p){
+    var N = spcNoktalar(s.id, p.karakteristik); if (N.length < 2){ o[s.id + '|' + p.karakteristik] = N.length; return; } var S = spcHesap(N);
+    o[s.id + '|' + p.karakteristik] = { n: S.n, ort: S.ort, sk: S.sk, su: S.su, ucl: S.ucl, lcl: S.lcl, cpk: S.cpk, ppk: S.ppk, disari: S.disari, seri: S.seri.length, seriN: S.seriN || 0, seriYon: S.seriYon || 0, tolDis: S.tolDis }; }); }); return o; })()`,
+  // r439 (C3): nakit dönüşüm süresi (ay sonları + bugün): alacak, borç, stok günleri
+  'finans.nakitDonusum': `nakitDonusumSeri().map(function(x){ return [x.gun, x.alacak, x.satis, x.borc, x.alim, x.stok, x.cikis, x.dso, x.dpo, x.dio, x.ccc]; })`,
+  // r439 (D2): veri sağlığı kontrolleri (ad, bulunan sayısı)
+  'veri.saglik': `veriSagligi().map(function(k){ return [k.ad, k.n]; })`,
+  // r439 (D3, D5, A4): geçici hedef / bütçe / TÜFE ile (ölçümden sonra eski ayar geri konur)
+  'ozet.hedef': `(function(){ var eski = state.config; try {
+    state.config = Object.assign({}, eski, { hedefler: { '2026-12': { uretim: 1900000, fatura: 1500000, gider: 1000000 } }, giderButce: { 'Elektrik': 20000, 'Kira': 50000 }, tufe: { '2026-09': 2.1, '2026-10': 2.5, '2026-11': 0.9 } });
+    var D = hedefDurum(), l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; hedefUyarilari(e);
+    var kd = ozetKiyasDonemi();
+    return { satir: D.satir.map(function(s){ return [s.ad, s.gercek, s.tahmin, s.hedef]; }), tur: D.tur, uyari: l, planPay: ozetPlanPay(), basabasHedef: ozetBasabas().hedef,
+      tufe: [tufeKat('2026-10', '2026-12'), tufeKat('2025-12', '2026-12'), tufeKat('2026-09', '2026-11')], reel: ozReelSatirlar(kd, 344480, 345575, 353960) };
+  } finally { state.config = eski; } })()`,
+  // r439 (D6, D4, D7): sabah özeti metni, e-İrsaliye eşiği, rol düzenleri
+  'ozet.sabah': `sabahOzetiMetin(sabahOzetiVeri())`,
+  'ozet.eIrsaliye': `eIrsaliyeDurum()`,
+  'ozet.rolDuzen': `['Yönetici', 'Muhasebe', 'Planlama', 'Operatör', 'Kalite', 'Satış'].map(function(r){ var k = ozetRolAnahtar(r); return [r, k, ozetRolDuzen(k).gizli]; })`,
+  // r439: yeni uyarılar (SPC, e-İrsaliye eşiği; hedef uyarısı ozet.hedef'te)
+  'uyari.r439': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; spcUyarilari(e); eIrsaliyeUyarisi(e); hedefUyarilari(e); return l; })()`,
+  // r440 (D5): TCMB EVDS'den gelen TÜFE (tufeResmi) ile elle girilenin (tufe) birleşimi: elle girilen ay öncelikli, eksik ay son bilinen oranla
+  'ozet.tufe': `(function(){ var eski = state.config; try {
+    state.config = Object.assign({}, eski, { tufeResmi: { '2026-08': 1.5, '2026-09': 2.0, '2026-10': 2.4, '2026-11': 0.85 }, tufe: { '2026-10': 2.5, '2026-12': '' } });
+    return { tablo: tufeTablo(), kat: [tufeKat('2026-08', '2026-11'), tufeKat('2026-10', '2026-12'), tufeKat('2026-06', '2026-09')], oran: [tufeOran('2026-10'), tufeOran('2026-12'), tufeOran('2026-07')] };
+  } finally { state.config = eski; } })()`
+};
