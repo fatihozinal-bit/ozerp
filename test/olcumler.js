@@ -93,5 +93,23 @@ module.exports = {
   } finally { state.config = eski; } })()`,
   // r441: kredi / leasing faizi Özet giderinde; Özet kazancı → gelir tablosu köprüsü (fark = stoğa giren hammadde + tahmini maaş/kira + diğer)
   'ozet.krediFaiz': `ozetKrediFaizGiderleri().map(function(x){ return [x.tarih, x.tur, Math.round(x.tl * 100) / 100]; })`,
-  'ozet.kazancMuhasebe': `(function(){ var fk = ozetFaturaGelir(), V = ozetKazancMuhasebeVeri(fk.net - ozetGiderTl()); return V && { kaz: Math.round(V.kaz), stok: Math.round(V.stok), tah: Math.round(V.tah), faiz: Math.round(V.faiz), diger: Math.round(V.diger), donemKar: Math.round(V.donemKar) }; })()`
+  'ozet.kazancMuhasebe': `(function(){ var fk = ozetFaturaGelir(), V = ozetKazancMuhasebeVeri(fk.net - ozetGiderTl()); return V && { kaz: Math.round(V.kaz), stok: Math.round(V.stok), tah: Math.round(V.tah), faiz: Math.round(V.faiz), diger: Math.round(V.diger), donemKar: Math.round(V.donemKar) }; })()`,
+  // r442: ay sonu kâr tahmini adım adım — gelir (kesilen fatura + sevk + elimizdeki mamul stok + kalan üretim) → gider → FAVÖK → amortisman
+  // → kurumlar vergisi → net kâr; KDV (ödenecek / devreden, geri gelen); kasaya etkisi; kalan üretimin ürün ürün adedi
+  'ozet.aySonuKar': `(function(){ var c = toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), R = ozetTahminAralik(ozetTahmin(c, ozetGiderTl())), K = R.kdv;
+    return { tabanTl: R.tabanTl, stokTl: R.stokTl, stokAdet: R.stokAdet, gelir: R.gelir, giderTop: R.giderTop, favok: R.favok.p50, amort: R.amort, amortKaynak: R.amortKaynak, vergiOncesi: R.vergiOncesi.p50,
+      vergiZincir: R.vergiZincir, vergi: R.vergi, net: R.net, kasa: R.kasa, kalanAdet: R.kalanAdet, urunAdet: R.urunAdet.map(function(x){ return [x.ad, x.adet, x.tl]; }),
+      kdv: { H0: K.H0, I0: K.I0, dev: K.dev, oran: K.oran, Hek: K.Hek, Iek: K.Iek, odenecek: K.odenecek, devSonra: K.devSonra, geriGelen: K.geriGelen, kasada: K.kasada, sonGun: K.sonGun } }; })()`,
+  // r442: örnek veride mamul stok ve sabit kıymet yok; geçici olarak (ölçümden sonra geri konur) stok 380 / 120 / 640 adet ve
+  // (a) 15.03.2026'da ₺1.500.000'lık 10 yıllık sabit kıymet kartı, (b) kart yokken makine kartında ₺1.200.000 alış bedeli, 60 ay amortisman
+  'ozet.aySonuKarStoklu': `(function(){ var eS = state.stok, eT = state.tanimKayitlari, eM = state.makineler; try {
+    var m = { s1: 380, s2: 120, s3: 640 }; state.stok = eS.map(function(s){ return m[s.id] != null ? Object.assign({}, s, { miktar: m[s.id] }) : s; });
+    var olc = function(){ var c = toplamla(ozetUrunleri().map(ozetUrunKatki), function(x){ return x.top; }), R = ozetTahminAralik(ozetTahmin(c, ozetGiderTl()));
+      return { stok: R.stokL.map(function(x){ return [x.ad, x.q, x.tl]; }), tabanTl: R.tabanTl, favok: R.favok.p50, amort: R.amort, amortKaynak: R.amortKaynak, vergiZincir: R.vergiZincir, vergi: R.vergi.p50, net: R.net.p50, kasa: R.kasa,
+        kdvHek: R.kdv.Hek, kdvOdenecek: R.kdv.odenecek, basabasTahmin: ozetBasabas().tahminAy, urunler: ozetAySonuUrunler(R).map(function(x){ return [x.ad, x.stok, Math.round(x.uretim)]; }) }; };
+    state.tanimKayitlari = eT.concat([{ id: 'skTest', tur: 'sabitKiymet', ad: 'Dik işlem merkezi', hesap: '253', alisTarihi: '2026-03-15', bedel: 1500000, omurYil: 10, yontem: 'Normal', giderHesap: '730', makineId: 'm3', satisTarihi: '' }]);
+    var a = olc(); state.tanimKayitlari = eT;
+    state.makineler = eM.map(function(x){ return x.id === 'm3' ? Object.assign({}, x, { alisBedeliTl: 1200000, amortismanAy: 60, alisTarihi: '2026-03-15' }) : x; });
+    return { sabitKiymet: a, makineKarti: olc() };
+  } finally { state.stok = eS; state.tanimKayitlari = eT; state.makineler = eM; } })()`
 };
