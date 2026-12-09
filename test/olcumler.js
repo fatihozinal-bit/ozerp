@@ -85,5 +85,10 @@ module.exports = {
   'ozet.eIrsaliye': `eIrsaliyeDurum()`,
   'ozet.rolDuzen': `['Yönetici', 'Muhasebe', 'Planlama', 'Operatör', 'Kalite', 'Satış'].map(function(r){ var k = ozetRolAnahtar(r); return [r, k, ozetRolDuzen(k).gizli]; })`,
   // r439: yeni uyarılar (SPC, e-İrsaliye eşiği; hedef uyarısı ozet.hedef'te)
-  'uyari.r439': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; spcUyarilari(e); eIrsaliyeUyarisi(e); hedefUyarilari(e); return l; })()`
+  'uyari.r439': `(function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; spcUyarilari(e); eIrsaliyeUyarisi(e); hedefUyarilari(e); return l; })()`,
+  // r440 (D5): TCMB EVDS'den gelen TÜFE (tufeResmi) ile elle girilenin (tufe) birleşimi: elle girilen ay öncelikli, eksik ay son bilinen oranla
+  'ozet.tufe': `(function(){ var eski = state.config; try {
+    state.config = Object.assign({}, eski, { tufeResmi: { '2026-08': 1.5, '2026-09': 2.0, '2026-10': 2.4, '2026-11': 0.85 }, tufe: { '2026-10': 2.5, '2026-12': '' } });
+    return { tablo: tufeTablo(), kat: [tufeKat('2026-08', '2026-11'), tufeKat('2026-10', '2026-12'), tufeKat('2026-06', '2026-09')], oran: [tufeOran('2026-10'), tufeOran('2026-12'), tufeOran('2026-07')] };
+  } finally { state.config = eski; } })()`
 };

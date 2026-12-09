@@ -1,0 +1,92 @@
+# TÜİK TÜFE → tufe.json (OzERP'deki "enflasyondan arındırılmış" kıyas aylık TÜFE değişimini bu dosyadan alır; Tanımlar'da elle girilen ay önceliklidir)
+# Kaynak: TCMB EVDS, seri TP.TUKFIY2025.GENEL (TÜFE genel endeksi, 2025=100). Aylık değişim endeksten hesaplanır.
+# TÜİK her ayın 3'ünde 10:00'da açıklar; görev ayın 3–8'inde her gün 12:30'da (Türkiye saati) çalışır, yeni ay geldiyse dosyayı yazar.
+# Elle de çalıştırılabilir: Actions › TÜFE › Run workflow.
+# Bir kez yapılacak: evds3.tcmb.gov.tr'de ücretsiz üye olup profil sayfasından API anahtarı alın; bu depoda
+# Settings › Secrets and variables › Actions › New repository secret: adı EVDS_API_KEY, değeri anahtar.
+# Anahtar yoksa görev hiçbir şey yapmadan biter (TÜFE Tanımlar › Bütçe, hedef ve enflasyon'dan elle girilir).
+name: TÜFE
+on:
+  schedule:
+    - cron: '30 9 3-8 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tufe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: EVDS'den TÜFE'yi oku
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, re, sys, urllib.error, urllib.request
+          anahtar = os.environ.get("EVDS_API_KEY", "").strip()
+          if not anahtar:
+              print("::notice::EVDS_API_KEY gizli anahtarı yok; TÜFE alınmadı (Tanımlar'dan elle girilir).")
+              sys.exit(0)
+          SERI = os.environ.get("EVDS_SERI", "TP.TUKFIY2025.GENEL")
+          taban = os.environ.get("EVDS_URL", "https://evds3.tcmb.gov.tr/igmevdsms-dis/")
+          bugun = datetime.date.today()
+          bas = datetime.date(bugun.year - 3, 12, 1)
+          # EVDS: anahtar "key" başlığında; sorgu adrese "?" olmadan eklenir; tarih gg-aa-yyyy
+          url = f"{taban}series={SERI}&startDate={bas:%d-%m-%Y}&endDate={bugun:%d-%m-%Y}&type=json"
+          req = urllib.request.Request(url, headers={"key": anahtar, "Accept": "application/json", "User-Agent": "OzERP"})
+          try:
+              ham = urllib.request.urlopen(req, timeout=60).read()
+          except urllib.error.HTTPError as e:
+              sys.exit(f"EVDS {e.code} {e.reason}: anahtar geçersiz ya da seri kodu ({SERI}) değişmiş olabilir")
+          try:
+              veri = json.loads(ham)
+          except ValueError:
+              sys.exit("EVDS yanıtı JSON değil (anahtar geçersiz olabilir): " + ham[:200].decode("utf-8", "replace"))
+          def ay(t):
+              p = [x for x in re.split(r"[-./ ]+", str(t or "").strip()) if x]
+              if len(p) == 2: y, m = (p[0], p[1]) if len(p[0]) == 4 else (p[1], p[0])
+              elif len(p) == 3: y, m = (p[0], p[1]) if len(p[0]) == 4 else (p[2], p[1])
+              else: return None
+              try: y, m = int(y), int(m)
+              except ValueError: return None
+              return f"{y:04d}-{m:02d}" if 1990 < y < 2200 and 1 <= m <= 12 else None
+          alan = SERI.replace(".", "_")
+          endeks = {}
+          for it in veri.get("items") or []:
+              a, v = ay(it.get("Tarih")), it.get(alan)
+              try: v = float(str(v).replace(",", "."))
+              except (TypeError, ValueError): continue
+              if a and v > 0: endeks[a] = round(v, 4)
+          aylar = sorted(endeks)
+          if len(aylar) < 13:
+              sys.exit(f"EVDS'den yalnız {len(aylar)} ay geldi; seri kodu ({SERI}) değişmiş olabilir")
+          def onceki(a):
+              y, m = int(a[:4]), int(a[5:])
+              return f"{y - 1:04d}-12" if m == 1 else f"{y:04d}-{m - 1:02d}"
+          aylik = {a: round((endeks[a] / endeks[onceki(a)] - 1) * 100, 2) for a in aylar if onceki(a) in endeks}
+          asiri = {a: v for a, v in aylik.items() if not -10 < v < 30}
+          if asiri:
+              sys.exit(f"Olağandışı aylık değişim {asiri}: seri baz değişikliğiyle karışmış olabilir, dosya yazılmadı")
+          son = aylar[-1]
+          sinir = bugun.year * 12 + bugun.month - 4
+          if int(son[:4]) * 12 + int(son[5:]) < sinir:
+              sys.exit(f"Serinin son ayı {son}: seri güncellenmiyor, kodu ({SERI}) değişmiş olabilir; dosya yazılmadı")
+          s = {"kaynak": f"TCMB EVDS {SERI} (TÜİK TÜFE, 2025=100)", "seri": SERI, "son": son,
+               "alindi": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+               "aylik": aylik, "endeks": {a: endeks[a] for a in aylar}}
+          eski = {}
+          try: eski = json.load(open("tufe.json"))
+          except Exception: pass
+          if {k: v for k, v in eski.items() if k != "alindi"} != {k: v for k, v in s.items() if k != "alindi"}:
+              json.dump(s, open("tufe.json", "w"), ensure_ascii=False, indent=1)
+              print("güncellendi: son ay", son, "aylık %", aylik.get(son))
+          else:
+              print("değişiklik yok: son ay", son)
+          PY
+      - name: Kaydet
+        run: |
+          if [ -n "$(git status --porcelain tufe.json)" ]; then
+            git config user.name "OzERP TÜFE"; git config user.email "actions@users.noreply.github.com"
+            git add tufe.json && git commit -m "TÜFE $(date -u +%F)"
+            git push || (git pull --rebase && git push)
+          fi

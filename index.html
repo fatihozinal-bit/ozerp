@@ -2392,7 +2392,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-08-r439</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-09-r440</div>
     </div>
   </nav>
   <main>
@@ -6903,19 +6903,58 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
 
   // ---------- D5: TÜFE ----------
   // config.tufe: { 'YYYY-AA': aylık değişim % } (TÜİK, ör. 0,87). Endeks yerine aylık değişim: baz yılı değişse de (2026: 2025=100) zincir bozulmaz.
-  function tufeOran(ay){ var v = ((state.config || {}).tufe || {})[ay]; if (v === '' || v == null) return null; v = Number(v); return isFinite(v) ? v : null; }
+  // r440: config.tufeResmi TCMB EVDS'den kendiliğinden gelir (tufe.json); elle girilen ay (config.tufe) onun yerine geçer
+  function tufeTablo(){
+    var c = state.config || {}, o = {}, ekle = function(t){ Object.keys(t || {}).forEach(function(m){ var v = t[m]; if (v === '' || v == null || !/^\d{4}-\d{2}$/.test(m)) return; v = Number(v); if (isFinite(v)) o[m] = v; }); };
+    ekle(c.tufeResmi); ekle(c.tufe); return o;
+  }
+  function tufeOran(ay){ var v = tufeTablo()[ay]; return v == null ? null : v; }
   // a ayından b ayına (a < b) fiyat düzeyi katsayısı: Π(1 + oran / 100), a+1 … b. Açıklanmamış ay, kendinden önceki son girilen ayın oranıyla (vekil).
   function tufeKat(a, b){
-    var t = (state.config || {}).tufe || {}, bilinen = Object.keys(t).filter(function(m){ return tufeOran(m) != null; }).sort();
+    var T = tufeTablo(), bilinen = Object.keys(T).sort();
     if (!bilinen.length || !a || !b || a >= b) return null;
     var k = 1, eksik = [], vekil = null, m = a;
     while (m < b){
-      m = KV_MODEL.ayEkle(m, 1); var r = tufeOran(m);
-      if (r == null){ var v = null; for (var i = bilinen.length - 1; i >= 0; i--) if (bilinen[i] < m){ v = bilinen[i]; break; } if (v == null) return null; r = tufeOran(v); eksik.push(m); vekil = v; }
+      m = KV_MODEL.ayEkle(m, 1); var r = T[m] == null ? null : T[m];
+      if (r == null){ var v = null; for (var i = bilinen.length - 1; i >= 0; i--) if (bilinen[i] < m){ v = bilinen[i]; break; } if (v == null) return null; r = T[v]; eksik.push(m); vekil = v; }
       k *= 1 + r / 100;
     }
     return { k: k, eksik: eksik, vekil: vekil };
   }
+
+  // r440 (D5): TÜFE'yi TCMB EVDS'den al. Bulutta (yayındaki adres) GitHub'daki zamanlanmış görev (TÜFE) her ayın 3–8'inde EVDS'den
+  // TÜİK TÜFE'sini (2025=100) okuyup programın yanına tufe.json olarak koyar; program aynı adresten okur. Bu Mac'te (klasör modu) aynı dosya
+  // GitHub'daki yayından okunur. Görevin EVDS anahtarı yoksa dosya oluşmaz, TÜFE Tanımlar'dan elle girilir. Elle girilen ay her zaman öncelikli.
+  var TUFE_YAYIN = 'https://raw.githubusercontent.com/fatihozinal-bit/ozerp/main/tufe.json', _tufeDenendi = false;
+  function tufeKaynak(){ return klasorModu ? TUFE_YAYIN : (supabaseModu && !yerelAdres() ? 'tufe.json' : ''); }
+  function tufeAl(sessiz){
+    var kaynak = tufeKaynak();
+    if (!db || !kaynak){ if (!sessiz) toast('Bu açılışta TÜFE alınamıyor; Tanımlar\'dan elle girin.', true); return Promise.resolve(); }
+    return fetch(kaynak + '?t=' + Date.now(), { cache: 'no-store' }).then(function(r){
+      if (!r.ok) throw new Error(r.status === 404 ? 'tufe.json henüz yok (GitHub\'daki TÜFE görevi EVDS_API_KEY bekliyor)' : 'dosya alınamadı (' + r.status + ')');
+      return r.json();
+    }).then(function(d){
+      var a = d && d.aylik && typeof d.aylik === 'object' ? d.aylik : {}, o = {};
+      Object.keys(a).sort().forEach(function(m){ var v = Number(a[m]); if (/^\d{4}-\d{2}$/.test(m) && a[m] !== '' && a[m] != null && isFinite(v) && Math.abs(v) < 50) o[m] = Math.round(v * 100) / 100; });
+      var l = Object.keys(o); if (l.length < 6) throw new Error('dosyada aylık TÜFE yok');
+      var son = l[l.length - 1], bilgi = { son: son, alindi: String(d.alindi || '').slice(0, 30), kaynak: String(d.kaynak || 'TCMB EVDS').slice(0, 120) }, c = state.config || {};
+      var yazi = muhAyAdi(son) + ' %' + String(o[son]).replace('.', ',');
+      if (JSON.stringify(o) === JSON.stringify(c.tufeResmi || {})){ if (!sessiz) toast('TÜFE güncel · son ay ' + yazi + ' (TCMB EVDS)'); return; }
+      return configWrite({ tufeResmi: o, tufeResmiBilgi: bilgi }).then(function(){ toast('TÜFE alındı (TCMB EVDS) · son ay ' + yazi); });
+    }).catch(function(e){ if (!sessiz) toast('TÜFE alınamadı: ' + (e.message || e) + '. Tanımlar\'dan elle girebilirsiniz.', true); });
+  }
+  // Açılışta günde bir kez (bu tarayıcıda), son açıklanmış ay (geçen ay) henüz yoksa (EK_HER_ZAMAN'a TCMB kurunun yanında eklenir)
+  function tufeOtomatik(){
+    if (_tufeDenendi || !db || !state.config || !tufeKaynak()) return;
+    _tufeDenendi = true;
+    var b = state.config.tufeResmiBilgi || {}, gun = todayISO(), A = {};
+    if ((b.son || '') >= KV_MODEL.ayEkle(thisMonthKey(), -1)) return;
+    try { A = JSON.parse(localStorage.getItem('ozerp_tufe_denendi') || '{}') || {}; } catch(e){}
+    if (A.gun === gun) return;
+    try { localStorage.setItem('ozerp_tufe_denendi', JSON.stringify({ gun: gun })); } catch(e){}
+    tufeAl(true);
+  }
+  document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('#tufeAlBtn'); if (!b) return; b.disabled = true; tufeAl(false).then(function(){ b.disabled = false; }); });
 
   // ---------- A4: € ve enflasyondan arındırılmış değişim (rozetin ipucu) ----------
   // € karşılığı iki dönemin ortalama kuruyla (kur geçmişi, gün gün). Enflasyondan arındırılmış: önceki dönem TÜFE katsayısıyla bugünün fiyatına taşınır.
@@ -6931,7 +6970,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var k1 = ozOrtKur(kd.ay + '-01', buBit), k0 = ozOrtKur(kd.once + '-01', onBit);
     if (k1 > 0 && k0 > 0) l.push('€ bazında: ' + ozDegisimYazi(simdi / k1, once / k0, '€') + ' (ortalama kur ₺' + fmt2(k0) + ' → ₺' + fmt2(k1) + ')');
     var tk = tufeKat(kd.once, kd.ay);
-    if (tk && tk.eksik.length <= 2) l.push('Enflasyondan arındırılmış: ' + ozDegisimYazi(simdi, once * tk.k, '₺') + ' (TÜFE ' + ozYuzde((tk.k - 1) * 100, 1) + (tk.eksik.length ? '; ' + tk.eksik.map(muhAyAdi).join(', ') + ' açıklanmadı, ' + muhAyAdi(tk.vekil) + ' oranıyla' : '') + ')');
+    if (tk && tk.eksik.length <= 2) l.push('Enflasyondan arındırılmış: ' + ozDegisimYazi(simdi, once * tk.k, '₺') + ' (TÜFE ' + ozYuzde(Math.round((tk.k - 1) * 1e4) / 100, 2) + (tk.eksik.length ? '; ' + tk.eksik.map(muhAyAdi).join(', ') + ' açıklanmadı, ' + muhAyAdi(tk.vekil) + ' oranıyla' : '') + ')');
     else l.push('Enflasyondan arındırılmış kıyas için Tanımlar › Bütçe, hedef ve enflasyon\'a aylık TÜFE girin.');
     if (kd.yil && yil != null){
       var ky = ozOrtKur(kd.yil + '-01', kd.bu ? kd.kesimYil : muhAySonu(kd.yil)), ty = tufeKat(kd.yil, kd.ay), p = [];
@@ -7385,7 +7424,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var host = byId('butceIcerik'); if (!host) return;
     if (typeof TANIM_KIRLI !== 'undefined' && TANIM_KIRLI.butce) return; // kaydedilmemiş giriş varken yeniden çizilmez
     var c = state.config || {}, yil = Number(todayISO().slice(0, 4)), bu = thisMonthKey();
-    var imza = JSON.stringify([c.hedefler || null, c.giderButce || null, c.tufe || null, c.eIrsaliyeEsik || 0, c.eIrsaliyeKullanim || '', bu, JSON.stringify(c.kapasitePlan || null).length]);
+    var imza = JSON.stringify([c.hedefler || null, c.giderButce || null, c.tufe || null, c.tufeResmi || null, c.eIrsaliyeEsik || 0, c.eIrsaliyeKullanim || '', bu, JSON.stringify(c.kapasitePlan || null).length]);
     if (imza === _butceImza && host.firstChild) return; _butceImza = imza;
     var plan = null; try { plan = kpPlan(); } catch(e){}
     var H = c.hedefler || {}, deger = function(x){ x = Number(x); return x > 0 ? String(x) : ''; };
@@ -7395,14 +7434,16 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         return '<td><input type="number" step="any" min="0" data-hedef="' + a + '|' + k + '" value="' + escAttr(deger(h[k])) + '"' + (k === 'uretim' && p ? ' placeholder="' + escAttr('plan ' + fmt(p)) + '"' : '') + '></td>'; }).join('') + '</tr>'; }
     var B = c.giderButce || {}, turler = GIDER_TURLERI.filter(function(t){ return OZET_YATIRIM_GIDER.indexOf(t) < 0; });
     var gb = turler.map(function(t){ return '<label class="butce-oge"><span>' + esc(t) + '</span><input type="number" step="any" min="0" data-giderbutce="' + escAttr(t) + '" value="' + escAttr(deger(B[t])) + '" placeholder="—"></label>'; }).join('');
-    var T = c.tufe || {}, tg = ''; for (var t = (yil - 1) + '-01'; t <= bu; t = KV_MODEL.ayEkle(t, 1)){ var x = T[t];
-      tg += '<label class="butce-oge"><span>' + esc(muhAyAdi(t)) + '</span><input type="number" step="any" data-tufe="' + t + '" value="' + escAttr(x === '' || x == null ? '' : String(x)) + '" placeholder="%"></label>'; }
+    var T = c.tufe || {}, TR = c.tufeResmi || {}, RB = c.tufeResmiBilgi || {}, tg = ''; for (var t = (yil - 1) + '-01'; t <= bu; t = KV_MODEL.ayEkle(t, 1)){ var x = T[t], r = TR[t];
+      tg += '<label class="butce-oge"><span>' + esc(muhAyAdi(t)) + '</span><input type="number" step="any" data-tufe="' + t + '" value="' + escAttr(x === '' || x == null ? '' : String(x)) + '" placeholder="' + (r != null && isFinite(Number(r)) ? escAttr(String(r).replace('.', ',')) + '" title="' + escAttr('TCMB EVDS: %' + String(r).replace('.', ',') + ' · elle yazarsanız onun yerine geçer') : '%') + '"></label>'; }
     var E = eIrsaliyeDurum();
     host.innerHTML = '<h4 class="tanim-alt">Aylık hedef <span class="muted">(₺, KDV hariç)</span></h4><div class="butce-tablo"><table><thead><tr><th>Ay</th><th class="num">Üretim karşılığı</th><th class="num">Kesilen fatura</th><th class="num">Gider</th></tr></thead><tbody>' + satir + '</tbody></table></div>' +
       '<div class="helper">Üretim hedefi boş bırakılan ayda Özet Aylık Kapasite planıyla devam eder (soluk yazılan plan). Girilen hedef Özet\'teki plan çubuğunda, ay sonu tahmininde ve başabaş grafiğinde kullanılır; ay sonu tahmini hedeften %10\'dan fazla saparsa Uyarı merkezine düşer.</div>' +
       '<h4 class="tanim-alt">Gider türü bütçesi <span class="muted">(aylık ₺)</span></h4><div class="butce-izgara">' + gb + '</div><div class="helper">Bir türün bu ay girilen gideri bütçesini %10\'dan fazla aşarsa uyarı.</div>' +
       '<h4 class="tanim-alt">TÜFE <span class="muted">(aylık değişim, %)</span></h4><div class="butce-izgara">' + tg + '</div>' +
-      '<div class="helper">TÜİK\'in her ayın 3\'ünde açıkladığı aylık TÜFE değişimi (ör. 0,87). Özet kartlarındaki değişim rozetinin üstüne gelince görünen "enflasyondan arındırılmış" kıyas bununla hesaplanır. TCMB EVDS\'den kendiliğinden almak için ücretsiz EVDS API anahtarı gerekir.</div>' +
+      '<div class="helper">TÜİK\'in her ayın 3\'ünde açıkladığı aylık TÜFE değişimi (ör. 0,87). Özet kartlarındaki değişim rozetinin üstüne gelince görünen "enflasyondan arındırılmış" kıyas bununla hesaplanır. ' + (RB.son ? 'Soluk yazılanlar TCMB EVDS\'den kendiliğinden gelir (son ay ' + esc(muhAyAdi(RB.son)) + '); elle yazdığınız değer onun yerine geçer.' :
+        'TCMB EVDS\'den kendiliğinden gelmesi için GitHub\'daki ozerp deposuna bir kez EVDS_API_KEY gizli anahtarı eklenmeli (evds3.tcmb.gov.tr\'den ücretsiz üyelikle); o zamana kadar elle girin.') +
+        (tufeKaynak() ? ' <button type="button" class="btn secondary small" id="tufeAlBtn">TCMB\'den şimdi al</button>' : '') + '</div>' +
       '<h4 class="tanim-alt">e-İrsaliye eşiği</h4><div class="butce-izgara"><label class="butce-oge"><span>Eşik (₺, brüt satış)</span><input type="number" step="any" min="0" id="eIrsEsik" value="' + escAttr(Number(c.eIrsaliyeEsik) > 0 ? String(c.eIrsaliyeEsik) : '') + '" placeholder="10000000"></label>' +
       '<label class="butce-oge"><span>e-İrsaliye kullanıyoruz</span><select id="eIrsKullanim"><option value="">Hayır</option><option value="Evet"' + (c.eIrsaliyeKullanim === 'Evet' ? ' selected' : '') + '>Evet</option></select></label></div>' +
       '<div class="helper">' + (E.yil - 1) + ' brüt satış ₺' + fmt(E.gecen) + ' · ' + E.yil + ' bugüne kadar ₺' + fmt(E.bu) + ' (kesilen satış faturası, KDV hariç). Eşiği aşan izleyen yılın 1 Temmuz\'undan itibaren e-İrsaliye düzenler (2025\'te aşanlar için 1 Temmuz 2026); tutarı ve tarihi mali müşavirinizle teyit edin.</div>';
@@ -29305,6 +29346,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     _tcmbDenendi = true;
     if (state.config.kuruTarihi !== todayISO()) tcmbKurAl(true);
   });
+  EK_HER_ZAMAN.push(tufeOtomatik); // r440 (D5): TÜFE'yi tufe.json'dan
   function usdKurKutusu(){
     var el = byId('gUsdKur'); if (!el || !state.config) return;
     if (document.activeElement !== el) el.value = state.config.usdTryKuru || '';
