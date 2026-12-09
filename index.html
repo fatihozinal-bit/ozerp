@@ -687,6 +687,21 @@
   #gateMsg { font-size: 12px; color: var(--bad); min-height: 16px; margin-top: 8px; line-height: 1.45; }
   #gateMsg.bilgi { color: var(--ink-soft); }
   #girisOverlay { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 16px; }
+  /* r442: açılış ekranı (giriş ekranının altında, kullanıcı seçme ekranının üstünde) */
+  #acilisEkrani { position: fixed; inset: 0; z-index: 950; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px; transition: opacity .18s; }
+  #acilisEkrani.bitti { opacity: 0; pointer-events: none; }
+  #acilisEkrani .acilis-ic { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: acilisBelir .25s ease .45s both; }
+  @keyframes acilisBelir { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  #acilisEkrani .gate-marka { font-weight: 700; font-size: 13px; letter-spacing: .18em; color: var(--accent); text-align: center; }
+  .acilis-donen { width: 26px; height: 26px; border: 3px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: acilisDon .8s linear infinite; }
+  @keyframes acilisDon { to { transform: rotate(360deg); } }
+  #acilisYazi { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .acilis-cubuk { width: 220px; height: 4px; background: var(--surface-alt); border-radius: 2px; overflow: hidden; visibility: hidden; }
+  .acilis-cubuk.var { visibility: visible; }
+  .acilis-cubuk i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  #acilisYavas { font-size: 12px; color: var(--ink-soft); text-align: center; max-width: 320px; }
+  #acilisYavas:empty { display: none; }
+  @media (prefers-reduced-motion: reduce) { .acilis-donen { animation: none; } #acilisEkrani .acilis-ic { animation: none; } }
   #girisOverlay.open { display: flex; }
   #girisBox { max-width: 400px; width: 100%; display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 40px rgba(21,32,43,.12); padding: 26px 24px 22px; }
   #girisBox input { width: 100%; font-size: 14px; padding: 9px 10px; }
@@ -2301,6 +2316,8 @@
 </head>
 <body>
 <div id="topBanner"></div>
+<!-- r442: açılış ekranı — veriler gelip ekran ilk kez çizilene kadar boş iskelet yerine bu görünür; yazısı hızlı açılışta hiç görünmez -->
+<div id="acilisEkrani" role="status" aria-live="polite"><div class="acilis-ic"><div class="gate-marka">OZerp</div><div class="acilis-donen" aria-hidden="true"></div><div id="acilisYazi">Açılıyor…</div><div class="acilis-cubuk"><i id="acilisCubuk"></i></div><div id="acilisYavas"></div></div></div>
 <div id="girisOverlay"><div id="girisBox">
   <div class="gate-marka" style="font-weight:700;font-size:13px;letter-spacing:.18em;color:var(--accent)">OZerp</div>
   <div id="girisNormal" style="display:flex;flex-direction:column;gap:10px">
@@ -2430,7 +2447,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-09-r441</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-09-r442</div>
     </div>
   </nav>
   <main>
@@ -4223,6 +4240,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function tarayiciKopyasi(){ try { return JSON.parse(localStorage.getItem('utakip_localdb_v1') || '{}') || {}; } catch(e){ return {}; } }
   // Program sunucusu kapalıyken ayrı bir tarayıcı kopyasıyla çalışılmaz (girilen veri klasöre gitmez, kaybolur): bilgi ekranı gösterilir
   function sunucuKapaliEkrani(hata){
+    acilisBitti();
     var kopya = tarayiciKopyasi(), n = Object.keys(kopya).length;
     var ov = document.createElement('div'); ov.id = 'sunucuKapali';
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:var(--bg,#f6f7f9);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
@@ -4375,12 +4393,39 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       };
       return api;
     }
-    async function hepsiniYukle(){
-      var boyut = 1000;
-      for (var bas = 0; ; bas += boyut){
-        var r = await sb.from('docs').select('col,id,data').order('col').order('id').range(bas, bas+boyut-1);
-        if (r.error) throw hata(r.error);
-        r.data.forEach(function(row){ cache[row.col+'/'+row.id] = row.data; });
+    // r442: ilk sayfa kayıt sayısını da getirir; kalan sayfalar aynı anda (6'şar) istenir. Önceden sayfalar sırayla
+    // isteniyordu: büyük veride açılış saniyelerce sürüyor, bu sırada boş ekran görünüyordu. ilerle(yüklenen, toplam): açılış ekranı için
+    async function hepsiniYukle(ilerle){
+      var boyut = 1000, yuklenen = 0;
+      function sayfa(bas, say){
+        return sb.from('docs').select('col,id,data', say ? { count: 'exact' } : undefined).order('col').order('id').range(bas, bas+boyut-1).then(function(r){
+          if (r.error) throw hata(r.error);
+          r.data.forEach(function(row){ cache[row.col+'/'+row.id] = row.data; });
+          yuklenen += r.data.length;
+          return r;
+        });
+      }
+      var ilk = await sayfa(0, true), toplam = typeof ilk.count === 'number' ? ilk.count : null;
+      if (ilerle) ilerle(yuklenen, toplam);
+      if (ilk.data.length < boyut) return;
+      var devam = boyut;
+      if (toplam != null){
+        var baslar = []; for (var b = boyut; b <= toplam; b += boyut) baslar.push(b);
+        var sonBas = baslar.length ? baslar[baslar.length - 1] : 0, sonDolu = !baslar.length, i = 0;
+        var isci = async function(){
+          while (i < baslar.length){
+            var s = baslar[i++], r = await sayfa(s);
+            if (s === sonBas && r.data.length === boyut) sonDolu = true;
+            if (ilerle) ilerle(yuklenen, Math.max(toplam, yuklenen));
+          }
+        };
+        await Promise.all([isci(), isci(), isci(), isci(), isci(), isci()]);
+        if (!sonDolu) return;
+        devam = sonBas + boyut; // sayımdan sonra kayıt eklendiyse kalanlar sırayla
+      }
+      for (var bas = devam; ; bas += boyut){
+        var r = await sayfa(bas);
+        if (ilerle) ilerle(yuklenen, toplam != null ? Math.max(toplam, yuklenen) : null);
         if (r.data.length < boyut) break;
       }
     }
@@ -4402,7 +4447,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         paket.forEach(function(b){ var path = b.col+'/'+b.id; cache[path] = b.data; degisti(path); });
       }
     }
-    return { doc: docRef, collection: collectionRef, topluYaz: topluYaz, hazirla: async function(){ await hepsiniYukle(); canliDinle(); } };
+    return { doc: docRef, collection: collectionRef, topluYaz: topluYaz, hazirla: async function(ilerle){ await hepsiniYukle(ilerle); canliDinle(); } };
   }
 
   // Oturum yoksa giriş ekranını gösterir, giriş yapılınca çözülür.
@@ -4687,6 +4732,23 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }).catch(function(e){ toast('Oluşturulamadı: '+dbErrMsg(e), true); });
   });
 
+  // r442: açılış ekranı. Yazı + çubuk veriyle güncellenir; ekran ilk çizim (ayarlar gelmiş) bitince kalkar.
+  var _acilisAcik = true;
+  function acilisYaz(t, oran){
+    if (!_acilisAcik) return;
+    var y = byId('acilisYazi'); if (y && t) y.textContent = t;
+    var c = byId('acilisCubuk'); if (c && oran != null){ c.parentNode.classList.add('var'); c.style.width = Math.round(Math.max(0, Math.min(1, oran)) * 100) + '%'; }
+  }
+  function acilisBitti(){
+    if (!_acilisAcik) return; _acilisAcik = false;
+    var e = byId('acilisEkrani'); if (!e) return;
+    e.classList.add('bitti'); setTimeout(function(){ e.remove(); }, 250);
+  }
+  setTimeout(function(){ // bağlantı çok yavaşsa (ya da bir şey takıldıysa) kişi beklemekle yetinmesin
+    var y = byId('acilisYavas'); if (!_acilisAcik || !y) return;
+    y.innerHTML = 'Bağlantı yavaş görünüyor, beklemeye devam ediliyor. <button type="button" class="btn secondary small" id="acilisYenile" style="margin-top:8px">Sayfayı yenile</button>';
+    byId('acilisYenile').addEventListener('click', function(){ location.reload(); });
+  }, 20000);
   async function init(){
     var statusBox = document.getElementById('statusBox');
     if (window.claude && window.claude.use){
@@ -4699,8 +4761,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         var sb = (await supabaseKutuphanesi()).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
         var oturum = await supabaseGiris(sb);
         statusBox.innerHTML = '<span class="muted">bağlanıyor…</span>';
+        acilisYaz('Veriler yükleniyor…');
         var sdb = createSupabaseDb(sb);
-        await sdb.hazirla();
+        await sdb.hazirla(function(n, top){ acilisYaz('Veriler yükleniyor… ' + fmt(n) + (top ? ' / ' + fmt(top) : '') + ' kayıt', top ? n / top : null); });
+        acilisYaz('Ekran hazırlanıyor…', 1);
         db = sdb; supabaseModu = true;
         statusBox.innerHTML = '<span class="live">● bağlı</span> — veriler eşzamanlı<br><span class="muted">'+esc(oturum.user.email||'')+'</span> <button class="btn secondary small" id="cikisBtn">çıkış</button>';
         document.getElementById('cikisBtn').addEventListener('click', function(){ sb.auth.signOut().then(function(){ location.reload(); }); });
@@ -4729,6 +4793,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
             history.replaceState(null, '', location.pathname);
           }
           _bekleyenAktarim = durum.bekleyenAktarim || 0;
+          acilisYaz('Veriler yükleniyor…');
           var ilk = await fetch('/api/veri', { cache: 'no-store' }).then(function(r){ return r.json(); });
           localMode = true; klasorModu = true; testOrtami = !!durum.test;
           if (testOrtami) testKancasiKur();
@@ -5164,6 +5229,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
      renderGorevForm, renderGorevListesi, renderEkModuller].filter(function(fn){ var t = listeSekmesi(fn); return !t || t === tab; }).forEach(function(fn){
       try { fn(); } catch(e){ renderHatasi(fn.name, e); }
     });
+    if (_acilisAcik && state.config) acilisBitti(); // r442
   }
 
   // Tek bir makinenin aylık çalışma saati: Tanımlar > Kapasite ayarı'ndaki çalışma günü/saati
