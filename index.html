@@ -616,6 +616,14 @@
   .islem-menu button.tehlike:hover, .islem-menu button.tehlike:focus { background: var(--bad-soft, #F6DEDC); }
   .islem-menu button:disabled { opacity: .45; cursor: default; background: none; }
   .islem-menu-ayir { height: 1px; background: var(--border); margin: 3px 2px; }
+  /* r446: sağ tık her yerde — bölüm adı, kısayol, alt not; uzun menü ekranda kayar */
+  .islem-menu { max-height: calc(100vh - 8px); overflow-y: auto; }
+  .islem-menu button { display: flex; align-items: baseline; gap: 18px; }
+  .islem-menu-ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .islem-menu-kisa { color: var(--ink-soft); font-size: 11px; }
+  .islem-menu-grup { padding: 4px 10px 2px; color: var(--ink-soft); font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .islem-menu-not { padding: 5px 10px 2px; margin-top: 3px; border-top: 1px solid var(--border); color: var(--ink-soft); font-size: 10.5px; white-space: nowrap; }
+  tr.tg-menude > td { background: var(--accent-soft); } /* sağ tıklanan satır (düz tablolarda da) */
   /* r418: gider türü seçici — liste her zaman en üstten açılır; önce bu tedarikçide / sık kullanılanlar, "Diğer" en sonda ve uyarılı */
   .gt-pop { position: fixed; z-index: 900; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 8px 24px rgba(21,32,43,.2); display: flex; flex-direction: column; font-size: 12.5px; overflow: hidden; }
   .gt-pop .gt-ara { margin: 6px; padding: 5px 8px; font-size: 12.5px; border: 1px solid var(--border); border-radius: 3px; }
@@ -2454,7 +2462,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-10-r445</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-10-r446</div>
     </div>
   </nav>
   <main>
@@ -3537,21 +3545,33 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // Kartın işlem düğmeleri (Öde, Yazdır, Düzenle, Kart çıktısı, Sil…) listelenir; seçilince kartın kendi düğmesine tıklanır,
   // böylece yetki, dönem kilidi, silme onayı ve sayfaya özel düzenleme ekranı aynı kalır. Shift + sağ tık: tarayıcının menüsü.
   var ISLEM_DUZENLE_SEC = '[data-cedit],[data-editid],[data-irsedit],[data-ftredit],[data-kayitedit],[data-igak$="|duzenle"]';
+  // Düğme menüye konur mu: görünür, kullanıcının yetkisi var (düzenle / sil); gizli kabın, iç tablonun ya da formun içinde değil
+  function islemDugmesiUygun(x, kok){
+    var bs = document.body.classList;
+    if (x.hidden || x.style.display === 'none' || x.matches('[data-detoggle]') || (bs.contains('no-edit') && x.matches(ISLEM_DUZENLE_SEC)) || (bs.contains('no-delete') && x.classList.contains('danger'))) return false;
+    for (var p = x.parentElement; p && p !== kok; p = p.parentElement) if (p.hidden || (p.style && p.style.display === 'none') || /^(TABLE|FORM)$/.test(p.tagName) || p.classList.contains('recordrow')) return false;
+    return true;
+  }
+  // Tehlikeli işlemler (Sil…) sona; aynı etiketli düğme bir kez
+  function islemSirala(l){ var gorulen = {}; l = l.filter(function(x){ var im = islemImza(x); if (gorulen[im]) return false; gorulen[im] = 1; return true; });
+    return l.filter(function(x){ return !x.classList.contains('danger'); }).concat(l.filter(function(x){ return x.classList.contains('danger'); })); }
   // Kartın sağındaki düğmeler + ayrıntı bölümündeki işlem düğmeleri (satış faturasında Yazdır, PDF, Düzenle, Sil… orada);
   // ayrıntıdaki tablo / form içindeki düğmeler alınmaz. Sil gibi tehlikeli işlemler sonda.
   function islemDugmeleri(kart){
     if (!kart) return [];
-    var bs = document.body.classList, duzYok = bs.contains('no-edit'), silYok = bs.contains('no-delete'), gorulen = {}, l = [];
+    var l = [];
     [kart.querySelector(':scope > .ractions'), kart.querySelector(':scope > .rmain > .rdetail')].forEach(function(kok){
       if (!kok) return;
-      Array.prototype.forEach.call(kok.querySelectorAll('button'), function(x){
-        if (x.hidden || x.style.display === 'none' || x.matches('[data-detoggle]') || (duzYok && x.matches(ISLEM_DUZENLE_SEC)) || (silYok && x.classList.contains('danger'))) return;
-        for (var p = x.parentElement; p && p !== kok; p = p.parentElement) if (p.hidden || (p.style && p.style.display === 'none') || /^(TABLE|FORM)$/.test(p.tagName) || p.classList.contains('recordrow')) return;
-        var im = islemImza(x); if (gorulen[im]) return; gorulen[im] = 1;
-        l.push(x);
-      });
+      Array.prototype.forEach.call(kok.querySelectorAll('button'), function(x){ if (islemDugmesiUygun(x, kok)) l.push(x); });
     });
-    return l.filter(function(x){ return !x.classList.contains('danger'); }).concat(l.filter(function(x){ return x.classList.contains('danger'); }));
+    return islemSirala(l);
+  }
+  // r446: düz tablo satırındaki düğmeler (ör. Üretim kayıtları: Düzenle, Sil); satırın içindeki başka tablo / formdakiler alınmaz
+  function satirDugmeleri(tr){
+    if (!tr) return [];
+    var l = [];
+    Array.prototype.forEach.call(tr.querySelectorAll('button'), function(x){ if (x.closest('tr') === tr && islemDugmesiUygun(x, tr) && x.offsetParent !== null) l.push(x); });
+    return islemSirala(l);
   }
   function islemEtiket(x){
     var t = (x.textContent || '').replace(/\s+/g, ' ').trim(), ip = (x.getAttribute('title') || x.getAttribute('aria-label') || '').trim();
@@ -3562,7 +3582,6 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   // Menü açıkken liste yeniden çizilirse düğme, aynı etiket ve data-* ile yeni kartta bulunur
   function islemImza(x){ return islemEtiket(x) + '|' + Array.prototype.filter.call(x.attributes, function(a){ return /^data-/.test(a.name) && a.name !== 'data-bagli'; }).map(function(a){ return a.name + '=' + a.value; }).sort().join(';'); }
-  function yaziSeciliMi(kapsam){ try { var s = window.getSelection(); return !!(s && !s.isCollapsed && String(s).trim() && kapsam.contains(s.anchorNode)); } catch(e){ return false; } }
   var _islemMenu = null;
   function islemMenuKapat(odakGeri){
     var m = _islemMenu; if (!m) return;
@@ -3572,59 +3591,283 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (m._dugme) m._dugme.removeAttribute('aria-expanded');
     if (m._satir) m._satir.classList.remove('tg-menude');
   }
-  // kartBul(): kartın güncel öğesi; x, y: ekran konumu; o.dugme: menüyü açan düğme (sağ kenarı hizalanır, ikinci tık kapatır); o.satir: vurgulanan tablo satırı
-  function islemMenuAc(kartBul, x, y, o){
+  // r446: genel menü. t = { bas: başlık, bolumler: [{ ad, ogeler: [{ etiket, fn, tehlike, kapali, ipucu, kisa }] }], not: alt satır }
+  // Boş bölüm atlanır, bölümler arasına çizgi girer. x, y: ekran konumu; o.dugme: menüyü açan düğme (sağ kenarı hizalanır, ikinci tık kapatır);
+  // o.satir: vurgulanan tablo satırı. İşlem yoksa menü açılmaz (false).
+  function baglamMenuAc(t, x, y, o){
     o = o || {};
     if (_islemMenu && o.dugme && _islemMenu._dugme === o.dugme){ islemMenuKapat(); return true; }
     islemMenuKapat();
-    var kart = kartBul(), l = islemDugmeleri(kart);
+    var l = [], h = [];
+    (t.bolumler || []).forEach(function(b){
+      var og = (b.ogeler || []).filter(Boolean); if (!og.length) return;
+      if (l.length) h.push('<div class="islem-menu-ayir"></div>');
+      if (b.ad) h.push('<div class="islem-menu-grup" title="' + escAttr(b.ad) + '">' + esc(b.ad) + '</div>');
+      og.forEach(function(g){
+        h.push('<button type="button" role="menuitem" data-i="' + l.length + '"' + (g.tehlike ? ' class="tehlike"' : '') + (g.kapali ? ' disabled' : '') + (g.ipucu ? ' title="' + escAttr(g.ipucu) + '"' : '') + '>' +
+          '<span class="islem-menu-ad">' + esc(g.etiket) + '</span>' + (g.kisa ? '<span class="islem-menu-kisa">' + esc(g.kisa) + '</span>' : '') + '</button>');
+        l.push(g);
+      });
+    });
     if (!l.length) return false;
-    var t = kart.querySelector('.rtitle'), bas = t ? t.textContent.replace(/\s+/g, ' ').trim() : '', imzalar = l.map(islemImza);
     var m = document.createElement('div'); m.className = 'islem-menu'; m.setAttribute('role', 'menu');
-    m.innerHTML = (bas ? '<div class="islem-menu-bas" title="' + escAttr(bas) + '">' + esc(bas) + '</div>' : '') +
-      l.map(function(b, i){ var teh = b.classList.contains('danger');
-        return (teh && i && !l[i - 1].classList.contains('danger') ? '<div class="islem-menu-ayir"></div>' : '') + '<button type="button" role="menuitem" data-i="' + i + '"' + (teh ? ' class="tehlike"' : '') + (b.disabled ? ' disabled' : '') + '>' + esc(islemEtiket(b)) + '</button>'; }).join('');
+    m.innerHTML = (t.bas ? '<div class="islem-menu-bas" title="' + escAttr(t.bas) + '">' + esc(t.bas) + '</div>' : '') + h.join('') + (t.not ? '<div class="islem-menu-not">' + esc(t.not) + '</div>' : '');
     document.body.appendChild(m);
-    var w = m.offsetWidth, h = m.offsetHeight, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-    var ust = y + h > vh - 4 ? (o.dugme ? o.dugme.getBoundingClientRect().top - h - 2 : y - h) : y;
+    var w = m.offsetWidth, yuk = m.offsetHeight, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    var ust = y;
+    if (y + yuk > vh - 4){ ust = o.dugme ? o.dugme.getBoundingClientRect().top - yuk - 2 : y - yuk; if (ust < 4) ust = vh - yuk - 4; }
     m.style.left = Math.max(4, Math.min(o.dugme ? x - w : x, vw - w - 4)) + 'px';
     m.style.top = Math.max(4, ust) + 'px';
-    m._dugme = o.dugme || null; m._satir = o.satir || null;
+    m._dugme = o.dugme || null; m._satir = o.satir || null; m._acilis = Date.now();
     if (m._dugme) m._dugme.setAttribute('aria-expanded', 'true');
     if (m._satir) m._satir.classList.add('tg-menude');
     _islemMenu = m;
     m.addEventListener('click', function(e){
       var it = e.target.closest('button[data-i]'); if (!it || it.disabled) return;
-      var i = +it.dataset.i, b = l[i];
+      var g = l[+it.dataset.i];
       islemMenuKapat();
-      if (!b || !b.isConnected) b = islemDugmeleri(kartBul()).find(function(z){ return islemImza(z) === imzalar[i]; });
-      if (b) b.click(); else toast('Kayıt bu arada değişti; işlemi yeniden seçin.', true);
+      if (g && g.fn) try { g.fn(); } catch(err){ renderHatasi('sağ tık menüsü', err); }
     });
     m.addEventListener('keydown', function(e){
       var d = Array.prototype.slice.call(m.querySelectorAll('button[data-i]:not([disabled])')), i = d.indexOf(document.activeElement);
       if (e.key === 'ArrowDown'){ e.preventDefault(); (d[i + 1] || d[0]).focus(); }
       else if (e.key === 'ArrowUp'){ e.preventDefault(); (d[i - 1] || d[d.length - 1]).focus(); }
+      else if (e.key === 'Home'){ e.preventDefault(); d[0].focus(); }
+      else if (e.key === 'End'){ e.preventDefault(); d[d.length - 1].focus(); }
       else if (e.key === 'Tab'){ e.preventDefault(); islemMenuKapat(true); }
     });
     var ilk = m.querySelector('button[data-i]:not([disabled])'); if (ilk) ilk.focus({ preventScroll: true });
     return true;
   }
+  // Kartın işlemleri menü öğesi olarak: seçilince kartın kendi düğmesine tıklanır (kart yeniden çizildiyse aynı imzalı düğme bulunur)
+  function kayitIslemOgeleri(kartBul, l){
+    var imzalar = l.map(islemImza);
+    return l.map(function(b, i){
+      return { etiket: islemEtiket(b), tehlike: b.classList.contains('danger'), kapali: b.disabled, fn: function(){
+        var z = b.isConnected ? b : null;
+        if (!z){ var k = kartBul(); z = (k && k.matches('tr') ? satirDugmeleri(k) : islemDugmeleri(k)).find(function(q){ return islemImza(q) === imzalar[i]; }); }
+        if (z) z.click(); else toast('Kayıt bu arada değişti; işlemi yeniden seçin.', true);
+      } };
+    });
+  }
+  // kartBul(): kartın güncel öğesi; o.on: en üste konan öğeler (ör. Kartı aç, Önizle); o.atla: menüye alınmayan düğmeler (seçici);
+  // o.ek: kaydın işlemleriyle tehlikeli işlemler (Sil) arasına giren bölümler; o.not: alt satır
+  function islemMenuAc(kartBul, x, y, o){
+    o = o || {};
+    var kart = kartBul(), l = (kart && kart.matches('tr') && !kart.matches('tr.tg-satir') ? satirDugmeleri(kart) : islemDugmeleri(kart)).filter(function(b){ return !o.atla || !b.matches(o.atla); });
+    var og = kayitIslemOgeleri(kartBul, l), t = kart && kart.querySelector('.rtitle');
+    var bas = o.bas != null ? o.bas : t ? t.textContent.replace(/\s+/g, ' ').trim() : '';
+    return baglamMenuAc({ bas: bas, not: o.not, bolumler: [{ ogeler: (o.on || []).concat(og.filter(function(g){ return !g.tehlike; })) }].concat(o.ek || [], [{ ogeler: og.filter(function(g){ return g.tehlike; }) }]) }, x, y, o);
+  }
+  // r446: fatura listelerinde kaydın menüsünün başı: "👁 Önizle" (kartın kendi 👁 düğmesi menüde ikinci kez çıkmaz)
+  function kayitMenuOnu(listeId, rid){
+    if (!FATURA_ONIZLEME[listeId] || !faturaOnizlenir(listeId, rid)) return { on: [], atla: null };
+    return { on: [{ etiket: '👁 Önizle', ipucu: 'Belgeyi A4 önizlemede aç (yazdır, PDF, Excel; ‹ › ile önceki / sonraki)', fn: function(){ faturaOnizle(listeId, rid); } }], atla: '[data-ftronizle],[data-alfonizle]' };
+  }
+  function tgKayitOnu(el, rid){
+    var on = kayitMenuOnu(el.id, rid), acik = !!tgDurum(el.id).acik[rid];
+    return { atla: on.atla, on: [{ etiket: acik ? '▴ Kartı kapat' : '▾ Kartı aç', fn: function(){ tgSatirAcKapa(el, rid); } }].concat(on.on) };
+  }
   document.addEventListener('mousedown', function(e){ if (_islemMenu && !_islemMenu.contains(e.target) && !(_islemMenu._dugme && _islemMenu._dugme.contains(e.target))) islemMenuKapat(); }, true);
-  document.addEventListener('scroll', function(e){ if (_islemMenu && !_islemMenu.contains(e.target)) islemMenuKapat(); }, true);
+  // r446: açılıştan hemen sonra gelen kaydırma (geciken kaydırma olayı, Mac'te dokunmatik yüzeyin kayma ataleti) menüyü kapatmaz
+  document.addEventListener('scroll', function(e){ if (_islemMenu && !_islemMenu.contains(e.target) && Date.now() - _islemMenu._acilis > 300) islemMenuKapat(); }, true);
   document.addEventListener('keydown', function(e){ if (_islemMenu && e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); islemMenuKapat(true); } }, true);
   window.addEventListener('resize', function(){ islemMenuKapat(); });
   window.addEventListener('blur', function(){ islemMenuKapat(); });
-  // Kart listelerinde (ve tabloda açılan kartta) karta sağ tık
+
+  // ---------- r446: Sağ tık her yerde ----------
+  // Kullanıcı: "erpnin her yerinde sağ klik çalışsın". Tarayıcının menüsü yerine programın menüsü açılır; içeriği tıklanan yere göre:
+  //  • kayıt (kart, tablo görünümündeki satır, düğmeli tablo satırı): kaydın işlemleri; tabloda "Kartı aç", fatura listelerinde "👁 Önizle"
+  //  • belge bağlantısı (çip, kaynak belge satırı) ve menüdeki sayfa: Aç, Yeni sekmede aç (sayfada favori)
+  //  • tıklanabilir alan (Özet kartı, rapor satırı, takvim günü, sekme…): sol tıkla aynı işlem
+  //  • hücre / yazı / satır / tablo: kopyala (satır ve tablo sekmeyle ayrılır, Excel'e yapıştırılır); tablo görünümünde Excel'e aktar
+  //  • bölümün (blok) başlığındaki düğmeler (+ Yeni …), açık pencerenin ya da önizlemenin düğmeleri
+  //  • boş yerde sayfa: + Yeni …, Geri, Ara (Ctrl+K), favori, bağlantıyı kopyala, sayfa ne işe yarar, sayfa başı
+  // Tarayıcının menüsü kalan yerler: yazı kutusu (yapıştır), önceden seçilmiş yazı (kopyala), resim, gerçek bağlantı, giriş ekranı; Shift + sağ tık.
+  // Mac'te sağ tık altındaki kelimeyi kendiliğinden seçer: yazı seçimi sağ tuşa basılmadan önceki hâline bakılarak anlaşılır.
+  var SAG_TIK_NOT = 'Shift + sağ tık: tarayıcının menüsü';
+  var _sagTikOnce = null;
+  function secimDurumu(){ try { var s = window.getSelection(); return s && !s.isCollapsed && String(s).trim() ? s.getRangeAt(0).cloneRange() : null; } catch(e){ return null; } }
+  document.addEventListener('mousedown', function(e){ if (e.button === 2 || (e.button === 0 && e.ctrlKey)) _sagTikOnce = { aralik: secimDurumu(), zaman: Date.now() }; }, true);
+  // Öğenin görünen yazısı parça parça: satır içi olmayan her öğe (blok, hücre, esnek kutudaki öğe, rozet) ayrı parça; gizli öğe,
+  // düğme, kutu, filtre / boyut tutamağı alınmaz. Kopya üzerinde çalışır; görünüm (display) asıl öğelerden okunur.
+  function sagTikParcalar(el){
+    if (!el) return [];
+    var c = el.cloneNode(true), lv = el.querySelectorAll('*'), cv = c.querySelectorAll('*');
+    for (var i = 0; i < lv.length && i < 4000; i++){
+      var d = getComputedStyle(lv[i]).display;
+      if (d === 'none') cv[i].setAttribute('data-stgizli', '');
+      else if (d !== 'inline' && d !== 'contents') cv[i].setAttribute('data-stblok', '');
+    }
+    Array.prototype.forEach.call(c.querySelectorAll('[data-stgizli], button, input, select, textarea, script, style, svg, .satir-menu, .tg-ef, .tg-boy, .info-ico, .favyildiz, [hidden]'), function(x){ x.remove(); });
+    Array.prototype.forEach.call(c.querySelectorAll('[data-stblok], br'), function(x){ x.insertAdjacentText('afterend', '\u2029'); });
+    return String(c.textContent || '').split('\u2029').map(function(s){ return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  }
+  function sagTikMetin(el){ return sagTikParcalar(el).join(' '); }
+  function kisalt(s, n){ s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function panoyaYaz(metin, ne){
+    var bitti = function(){ toast('✓ ' + (ne || 'Kopyalandı')); };
+    var yedek = function(){
+      var ta = document.createElement('textarea'), ok = false; ta.value = metin; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:-1000px;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch(e){} ta.remove();
+      if (ok) bitti(); else toast('Kopyalanamadı: tarayıcı panoya yazmaya izin vermedi.', true);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(metin).then(bitti, yedek); else yedek();
+  }
+  function yeniSekmedeAc(tab, id){ try { window.open(location.pathname + location.search + adresMetni(tab, id), '_blank', 'noopener'); } catch(e){ toast('Yeni sekme açılamadı.', true); } }
+  // Satırın hücreleri (tablo görünümünde seçim kutusu ve ⋯ sütunu hariç) sekmeyle ayrılmış metin
+  function satirTsv(tr){
+    var l = Array.prototype.filter.call(tr.children, function(c){ return /^T[DH]$/.test(c.tagName) && !c.matches('.tg-sec, .tg-is'); }).map(function(c){ return sagTikMetin(c).replace(/\t/g, ' '); });
+    while (l.length && !l[l.length - 1]) l.pop();
+    return l.join('\t');
+  }
+  function tabloTsv(tablo){
+    var satirlar = Array.prototype.filter.call(tablo.rows, function(r){ return r.closest('table') === tablo && r.offsetParent !== null && !r.querySelector(':scope > td[colspan]:only-child'); });
+    return satirlar.map(satirTsv).filter(function(s){ return s.replace(/\t/g, '').trim(); }).join('\n');
+  }
+  // İmlecin altındaki tıklanabilir öğe (kayıt satırının, bölüm başlığının ya da tablonun kendisine kadar aranır)
+  // (imleç biçimi alt öğelere geçtiği için ardışık "el imleci" zincirinin en dıştaki öğesi alınır; düğme olduğu gibi)
+  var SAG_TIK_DUR = 'tr.tg-satir, .recordrow, .block, .block-head, section.panel, main, .tg, table, tbody, thead, form, label, .islem-menu, #formBox, #confirmBox, .oniz-alan, .oniz-kagit, .sidebar';
+  function sagTikTiklanir(t){
+    var bulunan = null;
+    for (var el = t, i = 0; el && el.nodeType === 1 && el !== document.body && i < 10; el = el.parentElement, i++){
+      if (el.matches(SAG_TIK_DUR)){ if (bulunan && getComputedStyle(el).cursor === 'pointer') bulunan = null; break; } // imleç satırdan / başlıktan geliyor
+      if (el.disabled || el.matches('input, option')) return null;
+      if (!bulunan && el.matches('button, summary, [role="button"], [role="tab"]')) return el;
+      if (getComputedStyle(el).cursor === 'pointer') bulunan = el; else if (bulunan) break;
+    }
+    if (bulunan && bulunan.closest('.block-head') && !bulunan.matches('button')) return null; // bölüm başlığı: düğmeleri bölüm kısmında
+    return bulunan;
+  }
+  function tiklanirOgesi(el){
+    var m = sagTikMetin(el), ip = (el.getAttribute('title') || el.getAttribute('aria-label') || '').trim();
+    // ad: satırda ilk iki dolu hücre, diğerlerinde ilk iki yazı parçası (Özet kartı: "Kasa & banka · ₺1.279.317")
+    var pr = el.matches('tr') ? Array.prototype.map.call(el.cells, sagTikMetin).filter(Boolean) : sagTikParcalar(el);
+    var ad = kisalt(pr.slice(0, 2).join(' · ').replace(/\s*›$/, '').replace(/\s*› ·/, ' ·') || ip, 40), etiket;
+    if (el.matches('button')){ etiket = islemEtiket(el); if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(etiket)) etiket = 'Aç: ' + (ad || etiket); }
+    else if (el.matches('thead th, th.tg-sirala')) etiket = '⇅ Sırala: ' + ad;
+    else if (el.matches('summary, .navlabel')) etiket = 'Aç / kapat: ' + ad;
+    else etiket = 'Aç' + (ad ? ': ' + ad : '');
+    return { etiket: etiket, ipucu: ip && ip !== m ? ip : '', fn: function(){ if (el.isConnected) el.click(); else toast('Sayfa bu arada değişti; yeniden deneyin.', true); } };
+  }
+  // Bir kabın düğmeleri menü öğesi olarak (bölüm başlığı, pencere ve önizleme çubuğu)
+  function dugmeOgeleri(kok, sec, atla){
+    if (!kok) return [];
+    return Array.prototype.filter.call(kok.querySelectorAll(sec), function(b){ return b.offsetParent !== null && !b.hidden && !(atla && atla.indexOf(b) > -1) && !b.matches('.info-ico, .ph-bilgi, .modal-kapat'); })
+      .map(function(b){ return { etiket: islemEtiket(b), tehlike: b.classList.contains('danger'), kapali: b.disabled, fn: function(){ if (b.isConnected) b.click(); else toast('Sayfa bu arada değişti; yeniden deneyin.', true); } }; });
+  }
+  function favoriOgesi(tab){
+    if (!aktifKullanici() || !db || !document.querySelector('.sidebar .navbtn[data-tab="' + tab + '"] .favyildiz')) return null;
+    var on = favoriler().indexOf(tab) > -1;
+    return { etiket: on ? '★ Favorilerden çıkar' : '☆ Favorilere ekle', fn: function(){ favoriDegistir(tab); toast(on ? sayfaAdi(tab) + ' favorilerden çıkarıldı' : '★ ' + sayfaAdi(tab) + ' favorilere eklendi'); } };
+  }
+  function sayfaOgeleri(buBlok){
+    var tab = aktifSekme(), panel = document.querySelector('main section.panel.active'), og = [];
+    if (panel) Array.prototype.forEach.call(panel.querySelectorAll('.block.kapanir > .block-head [data-formac]'), function(b){
+      var blok = b.closest('.block'); if (!blok || blok === buBlok || blok.offsetParent === null) return;
+      og.push({ etiket: b.dataset.formac, fn: function(){ formBlokAc(blok, true); try { blok.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch(e){} } });
+    });
+    if (gecmisN() > 0) og.push({ etiket: '← Geri', kisa: 'Alt+←', fn: function(){ history.back(); } });
+    var ara = byId('globalArama'); if (ara && ara.offsetParent !== null) og.push({ etiket: '🔍 Ara…', kisa: 'Ctrl+K', ipucu: 'Sayfa, işlem (yeni fatura…), belge no, müşteri, lot', fn: function(){ ara.focus(); ara.select(); } });
+    og.push(favoriOgesi(tab));
+    og.push({ etiket: '🔗 Sayfanın bağlantısını kopyala', fn: function(){ panoyaYaz(location.href.split('#')[0] + adresMetni(tab, ''), 'Bağlantı kopyalandı'); } });
+    var bilgi = panel && panel.querySelector('.pagehead .ph-bilgi'); if (bilgi && bilgi.offsetParent !== null) og.push({ etiket: 'ⓘ Bu sayfa ne işe yarar?', fn: function(){ bilgi.click(); } });
+    if (window.scrollY > 300) og.push({ etiket: '⤒ Sayfanın başına çık', fn: function(){ window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    var h1 = panel && panel.querySelector('.pagehead h1');
+    return { ad: h1 ? sagTikMetin(h1) : sayfaAdi(tab), ogeler: og };
+  }
+  // Sağ tıklanan yerin menüsü; menü açılamazsa false (tarayıcının menüsü kalır)
+  function sagTikMenusu(t, x, y){
+    var acik = function(id){ var el = byId(id); return !!(el && el.classList.contains('open')); };
+    var pencere = t.closest('#formOverlay, #confirmOverlay, #onizOverlay, #telPanel');
+    // açık pencerenin dışı (arka plan) pencerenin menüsünü verir
+    if (!pencere){ ['onizOverlay', 'formOverlay', 'confirmOverlay'].some(function(id){ if (acik(id)){ pencere = byId(id); return true; } }); }
+    var hucre = t.closest('td, th'), tr = t.closest('tr'), tablo = tr && tr.closest('table');
+    var tgTr = t.closest('tr.tg-satir'), tg = t.closest('.tg'), el = tg && tg.__el, tgTablo = !!(tablo && tablo.classList.contains('tg-tablo'));
+    if (tgTr && !el) tgTr = null;
+    var kart = !tgTr && t.closest('.recordrow[data-rid]');
+    // düğmeli düz tablo satırı (kart içindeki tablodaki satır kartın kendisinden önce gelir)
+    var duzTr = null;
+    for (var r = tr; r && !tgTr; r = r.parentElement && r.parentElement.closest('tr')){
+      if (kart && !kart.contains(r)) break;
+      var rd = r.parentElement && r.parentElement.tagName === 'TBODY' ? satirDugmeleri(r).length : 0;
+      if (rd && rd <= 8){ duzTr = r; break; } // daha çok düğme: ızgara (puantaj günleri), kayıt satırı değil
+    }
+    if (duzTr) kart = null;
+    var git = t.closest('[data-git]'), nav = t.closest('.navbtn[data-tab], [data-favtab]');
+    var tik = git || nav ? null : sagTikTiklanir(t);
+    var blok = t.closest('.block');
+    var bolumler = [], ozel = [], bas = '', kayitVar = !!(tgTr || kart || duzTr);
+
+    // tıklanan şeyin kendisi (en üstte): belge bağlantısı, menüdeki sayfa ya da tıklanabilir alan
+    if (git){
+      var p = String(git.dataset.git || '').split('|'), gm = git.matches('tr') ? '↗ ' + (git.getAttribute('title') || 'Belgeyi aç') : '↗ Aç: ' + kisalt(sagTikMetin(git) || git.getAttribute('title') || 'belge', 34);
+      ozel = [{ etiket: gm, fn: function(){ gitKayit(p[0], p[1]); } },
+        p[0] !== 'virgo' && sekmeVar(p[0]) ? { etiket: 'Yeni sekmede aç', fn: function(){ yeniSekmedeAc(p[0], p[1]); } } : null];
+    } else if (nav){
+      var ntab = nav.dataset.tab || nav.dataset.favtab;
+      if (ntab && sekmeIzinli(ntab)){
+        bas = sayfaAdi(ntab);
+        ozel = [{ etiket: '↗ Aç', fn: function(){ gitSekme(ntab); } }, sekmeVar(ntab) ? { etiket: 'Yeni sekmede aç', fn: function(){ yeniSekmedeAc(ntab, ''); } } : null, favoriOgesi(ntab)];
+      }
+    } else if (tik && !(tik.matches('button') && kayitVar)){
+      ozel = [tiklanirOgesi(tik)];
+    }
+    ozel = ozel.filter(Boolean);
+    if (!kayitVar) bolumler.push({ ogeler: ozel });
+    // kopyala: hücre ya da tıklanan yazı, satır, tablo
+    var kopya = [], yazi = hucre ? sagTikMetin(hucre) : '';
+    if (t.closest('button, summary, [role="button"], .btn')) yazi = '';
+    else if (!yazi && !nav && t !== document.body && !t.matches('main, section.panel, .block, .block-body, .tg, .app') && (t.textContent || '').length < 1500){ var ty = sagTikMetin(t); if (ty.length <= 300) yazi = ty; }
+    if (yazi) kopya.push({ etiket: '⧉ Kopyala: “' + kisalt(yazi, 30) + '”', fn: function(){ panoyaYaz(yazi); } });
+    if (tr && tr.parentElement && tr.parentElement.tagName !== 'THEAD' && tr.cells.length > 1){ var ts = satirTsv(tr); if (ts.indexOf('\t') > -1) kopya.push({ etiket: '⧉ Satırı kopyala', ipucu: 'Hücreler sekmeyle ayrılır: Excel\'e yapıştırılır', fn: function(){ panoyaYaz(ts, 'Satır kopyalandı'); } }); }
+    if (tgTablo && tg.querySelector('.tg-excel')) kopya.push({ etiket: '⇩ Listeyi Excel\'e aktar', ipucu: 'Süzülmüş ve sıralanmış hâliyle', fn: function(){ var b = tg.isConnected && tg.querySelector('.tg-excel'); if (b) b.click(); } });
+    else if (tablo && !tgTablo && tablo.rows.length > 1) kopya.push({ etiket: '⧉ Tabloyu kopyala', ipucu: 'Başlık ve görünen satırlar, sekmeyle ayrılmış: Excel\'e yapıştırılır', fn: function(){ var s = tabloTsv(tablo); if (s) panoyaYaz(s, 'Tablo kopyalandı (' + (s.split('\n').length) + ' satır)'); } });
+    bolumler.push({ ogeler: kopya });
+
+    // açık pencere / önizleme / bölüm başlığının düğmeleri
+    if (pencere){
+      if (pencere.id === 'onizOverlay') bolumler.push({ ad: 'Önizleme', ogeler: dugmeOgeleri(pencere, '.oniz-bar [data-onizek], .oniz-bar [data-oniz="pdf"], .oniz-bar [data-oniz="excel"], .oniz-bar [data-oniz="yazdir"], .oniz-bar [data-oniz="kapat"]') });
+      else if (pencere.id === 'formOverlay'){ var ft = byId('formTitle'); bolumler.push({ ad: ft ? sagTikMetin(ft) : '', ogeler: dugmeOgeleri(byId('formBox'), ':scope > .btnrow button') }); }
+      else if (pencere.id === 'confirmOverlay') bolumler.push({ ogeler: dugmeOgeleri(byId('confirmBox'), ':scope > .btnrow button') });
+    } else if (blok){
+      var bh = blok.querySelector(':scope > .block-head'), h3 = bh && bh.querySelector('h3');
+      bolumler.push({ ad: h3 ? sagTikMetin(h3) : '', ogeler: dugmeOgeleri(bh, 'button', tik ? [tik] : null) });
+    }
+    // boş yerde sayfanın işlemleri
+    if (!pencere && !kayitVar && !git && !nav && !tik) bolumler.push(sayfaOgeleri(blok));
+
+    // kayıt: kaydın işlemleri en üstte, Sil en altta
+    if (tgTr){
+      var rid = tgTr.dataset.rid, on = tgKayitOnu(el, rid);
+      return islemMenuAc(function(){ return tgKartEl(el, rid); }, x, y, { satir: tgTr, not: SAG_TIK_NOT, atla: on.atla, on: ozel.concat(on.on), ek: bolumler });
+    }
+    if (kart){
+      var krid = kart.dataset.rid, liste = kart.parentElement, ktg = kart.closest('.tg'), kel = ktg && ktg.__el ? ktg.__el : liste, kon = kayitMenuOnu(kel && kel.id, krid);
+      var kbul = ktg && ktg.__el ? function(){ return tgKartEl(ktg.__el, krid); }
+        : function(){ return kart.isConnected ? kart : liste && liste.querySelector(':scope > .recordrow[data-rid="' + String(krid).replace(/"/g, '') + '"]'); };
+      return islemMenuAc(kbul, x, y, { not: SAG_TIK_NOT, atla: kon.atla, on: ozel.concat(kon.on), ek: bolumler });
+    }
+    if (duzTr){
+      var dbas = Array.prototype.map.call(duzTr.cells, sagTikMetin).filter(Boolean).slice(0, 3).join(' · ');
+      return islemMenuAc(function(){ return duzTr; }, x, y, { satir: duzTr, bas: kisalt(dbas, 60), not: SAG_TIK_NOT, on: ozel, ek: bolumler });
+    }
+    return baglamMenuAc({ bas: bas, bolumler: bolumler, not: SAG_TIK_NOT }, x, y, { satir: tr && tr.parentElement && tr.parentElement.tagName === 'TBODY' ? tr : null });
+  }
   document.addEventListener('contextmenu', function(e){
+    var once = _sagTikOnce && Date.now() - _sagTikOnce.zaman < 3000 ? _sagTikOnce : null; _sagTikOnce = null;
     if (e.defaultPrevented || e.shiftKey) return;
-    var kart = e.target.closest && e.target.closest('.recordrow[data-rid]');
-    if (!kart || e.target.closest('input, select, textarea, a[href], .islem-menu') || yaziSeciliMi(kart)) return;
-    var rid = kart.dataset.rid, liste = kart.parentElement, tg = kart.closest('.tg');
-    var bul = tg && tg.__el ? function(){ return tgKartEl(tg.__el, rid); }
-      : function(){ return kart.isConnected ? kart : liste && liste.querySelector(':scope > .recordrow[data-rid="' + String(rid).replace(/"/g, '') + '"]'); };
+    var t = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement;
+    if (!t || !t.closest || t.closest('.islem-menu')) return;
+    // tarayıcının menüsü: yazı kutusu (yapıştır), resim, gerçek bağlantı, giriş ekranı
+    if (t.closest('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable=""], [contenteditable="true"], img, video, a[href]:not([href="#"]):not([href^="javascript:"]), #girisOverlay, #userGateOverlay')) return;
+    // sağ tuştan önce seçilmiş yazının üstünde: tarayıcının menüsü (Kopyala). Mac'in sağ tıkta kendiliğinden seçtiği kelime sayılmaz.
+    var aralik = once ? once.aralik : secimDurumu();
+    if (aralik){ try { if (aralik.intersectsNode(t)) return; } catch(x){} }
+    else if (once){ try { var s = window.getSelection(); if (s && !s.isCollapsed) s.removeAllRanges(); } catch(x){} }
     var x = e.clientX, y = e.clientY;
-    if (!x && !y){ var r = kart.getBoundingClientRect(); x = r.left + 40; y = r.top + 20; }
-    if (islemMenuAc(bul, x, y)) e.preventDefault();
+    if (!x && !y){ var r = t.getBoundingClientRect(); x = r.left + Math.min(40, r.width / 2); y = r.top + Math.min(20, r.height); }
+    if (sagTikMenusu(t, x, y)) e.preventDefault();
   });
   // Kart çıktısı: formun alan tanımından bölüm bölüm ayrıntılı kart (Logo / Canias kart dökümü gibi); firma başlığı ve önizlemedeki PDF / Excel ile
   function kartDegerMetni(f, v){
@@ -29579,12 +29822,14 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
 
   // ---------- r418: Fatura önizleme ----------
   // Kullanıcı: "alış faturalarında, satışta vs. tüm faturalarda fatura üzerine tıklanınca bir ön izlemesi olsun".
-  // Satış faturaları, alış faturaları ve kur farkı belgelerinde satıra (tablo görünümü) ya da kartın 👁 düğmesine tıklayınca belge
-  // A4 önizlemede açılır. Satış faturası ve kur farkı taslağı yazdırılan çıktının aynısı; alış faturası, tedarikçinin faturasının
-  // programdaki kaydı (kalemler gider türü ve muhasebe hesabıyla, ödeme durumu). Bizim kestiğimiz alış iade faturası / gider pusulası
-  // kendi çıktısıyla açılır. Çubukta ‹ › ile listede (süzülmüş, sıralanmış hâliyle) önceki / sonraki fatura (klavyede ← →),
-  // "Düzenle" ve "Kartı aç" (ödeme, durum, e-posta gibi işlemler); Yazdır / PDF / Excel önizlemenin kendi düğmeleri.
-  // Çift tıklama düzenlemeyi açmaya devam eder (tek tık kısa beklemeyle önizler). Yazdırılmadan kapatılan faturanın sayacı artmaz.
+  // r446 — kullanıcı: "tıklayınca kartı açsın, ön izleme yap dersem öyle yapsın". Satıra tıklamak (tablo görünümü) diğer listelerdeki
+  // gibi kartı açar; önizleme yalnız istenince açılır: satıra sağ tık ya da ⋯ › "👁 Önizle" (menünün ilk satırı) ya da kartın 👁 düğmesi.
+  // Satış faturaları, alış faturaları ve kur farkı belgelerinde "Önizle" belgeyi A4 önizlemede açar. Satış faturası ve kur farkı
+  // taslağı yazdırılan çıktının aynısı; alış faturası, tedarikçinin faturasının programdaki kaydı (kalemler gider türü ve muhasebe
+  // hesabıyla, ödeme durumu). Bizim kestiğimiz alış iade faturası / gider pusulası kendi çıktısıyla açılır. Çubukta ‹ › ile listede
+  // (süzülmüş, sıralanmış hâliyle) önceki / sonraki fatura (klavyede ← →), "Düzenle" ve "Kartı aç" (ödeme, durum, e-posta gibi
+  // işlemler); Yazdır / PDF / Excel önizlemenin kendi düğmeleri. Çift tıklama düzenlemeyi açar. Yazdırılmadan kapatılan faturanın
+  // sayacı artmaz.
   var FATURA_ONIZLEME = {
     faturaListesi: { bul: function(id){ return state.faturalar.find(function(f){ return f.id === id; }); }, yaz: function(f){ yazdirFatura(f.id); } },
     alfListe: { bul: function(id){ return (state.alisFaturalari || []).find(function(f){ return f.id === id; }); }, yaz: function(f){ if (alisBizimBelgeMi(f)) alisBelgeYazdir(f); else yazdirHtml(alisOnizHtml(f)); } },
@@ -30873,7 +31118,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         '<button class="btn secondary small tg-filtre-ac" type="button">' + (filtreAcik ? '▴ Sütun filtresi' : '▾ Sütun filtresi') + '</button>' +
         '<button class="btn secondary small tg-temizle" type="button" style="display:none">✕ Filtreleri temizle</button>' +
         '<button class="btn secondary small tg-excel" type="button">⇩ Excel</button>' +
-        '<span class="muted tg-ipucu">' + (FATURA_ONIZLEME[el.id] ? 'Satıra tıklayın: önizleme' : 'Satıra tıklayın: kayıt açılır') + ' · çift tıklama: düzenle · sağ tık / ⋯: işlemler · ☐ kutularla toplu seçim (sil, Excel) · ↑↓ Enter</span>' +
+        '<span class="muted tg-ipucu">' + 'Satıra tıklayın: kayıt açılır · çift tıklama: düzenle · sağ tık / ⋯: işlemler' + (FATURA_ONIZLEME[el.id] ? ' (👁 Önizle dahil)' : '') + ' · ☐ kutularla toplu seçim (sil, Excel) · ↑↓ Enter</span>' +
       '</div>' +
       '<div class="tg-secim" style="display:none"></div>' +
       '<div class="tablewrap tg-kutu"><table class="tg-tablo"><thead><tr>' +
@@ -31106,23 +31351,27 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var ib = ev.target.closest('[data-tgis]');
       if (ib){ var r = ib.getBoundingClientRect(); tgIslemMenu(el, ib.dataset.tgis, r.right, r.bottom + 2, ib); return; }
       var tr = ev.target.closest('tr.tg-satir'); if (!tr || ev.target.closest('.tg-sec, .tg-is')) return;
-      // r418: fatura listelerinde tıklama önizleme açar; çift tıklama (düzenle) için tek tık kısa bekler
-      if (faturaOnizlenir(el.id, tr.dataset.rid)){
-        clearTimeout(el._tgOnizZaman); if (ev.detail > 1 || yaziSeciliMi(tr)) return;
-        var orid = tr.dataset.rid; el._tgOnizZaman = setTimeout(function(){ faturaOnizle(el.id, orid); }, 250); return;
+      // r446: fatura listelerinde de tıklama kartı açar; önizleme yalnız istenince (sağ tık / ⋯ › Önizle, kartın 👁 düğmesi).
+      // Çift tıklama: ilk tık satırı yeniden çizdiği için tarayıcı dblclick göndermez; ikinci tık (detail 2) düzenlemeyi açar ve
+      // ilk tıkın açtığı / kapattığı kart eski hâline döner.
+      var rid = tr.dataset.rid;
+      if (ev.detail === 2){
+        var ilk = el._tgTik; el._tgTik = null;
+        if (ilk && ilk.rid === rid && Date.now() - ilk.t < 1000){
+          el._tgCift = Date.now();
+          if (window.getSelection) try { window.getSelection().removeAllRanges(); } catch(e){}
+          tgSatirAcKapa(el, rid); tgDuzenle(el, rid);
+        }
+        return;
       }
-      tgSatirAcKapa(el, tr.dataset.rid);
+      if (ev.detail > 2) return;
+      el._tgTik = { rid: rid, t: Date.now() };
+      tgSatirAcKapa(el, rid);
     });
-    // r378: satıra sağ tık (ya da klavyede menü tuşu) → kaydın işlemleri; seçili yazı varken ya da Shift ile tarayıcının kendi menüsü
-    tb.addEventListener('contextmenu', function(ev){
-      var tr = ev.target.closest('tr.tg-satir'); if (!tr || ev.shiftKey || yaziSeciliMi(tr)) return;
-      var x = ev.clientX, y = ev.clientY;
-      if (!x && !y){ var r = tr.getBoundingClientRect(); x = r.left + 40; y = r.bottom; }
-      if (tgIslemMenu(el, tr.dataset.rid, x, y)) ev.preventDefault();
-    });
+    // r378: satıra sağ tık (ya da klavyede menü tuşu) → kaydın işlemleri: r446'dan beri genel sağ tık dinleyicisi (sagTikMenusu) açar
     tb.addEventListener('dblclick', function(ev){
-      clearTimeout(el._tgOnizZaman);
       var tr = ev.target.closest('tr.tg-satir'); if (!tr || ev.target.closest('.tg-sec, .tg-is')) return;
+      if (el._tgCift && Date.now() - el._tgCift < 1000) return; // r446: ikinci tıkta açıldı
       if (window.getSelection) try { window.getSelection().removeAllRanges(); } catch(e){}
       tgDuzenle(el, tr.dataset.rid);
     });
@@ -31131,7 +31380,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var satirlar = Array.prototype.slice.call(tb.querySelectorAll('tr.tg-satir')), i = satirlar.indexOf(tr);
       if (ev.key === 'ArrowDown' && satirlar[i + 1]){ satirlar[i + 1].focus(); ev.preventDefault(); }
       else if (ev.key === 'ArrowUp' && satirlar[i - 1]){ satirlar[i - 1].focus(); ev.preventDefault(); }
-      else if (ev.key === 'Enter'){ if (faturaOnizlenir(el.id, tr.dataset.rid)) faturaOnizle(el.id, tr.dataset.rid); else tgSatirAcKapa(el, tr.dataset.rid); ev.preventDefault(); }
+      else if (ev.key === 'Enter'){ tgSatirAcKapa(el, tr.dataset.rid); ev.preventDefault(); }
       else if (ev.key === 'Delete' && !document.body.classList.contains('no-delete')){ // r392
         var d = tgDurum(el.id), sec = (el._tgSatirlar || []).filter(function(x){ return d.secili[x.rid]; }).map(function(x){ return x.rid; });
         topluSil(el, sec.length ? sec : [tr.dataset.rid]); ev.preventDefault(); }
@@ -31148,8 +31397,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function tgKartEl(el, rid){ return (el._tgKart || {})[rid] || el.querySelector(':scope > .recordrow[data-rid="' + String(rid).replace(/"/g, '') + '"]'); }
   // r378: satırın "⋯" düğmesi / sağ tık: kartın işlemleri menüde (satır açılmadan)
   function tgIslemMenu(el, rid, x, y, dugme){
-    var tr = el._tg && el._tg.querySelector('tr.tg-satir[data-rid="' + String(rid).replace(/"/g, '') + '"]');
-    return islemMenuAc(function(){ return tgKartEl(el, rid); }, x, y, { dugme: dugme, satir: tr });
+    var tr = el._tg && el._tg.querySelector('tr.tg-satir[data-rid="' + String(rid).replace(/"/g, '') + '"]'), on = tgKayitOnu(el, rid);
+    return islemMenuAc(function(){ return tgKartEl(el, rid); }, x, y, { dugme: dugme, satir: tr, on: on.on, atla: on.atla });
   }
   // Çift tıklama: kartın Düzenle düğmesi (ayrıntının içinde olsa da) tıklanır; yoksa kart açılır
   function tgDuzenle(el, rid){

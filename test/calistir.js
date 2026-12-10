@@ -49,6 +49,71 @@ async function programiAc(tarayici, port, hatalar){
   return p;
 }
 
+// Sağ tık (fare olayı sayfanın içinde üretilir; giriş ekranı açıkken de çalışır). Menü açıldıysa öğeleri, açılmadıysa null döner.
+async function sagTikla(p, secici){
+  return p.evaluate(sec => {
+    const el = typeof sec === 'string' ? document.querySelector(sec) : null; if (!el) return undefined;
+    const r = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 2, clientX: r.left + 5, clientY: r.top + 5 }));
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + 5, clientY: r.top + 5 });
+    el.dispatchEvent(e);
+    const m = document.querySelector('.islem-menu');
+    return e.defaultPrevented && m ? Array.from(m.querySelectorAll('button')).map(b => b.textContent) : null;
+  }, secici);
+}
+const menuKapat = p => p.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+const menudenSec = (p, re) => p.evaluate(src => { const b = [...document.querySelectorAll('.islem-menu button')].find(x => new RegExp(src).test(x.textContent)); if (b) b.click(); return !!b; }, re);
+
+async function fatura(p){
+  const l = [], durum = () => p.evaluate(() => ({ kart: !!document.querySelector('#panel-faturalar .tg .recordrow'), oniz: !!document.querySelector('#onizOverlay.open'), form: !!document.querySelector('#formOverlay.open') }));
+  const tikla = (detay) => p.evaluate(d => { const tr = document.querySelector('#panel-faturalar tr.tg-satir'); tr.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: d })); }, detay);
+  await p.evaluate(() => document.querySelector('.navbtn[data-tab="faturalar"]').click());
+  await p.waitForTimeout(250);
+  if (!await p.$('#panel-faturalar tr.tg-satir')) return ['satış faturaları tablo görünümünde açılmadı'];
+  await tikla(1); await p.waitForTimeout(100);
+  let d = await durum();
+  if (!d.kart || d.oniz) l.push('satış faturası: tıklayınca kart açılmalı, önizleme açılmamalı (' + JSON.stringify(d) + ')');
+  await tikla(1); await p.waitForTimeout(100); // kartı kapat
+  const m = await sagTikla(p, '#panel-faturalar tr.tg-satir');
+  if (!m || m[0] !== '▾ Kartı aç' || m[1] !== '👁 Önizle') l.push('satış faturası sağ tık menüsü: ilk iki öğe "Kartı aç", "Önizle" olmalı (' + JSON.stringify(m && m.slice(0, 3)) + ')');
+  else {
+    await menudenSec(p, 'Önizle'); await p.waitForTimeout(150);
+    if (!(await durum()).oniz) l.push('satış faturası: menüdeki Önizle önizlemeyi açmadı');
+    await p.evaluate(() => window.__ozerp.hesapla('onizKapat(), 0'));
+  }
+  await tikla(1); await tikla(2); await p.waitForTimeout(150); // çift tıklama: ilk tık satırı yeniden çizdiği için dblclick gelmez
+  d = await durum();
+  if (!d.form || d.kart) l.push('satış faturası: çift tıklama düzenlemeyi açmalı, kart kapalı kalmalı (' + JSON.stringify(d) + ')');
+  await p.evaluate(() => { const b = document.getElementById('formIptal'); if (b) b.click(); const v = document.getElementById('confirmVazgec'); if (v && document.querySelector('#confirmOverlay.open')) v.click(); });
+  return l;
+}
+
+// Her sayfada belli başlı yerlere sağ tık: kayıt, tablo satırı, belge bağlantısı, sayfa başlığı, bölüm başlığı, Özet kartı, menüdeki sayfa
+async function sagTikTara(p, sekmeler){
+  const hatalar = [], YERLER = ['tr.tg-satir', '.recordrow[data-rid]', 'tbody tr', '[data-git]', '.pagehead h1', '.block-head h3', '.card'];
+  let sayi = 0;
+  for (const sekme of sekmeler){
+    await p.evaluate(t => { const b = document.querySelector('.navbtn[data-tab="' + t + '"]'); if (b) b.click(); }, sekme);
+    await p.waitForTimeout(120);
+    for (const y of YERLER){
+      const sec = await p.evaluate(([t, y]) => { const el = Array.from(document.querySelectorAll('#panel-' + t + ' ' + y)).find(e => e.offsetParent !== null); if (!el) return null; el.setAttribute('data-sagtik-test', '1'); return '[data-sagtik-test]'; }, [sekme, y]);
+      if (!sec) continue;
+      sayi++;
+      const m = await sagTikla(p, sec);
+      if (!m || !m.length) hatalar.push(sekme + ': "' + y + '" üstünde sağ tık programın menüsünü açmadı');
+      await menuKapat(p);
+      await p.evaluate(() => { const e = document.querySelector('[data-sagtik-test]'); if (e) e.removeAttribute('data-sagtik-test'); });
+    }
+    const kayit = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit.length) hatalar.push(sekme + ': sağ tıkta ekrandaki hata kaydı: ' + kayit.join(' | '));
+    await p.evaluate(() => window.__ozerp.hesapla('errorLog.length = 0, 0'));
+  }
+  const m = await sagTikla(p, '.sidebar .navbtn[data-tab="stok"]'); sayi++;
+  if (!m || m[0] !== '↗ Aç') hatalar.push('menüdeki sayfaya sağ tık: "Aç" ile başlamalı (' + JSON.stringify(m) + ')');
+  await menuKapat(p);
+  return { hatalar, sayi };
+}
+
 (async () => {
   const s = await baslat(ornekVeri(), 0);
   const tarayici = await chromium.launch();
@@ -108,6 +173,13 @@ async function programiAc(tarayici, port, hatalar){
     }
     console.log((hatalar.length ? '✗' : '✓') + ' ' + sekmeler.length + ' sekme açıldı' + (hatalar.length ? ', ' + hatalar.length + ' hata:\n  ' + hatalar.join('\n  ') : ', hata yok'));
     if (hatalar.length) sonuc = 1;
+
+    // 3) r446: satış faturasına tıklama kartı açar (önizleme yalnız menüden), çift tıklama düzenler; sağ tık her sayfada programın menüsünü açar
+    const tikHata = await fatura(p);
+    const sagTik = await sagTikTara(p, sekmeler);
+    const l3 = tikHata.concat(sagTik.hatalar, hatalar.splice(0));
+    console.log((l3.length ? '✗' : '✓') + ' fatura tıklaması ve sağ tık: ' + sagTik.sayi + ' yerde menü denendi' + (l3.length ? ', ' + l3.length + ' hata:\n  ' + l3.join('\n  ') : ', hata yok'));
+    if (l3.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;
