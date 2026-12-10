@@ -88,6 +88,43 @@ async function fatura(p){
   return l;
 }
 
+// r447: Kasa & Banka bakiye grafiği — son nokta hesap bakiyesiyle, toplamın bugünü Özet'teki "Kasa & banka" ile aynı;
+// üzerine gelince günün ipucu çıkar, bir güne tıklayınca aşağıdaki tablo o günün hareketlerine süzülür.
+// Olaylar sayfanın içinde üretilir (giriş ekranı açıkken de çalışır).
+async function kasaGrafik(p){
+  const l = [], H = e => p.evaluate(e => window.__ozerp.hesapla(e), e);
+  const sec = v => p.evaluate(v => { const s = document.getElementById('kbgHesap'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+  const fare = (tur, i) => p.evaluate(([tur, i]) => {
+    const G = window.__ozerp.hesapla('KBG.geo'), svg = document.querySelector('#kbgBlok svg'), hit = svg.querySelector('.kbg-hit'), r = svg.getBoundingClientRect();
+    const o = { bubbles: true, cancelable: true, clientX: r.left + (G.pl + i * (G.W - G.pl - G.pr) / (G.n - 1)) * r.width / G.W, clientY: r.top + r.height / 2, pointerType: 'mouse' };
+    hit.dispatchEvent(tur === 'click' ? new MouseEvent('click', o) : new PointerEvent(tur, o));
+  }, [tur, i]);
+  await p.evaluate(() => document.querySelector('.navbtn[data-tab="kasabanka"]').click());
+  await p.waitForTimeout(300);
+  if (!await p.$('#kbgBlok svg path')) return { l: ['kasa & banka: bakiye grafiği çizilmedi'], n: 0 };
+  await p.evaluate(() => document.querySelector('[data-kbgdonem="3a"]').click()); await p.waitForTimeout(200);
+  const top = await H('[KBG.son.P[KBG.son.bugunI].v, ozetKasaGunleri([todayISO()])[0]]');
+  if (Math.abs(top[0] - top[1]) > 0.01) l.push('bakiye grafiği: bugünkü toplam ' + top[0] + ', Özet\'teki kasa & banka ' + top[1]);
+  const hl = await H('hesaplar().map(function(h){ return h.id; })');
+  for (const id of hl){
+    await sec(id); await p.waitForTimeout(150);
+    const r = await H('[KBG.son.P[KBG.son.P.length - 1].v, hesapBakiye(hesaplar().find(function(h){ return h.id === ' + JSON.stringify(id) + '; })), document.getElementById("hhHesap").value]');
+    if (Math.abs(r[0] - r[1]) > 0.01) l.push('bakiye grafiği (' + id + '): son nokta ' + r[0] + ', hesap bakiyesi ' + r[1]);
+    if (r[2] !== id) l.push('bakiye grafiği: hesap seçimi aşağıdaki hareketlere geçmedi');
+  }
+  await sec(''); await p.waitForTimeout(150);
+  // hareketli son gün: üzerine gel, tıkla
+  const g = await H('(function(){ var P = KBG.son.P; for (var i = KBG.son.bugunI; i >= 0; i--) if (P[i].n) return { i: i, g: kvTarihTR(P[i].g), n: P[i].n }; })()');
+  await fare('pointermove', g.i); await p.waitForTimeout(100);
+  const ip = await p.$eval('#kbgBlok .kbg-ipucu', e => e.hidden ? '' : e.textContent);
+  if (!ip.startsWith(g.g)) l.push('bakiye grafiği: üzerine gelince ' + g.g + ' ipucu çıkmadı (' + ip.slice(0, 40) + ')');
+  await fare('pointerdown', g.i); await fare('click', g.i); await p.waitForTimeout(250);
+  const t = await p.evaluate(() => Array.from(document.querySelectorAll('#hhTablo tbody tr')).filter(r => r.style.display !== 'none').map(r => r.cells[0].textContent));
+  if (t.length !== g.n || t.some(d => d !== g.g)) l.push('bakiye grafiği: ' + g.g + ' tıklanınca tabloda o günün ' + g.n + ' hareketi görünmeli (' + JSON.stringify(t.slice(0, 5)) + ')');
+  await H('LISTE_FILTRE.hhTablo = "", HH.limit = 200, hhYaz(), 0');
+  return { l, n: hl.length };
+}
+
 // Her sayfada belli başlı yerlere sağ tık: kayıt, tablo satırı, belge bağlantısı, sayfa başlığı, bölüm başlığı, Özet kartı, menüdeki sayfa
 async function sagTikTara(p, sekmeler){
   const hatalar = [], YERLER = ['tr.tg-satir', '.recordrow[data-rid]', 'tbody tr', '[data-git]', '.pagehead h1', '.block-head h3', '.card'];
@@ -180,6 +217,14 @@ async function sagTikTara(p, sekmeler){
     const l3 = tikHata.concat(sagTik.hatalar, hatalar.splice(0));
     console.log((l3.length ? '✗' : '✓') + ' fatura tıklaması ve sağ tık: ' + sagTik.sayi + ' yerde menü denendi' + (l3.length ? ', ' + l3.length + ' hata:\n  ' + l3.join('\n  ') : ', hata yok'));
     if (l3.length) sonuc = 1;
+
+    // 4) r447: Kasa & Banka bakiye grafiği
+    const kg = await kasaGrafik(p);
+    const l4 = kg.l.concat(hatalar.splice(0));
+    const kayit4 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit4.length) l4.push('ekrandaki hata kaydı: ' + kayit4.join(' | '));
+    console.log((l4.length ? '✗' : '✓') + ' kasa & banka grafiği: toplam ve ' + kg.n + ' hesabın bakiyesi' + (l4.length ? ', ' + l4.length + ' hata:\n  ' + l4.join('\n  ') : ' tutuyor, üzerine gelme ve güne tıklama çalışıyor'));
+    if (l4.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

@@ -1,7 +1,7 @@
 # OzERP otomatik testleri
 
 Program, gerçek veriye hiç dokunmadan örnek bir fason atölyenin 13 aylık kayıtlarıyla açılır. Saat 08.12.2026 10:00'da (İstanbul) sabittir.
-Test üç şeye bakar:
+Test dört şeye bakar:
 
 1. **Hesaplar değişti mi?** `olcumler.js`'deki her ölçüm (Özet kartları, ay sonu tahmini, kasa, KDV, vergi borçları, gelir tablosu,
    açık alacaklar, stok, kredi…) program içinde hesaplanır ve `beklenen.json` ile karşılaştırılır.
@@ -9,6 +9,8 @@ Test üç şeye bakar:
 3. **Tıklama ve sağ tık çalışıyor mu?** Satış faturasına tıklayınca kart açılır (önizleme açılmaz), sağ tık menüsündeki "Önizle" önizlemeyi,
    çift tıklama düzenlemeyi açar. Her sekmede kayda, tablo satırına, belge bağlantısına, sayfa ve bölüm başlığına sağ tıklanır;
    tarayıcının menüsü yerine programın menüsü açılmazsa test başarısız olur.
+4. **Kasa & banka grafiği doğru mu?** Bakiye grafiğinde toplamın bugünkü değeri Özet'teki "Kasa & banka" ile, her hesabın son noktası
+   hesabın bakiyesiyle aynı olmalı. Grafiğin üzerine gelince günün ipucu çıkmalı, bir güne tıklayınca aşağıdaki tabloda yalnız o günün hareketleri kalmalı.
 
 GitHub'da her push'ta ve pull request'te kendiliğinden çalışır (Actions › Test). Başarısız olursa her sekmenin ekran görüntüsü indirilebilir.
 
