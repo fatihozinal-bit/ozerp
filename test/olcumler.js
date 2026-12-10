@@ -111,5 +111,13 @@ module.exports = {
     var a = olc(); state.tanimKayitlari = eT;
     state.makineler = eM.map(function(x){ return x.id === 'm3' ? Object.assign({}, x, { alisBedeliTl: 1200000, amortismanAy: 60, alisTarihi: '2026-03-15' }) : x; });
     return { sabitKiymet: a, makineKarti: olc() };
-  } finally { state.stok = eS; state.tanimKayitlari = eT; state.makineler = eM; } })()`
+  } finally { state.stok = eS; state.tanimKayitlari = eT; state.makineler = eM; } })()`,
+  // r445: ay sonu tahmininin kaynak sayfaları (her satırın "nasıl hesaplandı, veri nereden" sayfası): başlık, formül kutusu, tablo satır sayısı, belge bağlantıları
+  'ozet.tahminSayfalar': `(function(){ var R = ozetTahminVeri().R, o = {};
+    ['net', 'gelir', 'fatura', 'sevk', 'stok', 'uretim', 'gider', 'kalangider', 'favok', 'amort', 'vergi', 'kdv', 'kasa'].concat(ozetAySonuUrunler(R).map(function(x){ return 'urun:' + x.key; })).forEach(function(k){
+      var d = ozetTahminSayfa('tahmin-' + k), e = document.createElement('div'); e.innerHTML = d.h; var f = e.querySelector('.oz-formul');
+      o[k] = { t: d.t, formul: f ? f.textContent.replace(/\\s+/g, ' ').trim() : '', satir: e.querySelectorAll('tbody tr').length,
+        belge: Array.prototype.map.call(e.querySelectorAll('a[href^="#"]'), function(a){ return a.getAttribute('href'); }).filter(function(h){ return h.indexOf('/') > 0; }).length };
+    });
+    return o; })()`
 };
