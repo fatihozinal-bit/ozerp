@@ -624,6 +624,19 @@
   .islem-menu-grup { padding: 4px 10px 2px; color: var(--ink-soft); font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .islem-menu-not { padding: 5px 10px 2px; margin-top: 3px; border-top: 1px solid var(--border); color: var(--ink-soft); font-size: 10.5px; white-space: nowrap; }
   tr.tg-menude > td { background: var(--accent-soft); } /* sağ tıklanan satır (düz tablolarda da) */
+  /* r447: Kasa & Banka bakiye grafiği */
+  .kbg-donem { display: inline-flex; gap: 2px; }
+  #kbgBlok, #hhBlok { scroll-margin-top: 90px; } /* üst çubuğun altında kalmasın */
+  .kbg-kap { position: relative; }
+  .kbg-svg { outline: none; }
+  .kbg-svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .kbg-hit { cursor: crosshair; touch-action: pan-y; }
+  .kbg-ipucu { position: absolute; z-index: 5; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 3px; box-shadow: 0 4px 14px rgba(21,32,43,.14); padding: 7px 10px; font-size: 12px; line-height: 1.5; white-space: nowrap; }
+  .kbg-ipucu .t { font-weight: 600; }
+  .kbg-ipucu .m { color: var(--ink-soft); font-size: 11px; font-weight: 400; }
+  .kbg-ipucu .kbg-parca { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); font-size: 11.5px; }
+  .kbg-ipucu .kbg-parca div { display: flex; justify-content: space-between; gap: 16px; }
+  .kbg-ipucu .kbg-parca span:first-child { color: var(--ink-soft); }
   /* r418: gider türü seçici — liste her zaman en üstten açılır; önce bu tedarikçide / sık kullanılanlar, "Diğer" en sonda ve uyarılı */
   .gt-pop { position: fixed; z-index: 900; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 8px 24px rgba(21,32,43,.2); display: flex; flex-direction: column; font-size: 12.5px; overflow: hidden; }
   .gt-pop .gt-ara { margin: 6px; padding: 5px 8px; font-size: 12.5px; border: 1px solid var(--border); border-radius: 3px; }
@@ -2462,7 +2475,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-10-r446</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-10-r447</div>
     </div>
   </nav>
   <main>
@@ -16652,7 +16665,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     sonra: function(host){ host.querySelectorAll('[data-hesapekstre]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){ ekstrePenceresi(b.dataset.hesapekstre); }); });
       // r397: "Hareketler" aşağıdaki Hesap hareketleri tablosunu o hesaba süzer
       host.querySelectorAll('[data-hesaphar]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){ hhSec(b.dataset.hesaphar, true); }); }); },
-    altHtml: function(){ return hhHtml(); }
+    altHtml: function(){ return kbgHtml() + hhHtml(); } // r447: bakiye grafiği hareketlerin üstünde
   };
   // ---------- r397: Kasa & Banka › Hesap hareketleri ----------
   // Hesapların (kasa, banka, kredi kartı, POS) tüm hareketleri tek tabloda: hesap seçilince açılış + yürüyen bakiye.
@@ -16686,7 +16699,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         (l.length > goster.length ? '<button type="button" class="btn secondary small" id="hhTumu" style="margin-top:6px">' + (l.length - goster.length) + ' hareket daha — tümünü göster</button>' : '')
         : '<div class="empty">' + (tek ? 'Bu hesapta hareket yok.' : 'Hareket yok.') + '</div>') + '</div></div>';
   }
-  function hhYaz(){ var el = byId('hesapAlt'); if (el){ var h = hhHtml(); el.innerHTML = h; el.__sonHtml = h; } listeAraclariniUygula(); }
+  function hhYaz(){ var el = byId('hesapAlt'); if (el){ var h = HESAP_TANIM.altHtml(); el.innerHTML = h; el.__sonHtml = h; } listeAraclariniUygula(); }
   function hhSec(id, kaydir){ HH.hesap = id || ''; HH.limit = 200; hhYaz(); if (kaydir){ var b = byId('hhBlok'); if (b) try { b.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e){} } }
   // Kaydın kendi ekranında "Düzenle"si (tablo görünümünde kart gizli olsa da) çalıştırılır; yetki, dönem kilidi ve özel düzenleme ekranı aynı kalır
   function kayitDuzenleAc(tab, id){
@@ -16707,6 +16720,205 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var d = e.target.closest('[data-hhduz]'); if (d){ d.blur(); var p = d.dataset.hhduz.split('|'); kayitDuzenleAc(p[0], p[1]); return; }
     var g = e.target.closest('tr[data-hhgit]'); if (g && !e.target.closest('button, a, input, select')){ var q = g.dataset.hhgit.split('|'); gitKayit(q[0], q[1], function(){ toast('Kayıt bulunamadı (silinmiş olabilir).', true); }); }
   });
+
+  // ---------- r447: Kasa & Banka › Bakiye grafiği ----------
+  // Gün sonu bakiyesi çizgi grafikte. Toplam: kasa, banka ve POS hesapları ₺ olarak (kredi kartı hariç, döviz hesap o günün kuruyla; Özet'teki
+  // "Kasa & banka" kartıyla aynı hesap). Bir hesap seçilince o hesap kendi para biriminde (Hesap hareketleri tablosundaki "Bakiye" sütunu).
+  // Hesap seçimi aşağıdaki Hesap hareketleri ile ortak (HH.hesap). Bugünden sonraki (ileri tarihli) hareketler kesik çizgiyle.
+  // Üzerine gelince günün bakiyesi ve hareketleri; bir güne tıklayınca (telefonda ikinci dokunuşta) o günün hareketleri aşağıdaki tabloda süzülür.
+  var KBG_DONEM = [['1a', '1 ay', 30], ['3a', '3 ay', 91], ['6a', '6 ay', 182], ['1y', '1 yıl', 365], ['tum', 'Tümü', 0]];
+  var KBG = { donem: (function(){ try { return localStorage.getItem('ozerp_kbg_donem') || '6a'; } catch(e){ return '6a'; } })(), son: null, i: -1, dokunI: -1 };
+  var KBG_AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+  function kbgKisa(v, pb){ return ozKisaTl(v).replace('₺', pbSembol(pb)); }
+  function kbgVeri(){
+    var hl = hesaplar(), tek = (HH.hesap && hl.find(function(h){ return h.id === HH.hesap; })) || null;
+    var dahil = tek ? [tek] : hl.filter(function(h){ return h.hesapTuru !== 'Kredi kartı'; });
+    if (!dahil.length) return null;
+    var bugun = todayISO(), ilk = '', sonT = '';
+    var H = dahil.map(function(h){
+      var l = hesapHareketleri(h.id).slice().sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')); });
+      l.forEach(function(x){ var t = String(x.tarih || ''); if (t && (!ilk || t < ilk)) ilk = t; if (t > sonT) sonT = t; });
+      return { h: h, pb: h.paraBirimi || 'EUR', l: l, i: 0, b: Number(h.acilis) || 0 };
+    });
+    var d = KBG_DONEM.find(function(x){ return x[0] === KBG.donem; }) || KBG_DONEM[2];
+    var bas = d[2] ? tarihEkle(bugun, -d[2]) : (ilk ? tarihEkle(ilk, -1) : tarihEkle(bugun, -30));
+    var veriBas = ilk && tarihEkle(ilk, -1) > bas ? tarihEkle(ilk, -1) : ''; // veri dönemden sonra başlıyor: grafik ilk hareketin bir gün öncesinden (açılış bakiyesi)
+    if (veriBas) bas = veriBas;
+    var son = sonT > bugun ? sonT : bugun, sinir = tarihEkle(bugun, 365); if (son > sinir) son = sinir;
+    // dönem başından önceki hareketler (tarihsizler dahil) açılış bakiyesine eklenir
+    H.forEach(function(a){ while (a.i < a.l.length && String(a.l[a.i].tarih || '') < bas){ a.b += Number(a.l[a.i].tutar) || 0; a.i++; } });
+    var P = [], bugunI = -1, ileri = 0;
+    for (var g = bas, say = 0; g <= son && say < 1200; g = tarihEkle(g, 1), say++){
+      var p = { g: g, v: 0, gir: 0, cik: 0, n: 0, parca: [] };
+      H.forEach(function(a){
+        var kur = tek || a.pb === 'TRY' ? 1 : (pbKur(a.pb, g) || 0);
+        while (a.i < a.l.length && String(a.l[a.i].tarih || '') <= g){
+          var t = Number(a.l[a.i].tutar) || 0; a.b += t; a.i++; p.n++; if (g > bugun) ileri++;
+          if (t >= 0) p.gir += t * kur; else p.cik -= t * kur;
+        }
+        p.v += a.b * kur;
+        p.parca.push({ ad: a.h.ad, v: a.b, pb: a.pb });
+      });
+      if (g === bugun) bugunI = P.length;
+      P.push(p);
+    }
+    if (bugunI < 0) bugunI = P.length - 1;
+    var kc = hl.some(function(h){ return h.hesapTuru === 'Kredi kartı'; });
+    return { tek: tek, pb: tek ? (tek.paraBirimi || 'EUR') : 'TRY', P: P, bugunI: bugunI, ileri: ileri, veriBas: veriBas, donem: d, dahil: dahil, kc: kc,
+      ad: tek ? tek.ad : (dahil.length > 1 ? 'Kasa + banka' : dahil[0].ad) + (kc ? ' (kredi kartı hariç)' : '') };
+  }
+  function kbgHtml(){
+    var hl = hesaplar(); if (!hl.length) return '';
+    var V = kbgVeri(); KBG.son = V; KBG.i = -1;
+    var kc = hl.some(function(h){ return h.hesapTuru === 'Kredi kartı'; });
+    var secici = '<select id="kbgHesap" title="Grafikteki hesap (aşağıdaki hareketlerle ortak)"><option value="">' + (kc ? 'Toplam (kredi kartı hariç)' : 'Toplam (tüm hesaplar)') + '</option>' +
+      hl.slice().sort(function(a, b){ return String(a.ad || '').localeCompare(String(b.ad || ''), 'tr'); }).map(function(h){ return '<option value="' + h.id + '"' + (h.id === HH.hesap ? ' selected' : '') + '>' + esc(h.ad) + ' (' + esc(h.hesapTuru || '') + ' · ' + (h.paraBirimi || 'EUR') + ')</option>'; }).join('') + '</select>';
+    var donem = '<span class="kbg-donem">' + KBG_DONEM.map(function(x){ return '<button type="button" class="btn small' + (x[0] === (V ? V.donem[0] : KBG.donem) ? '' : ' secondary') + '" data-kbgdonem="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</span>';
+    var bilgi = 'Her günün akşamındaki bakiye. Toplam: kasa, banka ve POS hesapları ₺ olarak (kredi kartı hariç; döviz hesap o günün kuruyla), Özet\'teki "Kasa & banka" ile aynı. ' +
+      'Bir hesap seçince o hesap kendi para biriminde; seçim aşağıdaki Hesap hareketleri ile ortaktır. Bugünden sonrası (ileri tarihli kayıtlar) kesik çizgiyle. ' +
+      'Grafiğin üzerine gelince o günün bakiyesi ve giriş / çıkışı görünür; bir güne tıklayınca o günün hareketleri aşağıda listelenir.';
+    var govde;
+    if (!V) govde = '<div class="empty">Seçilen hesaplarda gösterilecek bakiye yok (yalnız kredi kartı hesabı var). Grafikte görmek için yukarıdan kredi kartı hesabını seçin.</div>';
+    else {
+      var P = V.P, b = P[V.bugunI], ilkP = P[0], gecmis = P.slice(0, V.bugunI + 1), f = function(v){ return pbFmt(v, V.pb); };
+      var enAz = gecmis.reduce(function(m, p){ return p.v < m.v ? p : m; }, gecmis[0]), enCok = gecmis.reduce(function(m, p){ return p.v > m.v ? p : m; }, gecmis[0]), fark = b.v - ilkP.v;
+      var donemAd = V.veriBas ? 'İlk hareketten (' + kvTarihTR(tarihEkle(V.veriBas, 1)) + ') beri' : V.donem[2] ? 'Son ' + V.donem[1] + 'da' : 'Başından beri';
+      var ozet = '<div class="oz-nakit-ozet kbg-ozet"><span>Bugün <b class="' + (b.v < -0.004 ? 'neg' : '') + '">' + f(b.v) + '</b></span>' +
+        '<span>' + esc(donemAd) + ' <b class="' + (fark > 0.004 ? 'pos' : fark < -0.004 ? 'neg' : '') + '">' + (fark > 0.004 ? '+' : '') + f(fark) + '</b></span>' +
+        '<span>En düşük <b class="' + (enAz.v < -0.004 ? 'neg' : '') + '">' + f(enAz.v) + '</b> <span class="muted">(' + kvTarihTR(enAz.g) + ')</span></span>' +
+        '<span>En yüksek <b>' + f(enCok.v) + '</b> <span class="muted">(' + kvTarihTR(enCok.g) + ')</span></span></div>';
+      var notlar = [];
+      if (V.ileri) notlar.push('Bugünden sonra ' + V.ileri + ' ileri tarihli hareket var; kesik çizgi onlarla oluşacak bakiye.');
+      if (!V.tek && V.dahil.some(function(h){ return (h.paraBirimi || 'EUR') !== 'TRY'; })) notlar.push('Döviz hesaplar her günün kuruyla ₺\'ye çevrildi; kur değişimi de çizgiyi oynatır.');
+      notlar.push('Bir güne tıklayın: o günün hareketleri aşağıda listelenir.');
+      govde = ozet + '<div class="kbg-kap">' + kbgSvg(V, ozGrafikGenislik(byId('hesapAlt'), 22)) + '<div class="kbg-ipucu" hidden></div></div>' +
+        '<div class="helper">' + notlar.map(esc).join(' ') + '</div>';
+    }
+    return '<div class="block" id="kbgBlok"><div class="block-head"><h3>Bakiye grafiği ' + infoIco(bilgi) + '</h3><div class="bh-actions">' + secici + donem + '</div></div>' +
+      '<div class="block-body">' + govde + '</div></div>';
+  }
+  // Grafiğin geometrisi KBG.geo'da (fare / dokunma ile gün bulmak için)
+  function kbgSvg(V, W){
+    var P = V.P, n = P.length, H = W < 520 ? 200 : 230, pl = 64, pr = 14, pt = 22, pb = 24, bI = V.bugunI;
+    var vs = P.map(function(p){ return p.v; }), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
+    if (hi - lo < 1){ lo -= 1; hi += 1; }
+    var span = hi - lo, lo2 = lo - span * 0.08, hi2 = hi + span * 0.12;
+    if (lo >= 0 && lo2 < 0) lo2 = 0;
+    var ex = ozYEksen(lo2, hi2, 4), yLo = Math.floor(lo2 / ex.adim) * ex.adim, yHi = Math.ceil(hi2 / ex.adim) * ex.adim;
+    var x = function(i){ return n > 1 ? pl + i * (W - pl - pr) / (n - 1) : pl + (W - pl - pr) / 2; }, y = function(v){ return pt + (1 - (v - yLo) / (yHi - yLo)) * (H - pt - pb); };
+    var s = '';
+    for (var t = yLo; t <= yHi + ex.adim / 2; t += ex.adim){
+      var tv = Math.abs(t) < 1e-9 ? 0 : t, yy = y(tv).toFixed(1);
+      s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + (tv === 0 && yLo < 0 ? 'var(--ink-soft)' : 'var(--border)') + '" stroke-width="1"></line>' + ozYazi(pl - 6, y(tv) + 4, kbgKisa(tv, V.pb), { yon: 'end', boy: 10.5 });
+    }
+    // x ekseni: kısa dönemde haftalık gün, uzunda ay başları (sığdığı kadar)
+    var gx = (W - pl - pr) / Math.max(1, n - 1), etiket = [];
+    if (n <= 46){ for (var i = 0; i < n; i += 7) etiket.push([i, P[i].g.slice(8, 10) + '.' + P[i].g.slice(5, 7)]); }
+    else {
+      var aylar = []; P.forEach(function(p, i){ if (p.g.slice(8, 10) === '01') aylar.push(i); });
+      var her = [1, 2, 3, 6, 12].find(function(k){ return gx * 30.4 * k >= 46; }) || 12;
+      aylar.forEach(function(i){ var a = Number(P[i].g.slice(5, 7)); if ((a - 1) % her) return; etiket.push([i, a === 1 ? P[i].g.slice(0, 4) : KBG_AY[a - 1]]); }); // ocak yerine yıl
+    }
+    etiket.forEach(function(e){ var xx = x(e[0]); if (xx - pl < 14 || W - pr - xx < 14) return; s += '<line x1="' + xx.toFixed(1) + '" x2="' + xx.toFixed(1) + '" y1="' + (H - pb) + '" y2="' + (H - pb + 4) + '" stroke="var(--border)"></line>' + ozYazi(xx, H - 8, e[1], { boy: 10.5 }); });
+    var yol = function(a, b){ var d = ''; for (var i = a; i <= b; i++) d += (i === a ? 'M' : 'L') + x(i).toFixed(1) + ' ' + y(P[i].v).toFixed(1); return d; };
+    if (bI < n - 1){
+      var bx = x(bI).toFixed(1);
+      s += '<line x1="' + bx + '" x2="' + bx + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="var(--ink-soft)" stroke-width="1" stroke-dasharray="3 3"></line>' + ozYazi(x(bI) + 4, pt - 8, 'bugün', { yon: 'start', boy: 10.5 });
+      s += '<path d="' + yol(bI, n - 1) + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4" stroke-linejoin="round"></path>';
+    }
+    s += '<path d="' + yol(0, bI) + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>';
+    // seçili etiketler: bugünkü bakiye ve (bugünden yeterince uzaksa) en düşük gün
+    var etk = function(i, yazi, renk, ust){ var xx = x(i), yy = y(P[i].v), yon = xx > W - pr - 50 ? 'end' : xx < pl + 50 ? 'start' : 'middle', ty = ust ? yy - 9 : yy + 17;
+      if (ty < pt - 6) ty = yy + 17; if (ty > H - pb - 2) ty = yy - 9;
+      // yazının arkasında zemin renginde kenar: çizginin üstüne gelse de okunur
+      return ozYazi(xx + (yon === 'end' ? 4 : yon === 'start' ? -4 : 0), ty, yazi, { yon: yon, boy: 11, kalin: true, renk: renk }).replace('<text ', '<text paint-order="stroke" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round" '); };
+    var gecmisMin = 0; for (var k = 1; k <= bI; k++) if (P[k].v < P[gecmisMin].v) gecmisMin = k;
+    if (P[gecmisMin].v < P[bI].v - 0.5 && Math.abs(x(gecmisMin) - x(bI)) > 90){
+      s += '<circle cx="' + x(gecmisMin).toFixed(1) + '" cy="' + y(P[gecmisMin].v).toFixed(1) + '" r="3.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"></circle>';
+      s += etk(gecmisMin, 'en düşük ' + kbgKisa(P[gecmisMin].v, V.pb), 'var(--ink-soft)', false);
+    }
+    s += '<circle cx="' + x(bI).toFixed(1) + '" cy="' + y(P[bI].v).toFixed(1) + '" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"></circle>';
+    s += etk(bI, kbgKisa(P[bI].v, V.pb), 'var(--ink)', true);
+    // fare / dokunma katmanı: dikey çizgi + nokta (başta gizli), şeffaf alan
+    s += '<line class="kbg-cizgi" x1="0" x2="0" y1="' + pt + '" y2="' + (H - pb) + '" stroke="var(--ink-soft)" stroke-width="1" visibility="hidden"></line>' +
+      '<circle class="kbg-nokta" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" visibility="hidden"></circle>' +
+      '<rect class="kbg-hit" x="' + Math.max(0, pl - gx / 2).toFixed(1) + '" y="0" width="' + (W - pl - pr + gx).toFixed(1) + '" height="' + H + '" fill="transparent"></rect>';
+    KBG.geo = { W: W, H: H, x: x, y: y, n: n, pl: pl, pr: pr };
+    var ozt = V.ad + ' · ' + kvTarihTR(P[0].g) + ' – ' + kvTarihTR(P[n - 1].g) + ' günlük bakiye: bugün ' + pbFmt(P[bI].v, V.pb) + ', en düşük ' + pbFmt(P[gecmisMin].v, V.pb) + ' (' + kvTarihTR(P[gecmisMin].g) + ')';
+    return '<svg class="oz-grafik kbg-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" tabindex="0" aria-label="' + escAttr(ozt + '. Ok tuşlarıyla gün seçin, Enter ile o günün hareketlerini listeleyin.') + '">' + s + '</svg>';
+  }
+  function kbgGoster(i){
+    var V = KBG.son, G = KBG.geo, kap = document.querySelector('#kbgBlok .kbg-kap'); if (!V || !G || !kap) return;
+    i = Math.max(0, Math.min(G.n - 1, i)); KBG.i = i;
+    var p = V.P[i], svg = kap.querySelector('svg'), cz = kap.querySelector('.kbg-cizgi'), nk = kap.querySelector('.kbg-nokta'), ip = kap.querySelector('.kbg-ipucu');
+    var xx = G.x(i), yy = G.y(p.v);
+    cz.setAttribute('x1', xx.toFixed(1)); cz.setAttribute('x2', xx.toFixed(1)); cz.setAttribute('visibility', 'visible');
+    nk.setAttribute('cx', xx.toFixed(1)); nk.setAttribute('cy', yy.toFixed(1)); nk.setAttribute('visibility', 'visible');
+    var f = function(v){ return pbFmt(v, V.pb); }, gun = new Date(p.g + 'T12:00:00').toLocaleDateString('tr-TR', { weekday: 'long' });
+    var h = '<div class="t">' + kvTarihTR(p.g) + ' <span class="m">' + esc(gun) + (i > V.bugunI ? ' · ileri tarihli' : '') + '</span></div>' +
+      '<div>Gün sonu bakiye <b class="' + (p.v < -0.004 ? 'neg' : '') + '">' + f(p.v) + '</b></div>';
+    if (p.n) h += '<div>' + (p.gir > 0.004 ? 'Giriş <b class="pos">' + f(p.gir) + '</b> ' : '') + (p.cik > 0.004 ? 'Çıkış <b class="neg">' + f(p.cik) + '</b>' : '') + '</div><div class="m">' + p.n + ' hareket · tıklayın: listele</div>';
+    else h += '<div class="m">Bu gün hareket yok</div>';
+    if (!V.tek && p.parca.length > 1) h += '<div class="kbg-parca">' + p.parca.map(function(c){ return '<div><span>' + esc(c.ad) + '</span><span>' + pbFmt(c.v, c.pb) + '</span></div>'; }).join('') + '</div>';
+    ip.innerHTML = h; ip.hidden = false;
+    // ipucu noktanın yanında, kabın içinde kalır
+    var olc = svg.getBoundingClientRect().width / G.W, kx = xx * olc, ky = yy * olc, iw = ip.offsetWidth, ih = ip.offsetHeight, kw = kap.clientWidth;
+    var lx = kx + 14 + iw > kw ? kx - 14 - iw : kx + 14; if (lx < 0) lx = Math.max(0, Math.min(kw - iw, kx - iw / 2));
+    var ly = Math.max(0, Math.min(ky - ih / 2, G.H * olc - ih));
+    ip.style.left = lx.toFixed(0) + 'px'; ip.style.top = ly.toFixed(0) + 'px';
+  }
+  function kbgGizle(){
+    KBG.i = -1; var kap = document.querySelector('#kbgBlok .kbg-kap'); if (!kap) return;
+    kap.querySelectorAll('.kbg-cizgi, .kbg-nokta').forEach(function(e){ e.setAttribute('visibility', 'hidden'); });
+    var ip = kap.querySelector('.kbg-ipucu'); if (ip) ip.hidden = true;
+  }
+  function kbgIndeks(e){
+    var G = KBG.geo, svg = e.target.closest('svg'); if (!G || !svg) return -1;
+    var r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * G.W / r.width;
+    return Math.max(0, Math.min(G.n - 1, Math.round(G.n > 1 ? (sx - G.pl) / ((G.W - G.pl - G.pr) / (G.n - 1)) : 0)));
+  }
+  // Güne tıklama: o günün hareketleri aşağıdaki tabloda (tüm satırlar açılır, liste o tarihle süzülür)
+  function kbgGunSec(i){
+    var V = KBG.son; if (!V || !V.P[i]) return;
+    var p = V.P[i];
+    if (!p.n){ toast(kvTarihTR(p.g) + ': bu gün hareket yok.'); return; }
+    LISTE_FILTRE.hhTablo = kvTarihTR(p.g); HH.limit = Infinity; hhYaz();
+    var hb = byId('hhBlok'); if (hb) try { hb.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e){}
+    toast(kvTarihTR(p.g) + ': ' + p.n + ' hareket listelendi. Tümünü görmek için aramayı silin.');
+  }
+  document.addEventListener('pointermove', function(e){ var h = e.target.closest && e.target.closest('#kbgBlok .kbg-hit'); if (h) kbgGoster(kbgIndeks(e)); });
+  // dokunmatikte parmak kalkınca pointerout gelir: ipucu açık kalır, grafiğin dışına dokununca kapanır
+  document.addEventListener('pointerout', function(e){ if (e.pointerType !== 'touch' && e.target.closest && e.target.closest('#kbgBlok .kbg-hit') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('#kbgBlok .kbg-hit'))) kbgGizle(); });
+  document.addEventListener('pointerdown', function(e){ var h = e.target.closest && e.target.closest('#kbgBlok .kbg-hit'); if (!h){ if (KBG.i >= 0 && !(e.target.closest && e.target.closest('#kbgBlok .kbg-svg'))) kbgGizle(); return; } var i = kbgIndeks(e);
+    KBG.dokunI = e.pointerType === 'mouse' ? -2 : (KBG.i === i ? i : -1); kbgGoster(i); });
+  document.addEventListener('click', function(e){
+    if (!e.target.closest) return;
+    var d = e.target.closest('[data-kbgdonem]');
+    if (d){ KBG.donem = d.dataset.kbgdonem; try { localStorage.setItem('ozerp_kbg_donem', KBG.donem); } catch(er){} d.blur(); hhYaz(); return; }
+    var h = e.target.closest('#kbgBlok .kbg-hit'); if (!h) return;
+    var i = kbgIndeks(e);
+    // dokunmatikte ilk dokunuş yalnız günü gösterir, aynı güne ikinci dokunuş listeler
+    if (KBG.dokunI === -2 || KBG.dokunI === i) kbgGunSec(i);
+  });
+  document.addEventListener('change', function(e){ if (e.target && e.target.id === 'kbgHesap'){ e.target.blur(); hhSec(e.target.value); } });
+  document.addEventListener('keydown', function(e){
+    var svg = e.target && e.target.classList && e.target.classList.contains('kbg-svg') ? e.target : null; if (!svg || !KBG.son) return;
+    var i = KBG.i < 0 ? KBG.son.bugunI : KBG.i, n = KBG.son.P.length, adim = e.shiftKey ? 7 : 1;
+    if (e.key === 'ArrowLeft') i -= adim; else if (e.key === 'ArrowRight') i += adim; else if (e.key === 'Home') i = 0; else if (e.key === 'End') i = n - 1;
+    else if (e.key === 'Enter' || e.key === ' '){ if (KBG.i >= 0){ e.preventDefault(); kbgGunSec(KBG.i); } return; }
+    else if (e.key === 'Escape'){ kbgGizle(); return; } else return;
+    e.preventDefault(); kbgGoster(i);
+  });
+  document.addEventListener('focusin', function(e){ if (e.target && e.target.classList && e.target.classList.contains('kbg-svg') && KBG.son) kbgGoster(KBG.i < 0 ? KBG.son.bugunI : KBG.i); });
+  document.addEventListener('focusout', function(e){ if (e.target && e.target.classList && e.target.classList.contains('kbg-svg')) kbgGizle(); });
+  // pencere genişliği değişince yalnız grafik yeniden çizilir (hesap aynı)
+  var _kbgBoy = null;
+  window.addEventListener('resize', function(){ clearTimeout(_kbgBoy); _kbgBoy = setTimeout(function(){
+    var kap = document.querySelector('#kbgBlok .kbg-kap'), V = KBG.son; if (!kap || !V || !kap.offsetParent) return;
+    var W = ozGrafikGenislik(byId('hesapAlt'), 22), s = kap.querySelector('svg'); if (s && Math.abs(Number(s.getAttribute('width')) - W) < 8) return;
+    kbgGizle(); var ip = kap.querySelector('.kbg-ipucu'); kap.innerHTML = kbgSvg(V, W); kap.appendChild(ip);
+    var alt = byId('hesapAlt'); if (alt) alt.__sonHtml = null; // sonraki çizimde karşılaştırma atlanmasın
+  }, 250); });
 
   // ---------- Kasa eksi bakiye kontrolü ----------
   // Kasa (nakit) gün sonunda eksi bakiye veremez: elde olmayan para harcanmış görünür; vergi incelemesinde ilk bakılan
