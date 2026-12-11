@@ -2475,7 +2475,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-10-r447</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-11-r448</div>
     </div>
   </nav>
   <main>
@@ -2517,7 +2517,6 @@ OEE · 12 hafta: haftalık OEE (rotada çevrim süresi yoksa kullanılabilirlik)
       <div id="ozetEkUst"></div>
       <div id="ozetDarbogaz"></div>
       <div class="block" id="ozetSevkFatura" hidden></div>
-      <div class="block" id="ozetNakit13" hidden></div>
       <div class="block" id="ozetAylikBlok">
             <div class="block-head"><h3><span id="ozetAylikBaslik">Aylık üretim</span> (son 6 ay) <span class="info-ico" tabindex="0">!<span class="info-bubble">Adet: son operasyon (mamul) adetleri ürün ürün üst üste; çubuğun üzerine gelince ürün kırılımı ve ₺ karşılığı. Birkaç günü kapsayan kayıt günlere eşit bölünür.
 Fatura: kesilen satış faturası (KDV hariç, iade düşülmüş).
@@ -5927,10 +5926,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         sat.push('<div class="oz-kirilim" title="' + escAttr(vbIp) + '"><span>Ödenecek vergi / SGK · ' + (ilk < todayISO() ? '<span class="neg">son gün geçti</span>' : 'son ' + kvTarihTR(ilk).slice(0, 5)) + '</span><b>₺' + fmt(vt) + '</b></div>');
       }
     } catch(e){}
-    // r437 (B2): 13 haftalık nakit projeksiyonunun en düşük haftası (eşiğin altındaysa kırmızı)
-    // bugünkünden düşük bir hafta varsa en düşüğü, yoksa 13. hafta sonu
-    if (k.simdi && k.l.some(function(x){ return !x.kart; })) try { var n13 = ozetNakit13(), e13 = n13.H[n13.enDusuk], d13 = e13.bakiye < n13.bas - 0.5, k13 = e13.bakiye < n13.esik;
-      sat.push('<div class="oz-kirilim" data-ozetdetay="nakit13" title="' + escAttr((d13 ? '13 haftalık nakit projeksiyonunda en düşük hafta sonu bakiyesi (' + ozetNakit13HaftaAd(e13, true) + ')' + (k13 ? '; güvenlik eşiği ₺' + fmt(n13.esik) + '\'nin altında' : '') : '13 haftalık nakit projeksiyonu: hiçbir hafta bugünkünün altına inmiyor; 13. hafta sonu (' + kvTarihTR(n13.bitis) + ') bakiyesi') + '. Ayrıntı için tıklayın') + '"><span>' + (d13 ? '13 haftada en düşük · ' + ozetNakit13HaftaAd(e13) : '13 hafta sonra (tahmini)') + '</span><b' + (k13 ? ' class="neg"' : '') + '>' + tY(d13 ? e13.bakiye : n13.son) + '</b></div>'); } catch(e){ renderHatasi('13 haftalık nakit', e); }
+    // r448: 13 haftalık nakit satırı (en düşük hafta / 13 hafta sonra) Özet'ten kaldırıldı
     return { label: 'Kasa & banka', value: tY(k.nakit), nakit: k.nakit, cls: (k.nakit < -0.004 ? 'bad' : '') + ' yetki-maliyet', detay: 'kasa', sub: sat.join('') + (k.simdi ? '' : kvTarihTR(k.gun) + ' akşamı') };
   }
   // r422 (kullanıcı isteği: "kasadaki para doğru mu? satış faturaları, ödemeler vs. ile kontrol et"): Özet › Kasa & banka ayrıntısında
@@ -6393,7 +6389,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   //     tevkifatlıda müşteriden alınan kısım) − alışta ödenen (bu ay girilen + ayın kalanında beklenen giderin KDV'si) − geçen aydan devreden
   //     = devlete ödenecek (ertesi ayın 28'i) ya da sonraki aya devreden. Geri gelen = alışta ödenen KDV ve devredenin satış KDV'sinden düşülen kısmı.
   //   Kasaya etkisi (bu ayın işinden): net kâr + amortisman + KDV'den kasada kalan (alınan − ödenen − devlete ödenecek). Tahsilat / ödeme
-  //     vadesi, kredi anaparası ve yatırım bu hesaba girmez (zamanlama için Kasa & banka › 13 haftalık nakit).
+  //     vadesi, kredi anaparası ve yatırım bu hesaba girmez (zamanlama için Finans raporları › 13 haftalık nakit).
   function ozetTahminStok(){ return ozetStokListesi().filter(function(x){ return x.st.tip === 'Mamul' && !x.fiyatYok; }); }
   function ozetAySonuAmortisman(ay){
     var l = [];
@@ -6745,24 +6741,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var lej = '<div class="oz-lejant"><span><i style="background:var(--ink)"></i>Hafta sonu bakiye</span><span><i class="oz-lej-kesik" style="border-color:#B07A00"></i>Güvenlik eşiği</span><span><i style="background:#1C5FB3"></i>Giriş</span><span><i style="background:#eb6834"></i>Çıkış</span></div>';
     return ozSvgAc(W, H, '13 haftalık nakit: bugün ₺' + fmt(N.bas) + ', en düşük ' + ozetNakit13HaftaAd(e, true) + ' haftası ' + ozTlY(e.bakiye) + ', 13. hafta sonu ' + ozTlY(N.son)) + s + '</svg>' + lej;
   }
-  function renderOzetNakit13(){
-    var el = byId('ozetNakit13'); if (!el) return;
-    var ok = sekmeIzinli('kasabanka') && hesaplar().length > 0; el.hidden = !ok; if (!ok){ el.innerHTML = ''; return; }
-    var N = ozetNakit13(), e = N.H[N.enDusuk], dusuyor = e.bakiye < N.bas - 0.5, kotu = e.bakiye < N.esik;
-    var ust = '<div class="block-head"><h3>Nakit projeksiyonu · 13 hafta <span class="info-ico" tabindex="0">!<span class="info-bubble">Kasa, banka ve POS hesaplarındaki paranın (kredi kartı hariç, ₺) bugünden 13 hafta ileriye hafta hafta tahmini.\n' +
-      'Bilinenler: açık satış faturaları (vade + müşterinin ortalama gecikmesi), portföydeki çek / senet, ileri tarihli kayıtlar, açık alış faturaları, ödenmemiş giderler, verilen çek / senet, kredi taksitleri, ödenmemiş vergi / SGK.\n' +
-      'Beklenenler: maaş, muhtasar, SGK, KDV, kira ve son 3 ayın satış / alış örüntüsü.\nGüvenlik eşiği: ' + (N.esikElle ? 'elle girildi' : 'iki haftalık ortalama çıkış (ayrıntıdan değiştirilebilir)') + '.</span></span></h3>' +
-      '<div class="bh-actions"><button type="button" class="btn secondary small" data-ozetdetay="nakit13">Ayrıntı ›</button></div></div>';
-    var ozet = '<div class="oz-nakit-ozet"><span>Bugün <b>' + ozTlY(N.bas) + '</b></span><span>13 haftada giriş <b class="pos">₺' + fmt(N.giris) + '</b> · çıkış <b class="neg">₺' + fmt(N.cikis) + '</b></span>' +
-      (dusuyor ? '<span' + (kotu ? ' class="neg"' : '') + '>En düşük: <b>' + ozTlY(e.bakiye) + '</b> (' + ozetNakit13HaftaAd(e, true) + ' haftası)' + (kotu ? ' · güvenlik eşiğinin altında ⚠' : '') + '</span>' : '<span>Hiçbir hafta bugünkünün altına inmiyor</span>') +
-      '<span>13. hafta sonu <b>' + ozTlY(N.son) + '</b></span></div>';
-    el.innerHTML = ust + '<div class="block-body yetki-maliyet"></div>';
-    var gov = el.querySelector('.block-body');
-    gov.innerHTML = ozet + ozetNakit13Svg(N, ozGrafikGenislik(gov, 28)) + (N.suphe.length ? '<div class="helper" style="margin-top:6px">Beklenen günü 90 günden fazla geçmiş ' + N.suphe.length + ' açık kalem (' + ozTlY(toplamla(N.suphe, function(x){ return x.tl; })) + ') projeksiyona alınmadı; ayrıntıda listelenir.</div>' : '');
-  }
-  // pencere genişliği değişince grafik yeniden (hesap önbellekte; yalnız çizim)
-  var _ozNakitBoy = null;
-  window.addEventListener('resize', function(){ clearTimeout(_ozNakitBoy); _ozNakitBoy = setTimeout(function(){ var el = byId('ozetNakit13'); if (el && !el.hidden && el.clientWidth) try { renderOzetNakit13(); } catch(e){} }, 300); });
+  // r448: Özet'teki 13 haftalık nakit bölümü (renderOzetNakit13) kaldırıldı; hesap, grafik ve tablo Finans raporları, ayrıntı, uyarılar ve sabah özeti için duruyor
   function ozetNakit13Tablo(N){
     // r437: telefonda Net sütunu gizlenir, tarih yılsız yazılır (Hafta sonu bakiye ekrana sığsın)
     var kisaT = function(t){ return t.slice(8, 10) + '.' + t.slice(5, 7); };
@@ -7901,8 +7880,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   var OZET_ROL_DUZEN = {
     yonetici: { ad: 'Yönetici', l: null, gizli: [] },
     uretim: { ad: 'Üretim', l: [['ozetDonemSerit', 'tam'], ['ozetCards', 'tam'], ['ozetMakineler', 'sol'], ['ozetEkUst', 'sag'], ['ozetDarbogaz', 'sag'], ['ozetTakvimIsi', 'tam'], ['ozetGunlukBlok', 'sol'], ['ozetAylikBlok', 'sag'],
-      ['ozetAnaliz', 'tam'], ['ozetOnay', 'tam'], ['ozetSevkFatura', 'tam'], ['ozetNakit13', 'tam'], ['ozetHesapDefteri', 'tam']], gizli: ['ozetNakit13', 'ozetHesapDefteri'] },
-    muhasebe: { ad: 'Muhasebe', l: [['ozetCards', 'tam'], ['ozetOnay', 'tam'], ['ozetNakit13', 'tam'], ['ozetEkUst', 'sol'], ['ozetAylikBlok', 'sag'], ['ozetSevkFatura', 'tam'], ['ozetHesapDefteri', 'tam'],
+      ['ozetAnaliz', 'tam'], ['ozetOnay', 'tam'], ['ozetSevkFatura', 'tam'], ['ozetHesapDefteri', 'tam']], gizli: ['ozetHesapDefteri'] },
+    muhasebe: { ad: 'Muhasebe', l: [['ozetCards', 'tam'], ['ozetOnay', 'tam'], ['ozetEkUst', 'sol'], ['ozetAylikBlok', 'sag'], ['ozetSevkFatura', 'tam'], ['ozetHesapDefteri', 'tam'],
       ['ozetDonemSerit', 'tam'], ['ozetMakineler', 'sol'], ['ozetDarbogaz', 'sag'], ['ozetGunlukBlok', 'sol'], ['ozetTakvimIsi', 'tam'], ['ozetAnaliz', 'tam']], gizli: ['ozetDonemSerit', 'ozetMakineler', 'ozetDarbogaz', 'ozetGunlukBlok', 'ozetTakvimIsi', 'ozetAnaliz'] }
   };
   function ozetRolAnahtar(rol){ return rol === 'Muhasebe' ? 'muhasebe' : (rol === 'Planlama' || rol === 'Operatör' || rol === 'Kalite') ? 'uretim' : 'yonetici'; }
@@ -8034,7 +8013,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     renderOzetTrendGrafik();
     try { renderOzetVirgoBorc(); } catch(e){ renderHatasi('Virgo borcu', e); }
     try { renderOzetSevkFatura(sfv); } catch(e){ renderHatasi('Sevkiyat & fatura', e); }
-    try { renderOzetNakit13(); } catch(e){ renderHatasi('13 haftalık nakit', e); } // r437 (B2)
+    // r448: 13 haftalık nakit projeksiyonu Özet'ten kaldırıldı (Finans raporları'nda duruyor)
     try { renderOzetTakvimIsi(); } catch(e){ renderHatasi('Üretim takvimi', e); } // r438 (C6)
     renderOzetAnaliz();
     // r366: Yönetim panosu Özet'ten kaldırıldı
@@ -22855,9 +22834,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       '<div class="card '+(g.kar>=0?'good isaretli':'bad')+'"><div class="label">'+(g.kar>=0?'Kâr':'Zarar')+'</div><div class="value">'+euro(g.kar)+'</div><div class="sub">'+(g.gelir?'marj %'+fmt2(g.kar/g.gelir*100):'')+'</div></div>'+
       '<div class="card"><div class="label">KDV (hesaplanan − indirilecek)</div><div class="value">'+euro(g.satisKdv - g.alisKdv)+'</div><div class="sub">satış '+euro(g.satisKdv)+' · alış/gider '+euro(g.alisKdv)+'</div></div></div>'+
       '<div class="block"><div class="block-head"><h3>Gider kırılımı</h3></div><div class="block-body">'+(kalemSirali.length ? kalemSirali.map(function(k){ return '<div class="makine-bar-row"><div class="makine-bar-label">'+esc(k)+'</div><div class="makine-bar-track"><div class="makine-bar-fill" style="width:'+(g.gider?g.kalemler[k]/g.gider*100:0)+'%;background:var(--steel)"></div></div><div class="makine-bar-etiket">'+euro(g.kalemler[k])+'</div></div>'; }).join('') : '<div class="empty">Bu ay gider yok.</div>')+'</div></div>'+
-      // r437 (B2): eski 30 / 60 / 90 günlük € tablosu (nakitAkisi) yerine Özet'teki 13 haftalık nakit projeksiyonu (₺, hafta hafta)
+      // r437 (B2): eski 30 / 60 / 90 günlük € tablosu (nakitAkisi) yerine 13 haftalık nakit projeksiyonu (₺, hafta hafta); r448: Özet'ten kaldırıldı, burada duruyor
       (function(){ try { if (!hesaplar().length) return '<div class="block"><div class="block-head"><h3>Nakit projeksiyonu · 13 hafta</h3></div><div class="block-body"><div class="empty">Kasa &amp; Banka\'da hesap tanımlı değil.</div></div></div>';
-        var N13 = ozetNakit13(); return '<div class="block"><div class="block-head"><h3>Nakit projeksiyonu · 13 hafta '+infoIco('Kasa, banka ve POS hesaplarındaki para (₺) bugünden 13 hafta, hafta hafta. Bilinenler (açık faturalar müşterinin ödeme alışkanlığıyla, çek / senet, kredi taksitleri, ödenmemiş vergi / SGK) ve beklenenler (maaş, muhtasar, SGK, KDV, kira, son 3 ayın satış / alış örüntüsü). Hesabın tamamı: Özet › Nakit projeksiyonu › Ayrıntı.')+'</h3><div class="bh-actions"><button type="button" class="btn secondary small" data-ozetdetay="nakit13">Ayrıntı ›</button></div></div><div class="block-body">'+ozetNakit13Svg(N13, ozGrafikGenislik(byId('frIcerik'), 34))+'<div style="height:8px"></div>'+ozetNakit13Tablo(N13)+'</div></div>';
+        var N13 = ozetNakit13(); return '<div class="block"><div class="block-head"><h3>Nakit projeksiyonu · 13 hafta '+infoIco('Kasa, banka ve POS hesaplarındaki para (₺) bugünden 13 hafta, hafta hafta. Bilinenler (açık faturalar müşterinin ödeme alışkanlığıyla, çek / senet, kredi taksitleri, ödenmemiş vergi / SGK) ve beklenenler (maaş, muhtasar, SGK, KDV, kira, son 3 ayın satış / alış örüntüsü). Hesabın tamamı: Ayrıntı ›.')+'</h3><div class="bh-actions"><button type="button" class="btn secondary small" data-ozetdetay="nakit13">Ayrıntı ›</button></div></div><div class="block-body">'+ozetNakit13Svg(N13, ozGrafikGenislik(byId('frIcerik'), 34))+'<div style="height:8px"></div>'+ozetNakit13Tablo(N13)+'</div></div>';
       } catch(e){ renderHatasi('13 haftalık nakit', e); return ''; } })()+
       raporGuvenli(nakitDonusumBlokHtml) + // r439 (C3)
       '<div class="block"><div class="block-head"><h3>Kur geçmişi</h3></div><div class="block-body">'+(kurlar.length ? kurlar.map(function(k){ return '<span class="kpi-mini">'+esc(k.tarih)+': <b>₺'+fmt2(k.kur)+'</b></span>'; }).join('') : '<div class="empty">Kur güncellendikçe burada birikir (Özet > sağ üst).</div>')+'</div></div>');
@@ -33047,7 +33026,6 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     { k: 'ozetEkUst', ad: 'Uyarılar', yer: 'sag' },
     { k: 'ozetDarbogaz', ad: 'Operasyon darboğazı', yer: 'sag' },
     { k: 'ozetSevkFatura', ad: 'Sevkiyat & fatura', yer: 'tam' },
-    { k: 'ozetNakit13', ad: 'Nakit projeksiyonu (13 hafta)', yer: 'tam' }, // r437 (B2)
     { k: 'ozetAylikBlok', ad: 'Aylık üretim', yer: 'sol' },
     { k: 'ozetGunlukBlok', ad: 'Günlük / haftalık üretim', yer: 'sag' },
     { k: 'ozetTakvimIsi', ad: 'Üretim takvimi (12 hafta)', yer: 'tam' }, // r438 (C6)
