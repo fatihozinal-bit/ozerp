@@ -2475,7 +2475,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-11-r448</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-11-r449</div>
     </div>
   </nav>
   <main>
@@ -28264,9 +28264,20 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var x = kartlar.find(function(k){ return !kul[k.id] && !k.kaynak && a.belgeNo && k.not_ === 'Fatura ' + a.belgeNo && String(k.ad || '').trim() === a.ad; }) ||
         kartlar.find(function(k){ return !kul[k.id] && !k.kaynak && Math.abs((Number(k.bedel) || 0) - a.bedel) <= 1 && Math.abs(gunFarki(k.alisTarihi || '', a.tarih)) <= 30; });
       if (x){ a.kart = x; a.tahmini = true; kul[x.id] = 1; } });
-    adaylar.forEach(function(a){ if (a.kart) kartKaynak[a.kart.id] = a; });
+    // r449: Kart çok kalemli bir belgenin toplamıysa (ör. "Makinelerden aktar" ile tek kart açılan kompresör, faturada 4 kalem) belgenin
+    // eşleşmemiş yatırım kalemlerinin hepsi o karta bağlı sayılır (tahmini, toplam eşleşme): kalemlerin toplamı kartın bedeliyle ±1 ₺, tarih ±30 gün.
+    // Eskiden kalemler "kartı açılmamış" görünüyordu: Özet amortismanı aynı varlığı bir kez daha sayıyor, "Hepsine kart aç" ikinci kart açıyordu.
+    var belgeGrup = {};
+    adaylar.forEach(function(a){ if (!a.kart){ var g = a.col + '/' + a.id; (belgeGrup[g] = belgeGrup[g] || []).push(a); } });
+    kartlar.forEach(function(k){ if (kul[k.id] || k.kaynak) return;
+      var en = null;
+      Object.keys(belgeGrup).forEach(function(g){ var l = belgeGrup[g]; if (l.length < 2 || l[0].kart) return;
+        var top = muhR2(l.reduce(function(t, a){ return t + a.bedel; }, 0)), gun = Math.abs(gunFarki(k.alisTarihi || '', l[0].tarih));
+        if (Math.abs((Number(k.bedel) || 0) - top) <= 1 && gun <= 30 && (!en || gun < en.gun)) en = { l: l, gun: gun, top: top }; });
+      if (en){ kul[k.id] = 1; en.l.forEach(function(a){ a.kart = k; a.tahmini = true; a.grup = { adet: en.l.length, top: en.top }; }); } });
+    adaylar.forEach(function(a){ if (a.kart && !kartKaynak[a.kart.id]) kartKaynak[a.kart.id] = a; });
     var yetim = kartlar.filter(function(k){ if (!k.kaynak || kartKaynak[k.id]) return false; var p = k.kaynak.split('/'); return p[0] === 'alisFaturalari' || p[0] === 'giderler'; });
-    _skEs = { refs: refs, adaylar: adaylar, kartsiz: adaylar.filter(function(a){ return !a.kart; }), fark: adaylar.filter(function(a){ return a.kart && Math.abs((Number(a.kart.bedel) || 0) - a.bedel) > 1; }), yetim: yetim, kartKaynak: kartKaynak };
+    _skEs = { refs: refs, adaylar: adaylar, kartsiz: adaylar.filter(function(a){ return !a.kart; }), fark: adaylar.filter(function(a){ return a.kart && !a.grup && Math.abs((Number(a.kart.bedel) || 0) - a.bedel) > 1; }), yetim: yetim, kartKaynak: kartKaynak };
     return _skEs;
   }
   function skKartVeri(a){ return { tur: 'sabitKiymet', ad: a.ad, hesap: a.hesap, alisTarihi: a.tarih, bedel: muhR2(a.bedel), omurYil: skOmur(a.hesap), yontem: skYontem(), giderHesap: '730', makineId: '', satisTarihi: '', not_: a.tur + (a.belgeNo ? ' ' + a.belgeNo : '') + (a.cari && a.cari !== '-' ? ' · ' + a.cari : ''), kaynak: a.anahtar }; }
@@ -28371,7 +28382,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var p = muhAmortismanPlani(k), bu = p.find(function(x){ return x.yil === yil; }), son = p.filter(function(x){ return x.yil <= yil; }).pop(), baslamadi = Number(String(k.alisTarihi || '').slice(0, 4)) > yil;
       var birik = son ? son.birikmis : 0, net = baslamadi ? 0 : (son ? son.net : Number(k.bedel) || 0), cikti = k.satisTarihi && k.satisTarihi.slice(0, 4) <= String(yil);
       if (!baslamadi){ T.b += Number(k.bedel) || 0; T.y += bu ? bu.amortisman : 0; T.k += birik; T.n += cikti ? 0 : net; }
-      var a = es.kartKaynak[k.id], kaynak = a ? '<a href="#" data-skbelge="' + escAttr(a.col + '|' + a.id) + '">' + esc(a.tur + (a.belgeNo ? ' ' + a.belgeNo : '')) + '</a>' + (a.tahmini ? ' <span class="muted" title="Kartta belge bağlantısı yok; tarih ve tutardan eşleştirildi">~</span>' : '') : (/^(alisFaturalari|giderler)\//.test(k.kaynak || '') ? '<span class="neg">belge yok</span>' : '<span class="muted">' + esc(k.makineId ? 'makine kartı' : k.virgoId ? 'Hesap Defteri' : 'elle') + '</span>');
+      var a = es.kartKaynak[k.id], kaynak = a ? '<a href="#" data-skbelge="' + escAttr(a.col + '|' + a.id) + '">' + esc(a.tur + (a.belgeNo ? ' ' + a.belgeNo : '') + (a.grup ? ' (' + a.grup.adet + ' kalem)' : '')) + '</a>' + (a.tahmini ? ' <span class="muted" title="' + (a.grup ? 'Kartta belge bağlantısı yok; belgenin ' + a.grup.adet + ' yatırım kaleminin toplamıyla (₺' + muhTutar(a.grup.top) + ') eşleştirildi' : 'Kartta belge bağlantısı yok; tarih ve tutardan eşleştirildi') + '">~</span>' : '') : (/^(alisFaturalari|giderler)\//.test(k.kaynak || '') ? '<span class="neg">belge yok</span>' : '<span class="muted">' + esc(k.makineId ? 'makine kartı' : k.virgoId ? 'Hesap Defteri' : 'elle') + '</span>');
       return '<tr class="vg-tik' + (baslamadi ? ' muted' : '') + '" data-skkart="' + escAttr(k.id) + '" title="Kartı açmak için tıklayın"><td>' + esc(k.ad) + (cikti ? ' ' + badgeHtml('elden çıktı', 'iptal') : '') + '</td><td>' + esc(muhAna(k.hesap || '253')) + '</td><td>' + esc(kvTarihTR(k.alisTarihi)) + '</td><td>' + kaynak + '</td><td class="num">' + tl(Number(k.bedel) || 0) + '</td><td class="num">' + esc(k.omurYil) + ' yıl' + (k.yontem === 'Azalan bakiyeler' ? ' <span class="muted">azalan</span>' : '') + '</td><td class="num">' + tl(bu ? bu.amortisman : 0) + '</td><td class="num">' + tl(birik) + '</td><td class="num">' + tl(cikti ? 0 : net) + '</td></tr>';
     }).join('');
     return '<div class="block"><div class="block-head"><h3>Demirbaş listesi ve amortisman (' + yil + ') ' + infoIco('Bütün sabit kıymet kartları. ' + yil + ' amortismanı: o yıla düşen tutar (VUK: alındığı yıl tam yıl, kıst yok); birikmiş ve net değer ' + yil + ' sonu itibarıyla. Yıl, yukarıdaki Amortisman fişi kutusundan seçilir. Satıra tıklayınca kart açılır.') + '</h3></div><div class="block-body"><div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Kıymet</th><th>Hesap</th><th>Alış</th><th>Kaynak</th><th class="num">Bedel</th><th class="num">Ömür</th><th class="num">' + yil + ' amortismanı</th><th class="num">Birikmiş</th><th class="num">Net değer</th></tr></thead><tbody>' + satir +
@@ -29575,6 +29586,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function sabitKiymetFaturadan(f){
     if (!f || !f.id) return;
     var var_ = {}; muhSabitKiymetler().forEach(function(k){ if (k.kaynak) var_[k.kaynak] = 1; });
+    // r449: tarih / tutardan ya da belge toplamından bir karta eşleşmiş kalem de sorulmaz (fatura yeniden kaydedilince aynı varlığa ikinci kart açılmasın)
+    try { skEslestir().adaylar.forEach(function(a){ if (a.kart) var_[a.anahtar] = 1; }); } catch(e){}
     var l = skBelgeAdaylari('alisFaturalari', f).filter(function(a){ return !var_[a.anahtar]; });
     if (!l.length) return;
     onayIste(f.faturaNo + ' faturasında ' + l.length + ' kalem sabit kıymet (' + l.map(function(a){ return a.ad + ' · ₺' + muhTutar(a.bedel); }).join('; ') + '). Amortisman için kart açılsın mı? Faydalı ömür: ' + skOmurOzet(l) + ', ' + skYontem().toLocaleLowerCase('tr') + ' yöntem; sonra karttan değiştirilebilir.', 'Kartları aç', function(){ skKartlarAc(l); });

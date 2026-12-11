@@ -119,5 +119,18 @@ module.exports = {
       o[k] = { t: d.t, formul: f ? f.textContent.replace(/\\s+/g, ' ').trim() : '', satir: e.querySelectorAll('tbody tr').length,
         belge: Array.prototype.map.call(e.querySelectorAll('a[href^="#"]'), function(a){ return a.getAttribute('href'); }).filter(function(h){ return h.indexOf('/') > 0; }).length };
     });
-    return o; })()`
+    return o; })()`,
+  // r449: 4 kalemli yatırım faturası (kompresör) geçici olarak eklenir (ölçümden sonra geri konur): (a) kart yokken 4 kalem kartsız ve Özet amortismanında;
+  // (b) makine kartından tek kart açılmışken (bedel toplamdan 0,03 ₺ farklı, kaynak yok) 4 kalem o karta toplamdan eşleşir, kartsız kalmaz, Özet'te bir kez sayılır
+  'sabitKiymet.toplamEslesme': `(function(){ var eT = state.tanimKayitlari, eA = state.alisFaturalari; try {
+    state.alisFaturalari = eA.concat([{ id: 'afSk', faturaNo: 'AF-SK-1', tedarikciId: 't1', tarih: '2026-10-23', faturaTipi: 'Alış', giderTuru: 'Yatırım (makine)', paraBirimi: 'TRY', dovizKuru: 1, kur: 52.4,
+      araToplam: 2984.73, kdvOrani: 20, kdvTutar: 596.95, genelToplam: 3581.68, belgeTutar: { araToplam: 156400, kdvOrani: 20, kdvTutar: 31280, genelToplam: 187680 }, kalemli: true,
+      kalemler: [{ ad: 'Kompresör', miktar: 1, tutar: 79440 }, { ad: 'Kurutucu', miktar: 1, tutar: 29790 }, { ad: 'Hava tankı', miktar: 1, tutar: 39720 }, { ad: 'Filtre', miktar: 1, tutar: 7450 }] }]);
+    var olc = function(){ var e = skEslestir(), A = ozetAySonuAmortisman('2026-12');
+      return { kartsiz: e.kartsiz.map(function(a){ return [a.ad, a.bedel]; }), fark: e.fark.length, grup: e.adaylar.filter(function(a){ return a.grup; }).map(function(a){ return [a.ad, a.kart.id, a.grup.adet, a.grup.top]; }),
+        amort: A.l.map(function(x){ return [x.ad, x.tl]; }), amortTl: A.tl }; };
+    var kartYok = olc();
+    state.tanimKayitlari = eT.concat([{ id: 'skKomp', tur: 'sabitKiymet', ad: 'Kompresör (makineden)', hesap: '253', alisTarihi: '2026-10-23', bedel: 156400.03, omurYil: 15, yontem: 'Normal', giderHesap: '730', makineId: 'm1', satisTarihi: '', not_: 'Makineden aktarıldı' }]);
+    return { kartYok: kartYok, makineKarti: olc() };
+  } finally { state.tanimKayitlari = eT; state.alisFaturalari = eA; } })()`
 };
