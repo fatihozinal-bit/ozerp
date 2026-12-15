@@ -120,7 +120,7 @@ module.exports = {
         belge: Array.prototype.map.call(e.querySelectorAll('a[href^="#"]'), function(a){ return a.getAttribute('href'); }).filter(function(h){ return h.indexOf('/') > 0; }).length };
     });
     return o; })()`,
-  // r449: 4 kalemli yatırım faturası (kompresör) geçici olarak eklenir (ölçümden sonra geri konur): (a) kart yokken 4 kalem kartsız ve Özet amortismanında;
+  // r450: 4 kalemli yatırım faturası (kompresör) geçici olarak eklenir (ölçümden sonra geri konur): (a) kart yokken 4 kalem kartsız ve Özet amortismanında;
   // (b) makine kartından tek kart açılmışken (bedel toplamdan 0,03 ₺ farklı, kaynak yok) 4 kalem o karta toplamdan eşleşir, kartsız kalmaz, Özet'te bir kez sayılır
   'sabitKiymet.toplamEslesme': `(function(){ var eT = state.tanimKayitlari, eA = state.alisFaturalari; try {
     state.alisFaturalari = eA.concat([{ id: 'afSk', faturaNo: 'AF-SK-1', tedarikciId: 't1', tarih: '2026-10-23', faturaTipi: 'Alış', giderTuru: 'Yatırım (makine)', paraBirimi: 'TRY', dovizKuru: 1, kur: 52.4,

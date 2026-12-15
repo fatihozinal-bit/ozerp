@@ -271,7 +271,7 @@
   .oz-mini-ad { font-size: 9.5px; color: var(--ink-soft); white-space: nowrap; }
   .card .sub .oz-alt-not { margin-top: 2px; }
   .card .sub .oz-kirilim[data-ozetdetay] { cursor: pointer; }
-  .card .sub .oz-kirilim-son { border-top: 1px solid var(--border); margin-top: 2px; padding-top: 2px; color: var(--ink); font-weight: 600; } /* r450: Ay sonu tahmini › elde kalan */
+  .card .sub .oz-kirilim-son { border-top: 1px solid var(--border); margin-top: 2px; padding-top: 2px; color: var(--ink); font-weight: 600; } /* r451: Ay sonu tahmini › elde kalan */
   .oz-grafik { display: block; max-width: 100%; height: auto; } /* genişlik çizimde kabın genişliğinden (yazılar gerçek boyutta) */
   .oz-lejant i.oz-lej-kesik { background: none; width: 14px; height: 0; border-top: 2px dashed; border-radius: 0; vertical-align: 3px; }
   .oz-nakit-ozet { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; margin-bottom: 8px; }
@@ -873,7 +873,7 @@
   .card.tiklanir:hover .kart-ok { color:var(--accent); }
   /* r360: Özet kartlarının ayrıntı penceresi: geniş, okunaklı tablo; yazı sütunları solda, rakamlar sağda tek satır; açıklama altta kapalı */
   .oz-detay .tablewrap { max-height: min(calc(90vh - 230px), 680px); overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
-  .oz-detay .tablewrap.oz-akis { max-height: none; } /* r450: Ay sonu tahmini aşama aşama tablosu tam boy */
+  .oz-detay .tablewrap.oz-akis { max-height: none; } /* r451: Ay sonu tahmini aşama aşama tablosu tam boy */
   .oz-detay table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   .oz-detay th { position: sticky; top: 0; z-index: 1; background: var(--surface-alt); text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-soft); padding: 9px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   .oz-detay td { padding: 9px 14px; border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.45; }
@@ -2477,7 +2477,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-12-r450</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r451</div>
     </div>
   </nav>
   <main>
@@ -3260,6 +3260,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
 
   function fmt(n){ n = Number(n)||0; return n.toLocaleString('tr-TR', {maximumFractionDigits:0}); }
   function fmt2(n){ n = Number(n)||0; return n.toLocaleString('tr-TR', {maximumFractionDigits:2}); }
+  // r449 (kullanıcı isteği: "mesai saatlerini 9,83 değil 9:45 gibi göster"): ondalık saat → saat:dakika (9,75 → 9:45; 9,83 → 9:50).
+  // Hesaplar ondalık saatle sürer; yalnız gösterim. En yakın dakikaya yuvarlanır (kayıtlı 2 haneli saat de doğru dakikaya döner).
+  function saatDk(h){ h = Number(h) || 0; var dk = Math.round(Math.abs(h) * 60); return (h < 0 && dk ? '−' : '') + Math.floor(dk / 60) + ':' + String(dk % 60).padStart(2, '0'); }
+  // Yazılan süreyi okur: "9:45" / "9.45" (dakika iki hane) saat:dakika; "9,75" ondalık saat → 9,75
+  function saatDkOku(v){
+    var s = String(v == null ? '' : v).trim(), m = /^(\d+)\s*(?::\s*(\d{1,2})|\.(\d{2}))$/.exec(s);
+    if (m){ var dk = Number(m[2] != null ? m[2] : m[3]); if (dk < 60) return Number(m[1]) + dk / 60; }
+    return bkSayi(s);
+  }
   // Yerel tarih: toISOString() UTC verir, Türkiye'de (UTC+3) gece 00:00–03:00 arası önceki günü döndürüyordu
   // (gece vardiyası kaydı, ayın 1'inde gece kesilen fatura önceki aya düşüyordu)
   function todayISO(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -6390,7 +6399,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   //   KDV (kâra girmez, devletin parası): satışta alınacak (bu ay kesilen + ay sonuna kadar kesilecek gelirin KDV'si; oran son 3 ayın faturalarından,
   //     tevkifatlıda müşteriden alınan kısım) − alışta ödenen (bu ay girilen + ayın kalanında beklenen giderin KDV'si) − geçen aydan devreden
   //     = devlete ödenecek (ertesi ayın 28'i) ya da sonraki aya devreden. Geri gelen = alışta ödenen KDV ve devredenin satış KDV'sinden düşülen kısmı.
-  //   Elde kalan (r450; eski adı "Kasaya etkisi", bu ayın işinden): net kâr + amortisman + gelen KDV − giden KDV − devlete ödenecek KDV. Tahsilat / ödeme
+  //   Elde kalan (r451; eski adı "Kasaya etkisi", bu ayın işinden): net kâr + amortisman + gelen KDV − giden KDV − devlete ödenecek KDV. Tahsilat / ödeme
   //     vadesi, kredi anaparası ve yatırım bu hesaba girmez (zamanlama için Finans raporları › 13 haftalık nakit).
   function ozetTahminStok(){ return ozetStokListesi().filter(function(x){ return x.st.tip === 'Mamul' && !x.fiyatYok; }); }
   function ozetAySonuAmortisman(ay){
@@ -6475,7 +6484,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var l = [sat('Gelir', R.gelir.p50, 'gelir'), sat('Gider', -R.giderTop, 'gider')];
     if (R.amort > 0.5) l.push(sat('Amortisman', -R.amort, 'amort'));
     if (Math.abs(R.vergi.p50) > 0.5) l.push(sat('Vergi', -R.vergi.p50, 'vergi'));
-    // r450 (kullanıcı isteği: "en son elde kalanı yazsın, amortismanı da eklesin"): KDV satırı KDV'den elde kalan (gelen − giden − devlete ödenecek);
+    // r451 (kullanıcı isteği: "en son elde kalanı yazsın, amortismanı da eklesin"): KDV satırı KDV'den elde kalan (gelen − giden − devlete ödenecek);
     // son satır elde kalan = net kâr + amortisman (kasadan çıkmaz) + KDV'den kalan. Hesabı ayrıntı penceresinde aşama aşama.
     var kdvT = 'Gelen KDV ' + ozTlY(K.H) + ' − giden KDV ' + ozTlY(K.I) + ' − devlete ödenecek ' + ozTlY(K.odenecek) + (K.odenecek > 0.5 ? '' : K.dev > 0.5 ? ' (geçen aydan devreden düşüldü; sonraki aya ' + ozTlY(K.devSonra) + ' devreder)' : '');
     l.push(sat('KDV\'den kalan', K.kasada, 'kdv').replace('title="Nasıl hesaplandı? Tıklayın"', 'title="' + escAttr(kdvT) + '"'));
@@ -20082,12 +20091,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         var dus = p.tl + h.kisiBasi;
         return p.kapali ? mesaj(ad, 'çalışmıyor', 'Bu kişi çalışmadığı için giderden düşen ₺' + muhTutar(dus) + ': maaş (işveren maliyeti) ₺' + muhTutar(p.tl) + (h.kisiBasi ? ' + kişi başı giderler (yemek, servis…) ₺' + muhTutar(h.kisiBasi) : '')) : satir(ad, p.tl, { alt: 1, ic: 1 }); }).join('') +
       // r322: Mesai satırı ve altında kişi kişi tutar. Tahminde kutuyla mesaiye kalanlar seçilir; İK & İzin'de saat girilmişse kutu yok, gerçekleşen saatler yazılır.
-      ((h.mesai.gercek || (h.mesai.plan && h.pers.length)) ? satir('− Mesai', h.mesai.tl, { adetBasi: 1, not: fmt2(h.mesai.saat) + ' sa' + (h.mesai.gercek ? '' : ' · ' + h.mesai.kisi + ' kişi · tahmin'), bilgi: h.mesai.gercek
-          ? fmt2(h.mesai.saat) + ' sa, İK & İzin › Aylık mesai\'den (gerçekleşen), işveren maliyetiyle.'
-          : [h.ks.cmt ? h.ks.cmt + ' cumartesi ' + fmt2(h.ks.cmtSaat) + ' sa (%' + fmt2(h.mesai.zC) + ' zamlı)' : '', h.ks.pazar ? h.ks.pazar + ' pazar ' + fmt2(h.ks.pazarSaat) + ' sa (%' + fmt2(h.mesai.zP) + ' zamlı)' : ''].filter(Boolean).join(' + ') + ' × ' + h.mesai.kisi + ' kişi (tahmin). Kutuyu kaldırınca o kişi mesaiye kalmaz. İK & İzin › Aylık mesai girilince oradan gelir.' }) +
+      ((h.mesai.gercek || (h.mesai.plan && h.pers.length)) ? satir('− Mesai', h.mesai.tl, { adetBasi: 1, not: saatDk(h.mesai.saat) + ' sa' + (h.mesai.gercek ? '' : ' · ' + h.mesai.kisi + ' kişi · tahmin'), bilgi: h.mesai.gercek
+          ? saatDk(h.mesai.saat) + ' sa, İK & İzin › Aylık mesai\'den (gerçekleşen), işveren maliyetiyle.'
+          : [h.ks.cmt ? h.ks.cmt + ' cumartesi ' + saatDk(h.ks.cmtSaat) + ' sa (%' + fmt2(h.mesai.zC) + ' zamlı)' : '', h.ks.pazar ? h.ks.pazar + ' pazar ' + saatDk(h.ks.pazarSaat) + ' sa (%' + fmt2(h.mesai.zP) + ' zamlı)' : ''].filter(Boolean).join(' + ') + ' × ' + h.mesai.kisi + ' kişi (tahmin). Kutuyu kaldırınca o kişi mesaiye kalmaz. İK & İzin › Aylık mesai girilince oradan gelir.' }) +
         h.pers.map(function(p){
           var ad = esc(p.ad) + (p.rol ? ' <span class="muted">(' + esc(p.rol) + ')</span>' : '');
-          if (h.mesai.gercek) return p.mesaiSaat > 0 ? satir(ad + ' <span class="muted">' + fmt2(p.mesaiSaat) + ' sa</span>', p.mesaiTl, { alt: 1, ic: 1 }) : mesaj(ad, 'mesai girilmedi');
+          if (h.mesai.gercek) return p.mesaiSaat > 0 ? satir(ad + ' <span class="muted">' + saatDk(p.mesaiSaat) + ' sa</span>', p.mesaiTl, { alt: 1, ic: 1 }) : mesaj(ad, 'mesai girilmedi');
           var kutu = '<label class="kp-pers' + (p.mesaide ? '' : ' kapali') + '"><input type="checkbox" data-kpmesai="' + escAttr(p.id) + '"' + (p.mesaide ? ' checked' : '') + '> ' + ad + '</label>';
           return p.mesaide ? satir(kutu, p.mesaiTl, { alt: 1, ic: 1 }) : mesaj(kutu, 'mesaiye kalmıyor');
         }).join('') : '') +
@@ -20816,7 +20825,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (x.istenCikis && x.istenCikis.slice(0, 7) === ay) n.push('işten çıkış ' + kvTarihTR(x.istenCikis));
     if (e && e.tamGun) n.push(e.tamGun + ' gün ' + [e.ucretsiz ? e.ucretsiz + ' ücretsiz izin' : '', e.rapor ? e.rapor + ' rapor' : '', e.devamsiz ? e.devamsiz + ' devamsız' : ''].filter(Boolean).join(', ') + ' düşüldü');
     if (e && e.saat) n.push(fmt2(e.saat) + ' sa eksik saat düşüldü');
-    if (x.mesaiSaat) n.push(fmt2(x.mesaiSaat) + ' sa mesai (' + MESAI_TURLERI.filter(function(t){ return Number(x.mesaiDetay[t.k]) > 0; }).map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' ' + fmt2(x.mesaiDetay[t.k]) + ' sa %' + fmt2(mesaiZam(t)); }).join(', ') + ' zamlı)');
+    if (x.mesaiSaat) n.push(saatDk(x.mesaiSaat) + ' sa mesai (' + MESAI_TURLERI.filter(function(t){ return Number(x.mesaiDetay[t.k]) > 0; }).map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' ' + saatDk(x.mesaiDetay[t.k]) + ' sa %' + fmt2(mesaiZam(t)); }).join(', ') + ' zamlı)');
     if (!matrahsiz) n.push('GV matrahı yıl başından ' + onayTl(x.kumOnce) + (x.kumBordro ? ' (önceki onaylı bordrolardan)' : ' (önceki aylar aynı hesapla)'));
     return n.join(' · ');
   }
@@ -21065,7 +21074,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     kumOnce: 0, kumElle: false, kumBilgi: null, kaynak: 'net', elle: {}, avans: 0, dahil: true, not: '', istGV: 0, istDV: 0, tesT: 0, destekT: 0 }, o || {}); }
   function bkIstisnaAy(p, ay){ return p ? KV_MODEL.istisnaAy(ay, p.iseGiris, p.istenCikis) : Number(ay.slice(5, 7)); }
   function bkMesaiNotu(x){ // İK & İzin › Mesai'den gelen saatler (türüne göre zamlı)
-    return x.mesaiSaat ? 'mesai İK\'dan: ' + MESAI_TURLERI.filter(function(t){ return Number((x.mesaiDetay || {})[t.k]) > 0; }).map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' ' + fmt2(x.mesaiDetay[t.k]) + ' sa %' + fmt2(mesaiZam(t)); }).join(', ') + ' zamlı' : '';
+    return x.mesaiSaat ? 'mesai İK\'dan: ' + MESAI_TURLERI.filter(function(t){ return Number((x.mesaiDetay || {})[t.k]) > 0; }).map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' ' + saatDk(x.mesaiDetay[t.k]) + ' sa %' + fmt2(mesaiZam(t)); }).join(', ') + ' zamlı' : '';
   }
   // Yeni bordro: program hesabı (bordroOtoHesap) + kartında net maaşı olmayan / bütün günleri ücretsiz olan personel boş satır
   function bkSatirlarYeni(ay, h, C){
@@ -21144,10 +21153,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           isvBrut: s.isvBrut, indirim: s.indirim, isvSgk: muhR2(s.isvBrut - s.indirim), destek: 0 };
         ['brut', 'sgkIsci', 'issizIsci', 'matrah', 'gv', 'dv', 'isvIssiz', 'maliyet', 'sgkToplam'].forEach(function(k){ o[k] = s[k]; }); return o; }) }, bkDagilim(l));
   }
-  function bkDeger(s, k){ return k === 'gun' || k === 'mesaiSaat' ? fmt2(s[k]) : k === 'odenen' ? muhTutar(s.kalan) : muhTutar(s[k]); }
+  function bkDeger(s, k){ return k === 'mesaiSaat' ? saatDk(s[k]) : k === 'gun' ? fmt2(s[k]) : k === 'odenen' ? muhTutar(s.kalan) : muhTutar(s[k]); }
   function bkElleMi(s, k){ return !!(s.elle && s.elle[k]) || (k === 'kumOnce' && !!s.kumElle) || (k === 'mesaiNet' && !!s.mesaiElle && s.mesaiSaat > 0); }
   function bkIpucu(c){
-    if (c[0] === 'mesaiSaat'){ var z = bkMesaiZam(); return 'Fazla mesai saati. Tutar = aylık net ÷ 225 × ' + fmt2(1 + z / 100) + ' × saat (%' + fmt2(z) + ' zam: İK & İzin › Mesai, "Diğer fazla mesai").'; }
+    if (c[0] === 'mesaiSaat'){ var z = bkMesaiZam(); return 'Fazla mesai süresi, saat:dakika (ör. 9:45; 9,75 yazılırsa da 9:45 olur). Tutar = aylık net ÷ 225 × ' + fmt2(1 + z / 100) + ' × saat (%' + fmt2(z) + ' zam: İK & İzin › Mesai, "Diğer fazla mesai").'; }
     return c[2] || c[1];
   }
   function bkNot(s){
@@ -21196,7 +21205,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     function satirHtml(s, i){
       var hucre = function(c){
         var k = c[0]; if (c[3] === 'oku') return '<span class="bk-oku" data-bkoku="' + k + '" title="' + escAttr(c[2]) + '">' + esc(bkDeger(s, k)) + '</span>';
-        return '<input type="text" inputmode="decimal" autocomplete="off" class="bk-inp' + (k === 'gun' ? ' bk-gun' : k === 'mesaiSaat' ? ' bk-saat' : '') + (bkElleMi(s, k) ? ' bk-elle' : '') + '" data-bki="' + i + '" data-bkk="' + k + '" value="' + escAttr(bkDeger(s, k)) + '" title="' + escAttr(bkIpucu(c)) + '" aria-label="' + escAttr((s.ad || 'Kişi') + ': ' + c[1]) + '">';
+        return '<input type="text" inputmode="' + (k === 'mesaiSaat' ? 'text' : 'decimal') + '" autocomplete="off" class="bk-inp' + (k === 'gun' ? ' bk-gun' : k === 'mesaiSaat' ? ' bk-saat' : '') + (bkElleMi(s, k) ? ' bk-elle' : '') + '" data-bki="' + i + '" data-bkk="' + k + '" value="' + escAttr(bkDeger(s, k)) + '" title="' + escAttr(bkIpucu(c)) + '" aria-label="' + escAttr((s.ad || 'Kişi') + ': ' + c[1]) + '">';
       };
       var ad = s.personelId ? '<b>' + esc(s.ad) + '</b>' + (s.rol ? ' <span class="muted">' + esc(s.rol) + '</span>' : '') : '<input type="text" class="bk-ad" data-bki="' + i + '" data-bkk="ad" value="' + escAttr(s.ad) + '" placeholder="Ad soyad">';
       return '<tr data-bksatir="' + i + '"' + (s.dahil ? '' : ' class="bk-haric"') + '><td><label class="bk-dahil"><input type="checkbox" data-bki="' + i + '" data-bkk="dahil"' + (s.dahil ? ' checked' : '') + ' title="Bu ayın bordrosunda"><span>' + ad + '</span></label>' +
@@ -21234,7 +21243,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (oz) oz.innerHTML = '<span><b>' + l.length + '</b> kişi</span><span>Çalışanlara net <b>₺' + muhTutar(T.net) + '</b>' + (av ? ' (avans düşülünce ₺' + muhTutar(T.kalan) + ')' : '') + '</span><span>SGK\'ya <b>₺' + muhTutar(T.sgkToplam) + '</b></span><span>Vergi dairesine (muhtasar, ücret) <b>₺' + muhTutar(T.gv + T.dv) + '</b></span><span>Şirkete maliyeti <b>₺' + muhTutar(T.maliyet) + '</b></span>';
       if (tf) tf.innerHTML = '<td>Toplam</td>' + BK_SUTUN.map(function(c){
         var k = c[0]; if (k === 'gun' || k === 'kumOnce') return '<td></td>';
-        if (k === 'mesaiSaat') return '<td class="num">' + (T.mesaiSaat > 0 ? fmt2(T.mesaiSaat) + ' sa' : '') + '</td>';
+        if (k === 'mesaiSaat') return '<td class="num">' + (T.mesaiSaat > 0 ? saatDk(T.mesaiSaat) + ' sa' : '') + '</td>';
         return '<td class="num">₺' + muhTutar(T[k === 'odenen' ? 'kalan' : k]) + '</td>';
       }).join('') + '<td class="num">₺' + muhTutar(T.maliyet) + '</td>';
       var si = el.querySelector('[data-bk="sgk"]'); if (si){ si.classList.toggle('bk-elle', sgkHedef != null); if (si !== document.activeElement) si.value = muhTutar(sgkHedef != null ? sgkHedef : T.sgkToplam); }
@@ -21253,7 +21262,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var v = Math.max(0, bkSayi(raw));
       if (k === 'gun'){ s.gun = Math.min(30, v); if (!s.maasElle && s.netMaas > 0 && s.kaynak !== 'brut') s.maas = muhR2(s.netMaas * s.gun / 30); bkKumYenile(s, C); bkYenidenHesapla(s, C); }
       else if (k === 'maas' || k === 'prim'){ s[k] = v; if (k === 'maas') s.maasElle = true; bkKumYenile(s, C); bkNettenHesapla(s, C); }
-      else if (k === 'mesaiSaat'){ s.mesaiSaat = v; s.mesaiNot = ''; var a = bkAylik(s); if (a > 0 || !v){ s.mesaiNet = muhR2(a / 225 * (1 + bkMesaiZam() / 100) * v); s.mesaiElle = false; } bkNettenHesapla(s, C); }
+      else if (k === 'mesaiSaat'){ v = Math.max(0, saatDkOku(raw)); s.mesaiSaat = v; s.mesaiNot = ''; var a = bkAylik(s); if (a > 0 || !v){ s.mesaiNet = muhR2(a / 225 * (1 + bkMesaiZam() / 100) * v); s.mesaiElle = false; } bkNettenHesapla(s, C); }
       else if (k === 'mesaiNet'){ s.mesaiNet = v; s.mesaiNot = ''; s.mesaiElle = true; bkNettenHesapla(s, C); }
       else if (k === 'brut'){ s.brut = v; bkBruttenHesapla(s, C); if (!s.kumElle && s.personelId && !(s.netMaas > 0)){ bkKumYenile(s, C); bkBruttenHesapla(s, C); } }
       else if (k === 'kumOnce'){ s.kumOnce = v; s.kumElle = true; bkYenidenHesapla(s, C); }
@@ -21769,10 +21778,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (!(personelNetTL(p) > 0)) return '<tr><td>' + esc(p.ad) + '</td><td colspan="5" class="muted">net maaş girilmemiş</td></tr>';
       var x = ikMaasKisi(p, ay, P, MH), e = x.r.eksik; T.hak += x.odenecek; T.avans += x.avans; T.mesai += x.m ? x.m.toplamSaat : 0;
       return '<tr><td>' + esc(p.ad) + '</td><td class="num">' + fmt2(x.r.oran * 30) + '</td><td>' + (e && (e.tamGun || e.saat) ? '<span class="neg">' + esc(eksikDetayMetni(e)) + '</span>' : '<span class="muted">-</span>') + '</td>' +
-        '<td class="num">' + (x.m && x.m.toplamSaat ? fmt2(x.m.toplamSaat) : '-') + '</td><td class="num">' + (x.avans ? byTl(x.avans) : '-') + '</td><td class="num"><b>' + byTl(x.odenecek) + '</b></td></tr>';
+        '<td class="num">' + (x.m && x.m.toplamSaat ? saatDk(x.m.toplamSaat) : '-') + '</td><td class="num">' + (x.avans ? byTl(x.avans) : '-') + '</td><td class="num"><b>' + byTl(x.odenecek) + '</b></td></tr>';
     }).join('');
     var tablo = '<div class="by-kisi-wrap"><table class="by-tablo by-kisi"><thead><tr><th>Personel</th><th class="num">Gün</th><th>Eksik gün / saat</th><th class="num">Mesai (sa)</th><th class="num">Avans</th><th class="num">Hak edilen net</th></tr></thead><tbody>' + satir +
-      '<tr class="by-top"><td>Toplam · ' + kisiler.length + ' kişi</td><td></td><td></td><td class="num">' + (T.mesai ? fmt2(T.mesai) : '-') + '</td><td class="num">' + (T.avans ? byTl(T.avans) : '-') + '</td><td class="num">' + byTl(T.hak) + '</td></tr></tbody></table></div>';
+      '<tr class="by-top"><td>Toplam · ' + kisiler.length + ' kişi</td><td></td><td></td><td class="num">' + (T.mesai ? saatDk(T.mesai) : '-') + '</td><td class="num">' + (T.avans ? byTl(T.avans) : '-') + '</td><td class="num">' + byTl(T.hak) + '</td></tr></tbody></table></div>';
     var K = [];
     if (PT.giren.length) K.push(byKontrol('bilgi', 'İşe giren: ' + esc(PT.giren.join(', ')) + '. SGK işe giriş bildirgesi işe başlamadan önce verilmiş olmalı; müşavire teyit ettirin.'));
     if (PT.cikan.length) K.push(byKontrol('bilgi', 'İşten ayrılan: ' + esc(PT.cikan.join(', ')) + '. Çıkış bildirgesi 10 gün içinde; kıdem / ihbar / kalan izin ücreti bordroya girer.'));
@@ -21792,7 +21801,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
     var durum = !b ? (ay < bu ? { c: todayISO() > son ? 'uyari' : 'bekliyor', y: 'Bordro bekleniyor' } : { c: 'bekliyor', y: 'Ay sürüyor' }) : byDurum(K, 0, true, son);
     return { k: 'bordro', tek: true, baslik: 'Bordro — müşavire gidecek bilgiler', donem: muhAyAdi(ay), durum: durum, tablo: tablo, kontrol: K,
-      ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Çalışan', kisiler.length + ' kişi'), T.mesai ? byOzetParca('Mesai', fmt2(T.mesai) + ' sa') : '', T.avans ? byOzetParca('Avans', byTl(T.avans)) : '', byOzetParca('Hak edilen net', byTl(T.hak))],
+      ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Çalışan', kisiler.length + ' kişi'), T.mesai ? byOzetParca('Mesai', saatDk(T.mesai) + ' sa') : '', T.avans ? byOzetParca('Avans', byTl(T.avans)) : '', byOzetParca('Hak edilen net', byTl(T.hak))],
       nasil: ['Ay bitince müşavire tablodakileri iletin: çalışanlar, işe giriş / çıkış tarihleri, gelmediği günler ve nedeni (rapor, ücretsiz izin, devamsızlık; raporların kendisi), fazla mesai saatleri, verilen avanslar, varsa prim / ikramiye.',
         'Program bordroyu ayın son 3 gününden itibaren kişi kişi hesaplar ve <b>Özet › Onayınızı bekleyen işler</b>\'de sunar (bu kartta da düğmesi çıkar); onaylayınca Bordro Özeti\'ne işlenir. Müşavirin icmali farklı çıkarsa Bordro Özeti\'nde düzeltin ya da icmali kendiniz girin.',
         'Net maaşları ödeyince <b>Net maaş ödemesini onayla</b> (ya da Bordro Özeti › Maaşı öde). Maaş ödeme günü Tanımlar\'da (varsayılan ayın 5\'i).'],
@@ -23694,7 +23703,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           (function(){ var elle = puantajEksikElleMi(k), gi = k.giris||'08:00', ci = k.cikis||'18:00'; // r424: saatlerden; elle yazılan geçer
             return '<td><input type="number" step="0.25" min="0" max="7.5" data-gpf="eksikSaat" data-elle="'+(elle?'1':'')+'" value="'+escAttr(k.id ? puantajEksikEtkin(k) : puantajEksikSaatOneri(gi, ci))+'" aria-label="'+escAttr(p.ad+' kesinti saat')+'"><div class="muted" data-gpgec style="font-size:11px">'+esc(puantajKesintiYazi(gi, ci, elle))+'</div></td>'; })()+
           '<td style="white-space:nowrap">'+(function(){ var ml = (mesaiKayitHarita()[tarih.slice(0, 7)+'|'+p.id] || []).filter(function(m){ return m.tarih === tarih; });
-            return ml.length ? ml.map(function(m){ return (mesaiAralik(m) ? esc(m.bas+'–'+m.bit)+' <span class="muted">(' : '<span class="muted">saat girilmemiş (')+fmt2(mesaiSaati(m))+' sa)</span>'; }).join('<br>') : (Number(k.fazlaMesai) && !k.mesaiAktarildi ? '<span class="muted" title="Eski usulle sayı olarak girilmiş">'+fmt2(k.fazlaMesai)+' sa</span>' : '<span class="muted">-</span>'); })()+'</td><td><input type="text" data-gpf="not_" value="'+escAttr(k.not_||'')+'"></td></tr>';
+            return ml.length ? ml.map(function(m){ return (mesaiAralik(m) ? esc(m.bas+'–'+m.bit)+' <span class="muted">(' : '<span class="muted">saat girilmemiş (')+saatDk(mesaiSaati(m))+' sa)</span>'; }).join('<br>') : (Number(k.fazlaMesai) && !k.mesaiAktarildi ? '<span class="muted" title="Eski usulle sayı olarak girilmiş">'+saatDk(k.fazlaMesai)+' sa</span>' : '<span class="muted">-</span>'); })()+'</td><td><input type="text" data-gpf="not_" value="'+escAttr(k.not_||'')+'"></td></tr>';
       }).join('')+'</tbody></table></div>';
   }
   // ---------- Yıllık izin hakkı (İş Kanunu md. 53, 56) ----------
@@ -23898,7 +23907,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       // _ptFormElle: true kutuya yazıldı, false saat değişti (kutu saatlerden), null dokunulmadı (kaydın önceki hâli)
       return puantajEksikAyarla(v, _ptFormElle === null ? !!(item && puantajEksikElleMi(item)) : _ptFormElle);
     },
-    rowFn: function(p){ return { title: esc(p.tarih)+' · '+esc(personelAdi(p.personelId))+' · '+esc(p.durum), sub: (p.durum==='Çalıştı'?esc(p.giris||'')+'–'+esc(p.cikis||''):'')+(p.durum==='Çalıştı'&&puantajEksikEtkin(p)>0?' · <span class="neg">−'+fmt2(puantajEksikEtkin(p))+' sa kesinti</span>':'')+(Number(p.fazlaMesai)?' · FM '+fmt2(p.fazlaMesai)+' sa':'')+(p.not_?' · '+esc(p.not_):'') }; }
+    rowFn: function(p){ return { title: esc(p.tarih)+' · '+esc(personelAdi(p.personelId))+' · '+esc(p.durum), sub: (p.durum==='Çalıştı'?esc(p.giris||'')+'–'+esc(p.cikis||''):'')+(p.durum==='Çalıştı'&&puantajEksikEtkin(p)>0?' · <span class="neg">−'+fmt2(puantajEksikEtkin(p))+' sa kesinti</span>':'')+(Number(p.fazlaMesai)?' · FM '+saatDk(p.fazlaMesai)+' sa':'')+(p.not_?' · '+esc(p.not_):'') }; }
   };
   // r319: Puantaj yalnız gelinmeyen günlerle girilir. Kaydı olmayan iş günü çalışıldı sayılır (personelEksikHarita da böyle hesaplar).
   // Takvim kutusu Devamsız → Raporlu → İzinli → boş döner; metin kutusu Devamsız günleri yazar. İş günü dışı ve kadro dışı günler seçilemez.
@@ -24097,7 +24106,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       .catch(function(e){ _mesaiAktarSuruyor = false; P.yeni.forEach(function(y){ delete _mesaiAktarilan[y.id]; }); P.ay.forEach(function(k){ delete _mesaiAktarilan['a:' + k.id]; }); P.gun.forEach(function(x){ delete _mesaiAktarilan['g:' + x.id]; });
         toast('Eski mesailer aktarılamadı: ' + dbErrMsg(e), true); });
   }
-  function mesaiDetayMetni(m){ return MESAI_TURLERI.filter(function(t){ return m.saat[t.k] > 0; }).map(function(t){ return fmt2(m.saat[t.k]) + ' sa ' + t.ad.toLocaleLowerCase('tr'); }).join(', '); }
+  function mesaiDetayMetni(m){ return MESAI_TURLERI.filter(function(t){ return m.saat[t.k] > 0; }).map(function(t){ return saatDk(m.saat[t.k]) + ' sa ' + t.ad.toLocaleLowerCase('tr'); }).join(', '); }
   function gyZamKaydet(inp){
     var t = MESAI_TURLERI.find(function(x){ return x.k === inp.dataset.gyzam; }), n = Number(inp.value); inp.blur(); if (!t) return;
     if (inp.value === '' || !(n >= 0)){ toast('Zam oranı 0 ya da daha büyük bir sayı olmalı.', true); inp.value = mesaiZam(t); return; }
@@ -24108,7 +24117,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v.tarih || '')) return 'Mesai gününü seçin.';
     if (mesaiDk(v.bas) == null || mesaiDk(v.bit) == null) return 'Başlangıç ve bitiş saatini yazın.';
     var sa = mesaiSure(v); if (!(sa > 0)) return 'Süre sıfır çıktı: bitiş başlangıçtan sonra olmalı, mola süreden kısa olmalı.';
-    if (sa > 16) return 'Mesai ' + fmt2(sa) + ' saat görünüyor; saatleri kontrol edin.';
+    if (sa > 16) return 'Mesai ' + saatDk(sa) + ' saat görünüyor; saatleri kontrol edin.';
     return '';
   }
   function mesaiCakisan(v, haricId){
@@ -24119,7 +24128,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // Düzenleme formu (liste kendi tablosunda; Düzenle bu tanımla açılır)
   var MESAI_KAYIT_TANIM = {
     key: 'mesaik', collection: 'tanimKayitlari', state: 'tanimKayitlari', filtre: function(t){ return t.tur === 'mesaiKaydi'; }, listeBaslik: 'Mesai kayıtları', yeniEtiket: '+ Mesai', duzenleBaslik: 'Mesai kaydı',
-    fields: function(v){ return [ {key:'personelId', label:'Personel', type:'select', options: personelSecenek, required:true}, {key:'tarih', label:'Gün', type:'date', hint: v && v.aktarim ? 'Eski kayıttan aktarıldı: gerçek günü ve saatleri girin (süre saatlerden hesaplanır; şimdiki ' + fmt2(Number(v.saat) || 0) + ' sa)' : ''},
+    fields: function(v){ return [ {key:'personelId', label:'Personel', type:'select', options: personelSecenek, required:true}, {key:'tarih', label:'Gün', type:'date', hint: v && v.aktarim ? 'Eski kayıttan aktarıldı: gerçek günü ve saatleri girin (süre saatlerden hesaplanır; şimdiki ' + saatDk(Number(v.saat) || 0) + ' sa)' : ''},
       {key:'bas', label:'Başlangıç', type:'time'}, {key:'bit', label:'Bitiş', type:'time', hint:'Gece yarısını geçen mesaide ertesi günün saati (ör. 22:00 – 02:00)'},
       {key:'mola', label:'Mola (dk)', type:'number', para:false, hint:'Mesai içindeki yemek / dinlenme arası; süreden düşülür'},
       {key:'mesaiTur', label:'Tür', type:'select', options: [{value:'', label:'Otomatik (güne ve saate göre)'}].concat(MESAI_TURLERI.map(function(t){ return {value:t.k, label:t.ad}; }))},
@@ -24159,7 +24168,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var v = mesaiFormOku(f), h = mesaiKontrol(v), n = v.kisiler.length;
     el.innerHTML = (mesaiDk(v.bas) == null || mesaiDk(v.bit) == null) ? 'Mesai yapanları seçin; günü ve saatleri yazın.'
       : h ? '<span class="neg">' + esc(h) + '</span>'
-      : esc(kvTarihTR(v.tarih)) + ' · <b>' + fmt2(mesaiSure(v)) + ' sa</b> · ' + esc(mesaiTurYazi(v)) + (v.mesaiTur ? '' : ' <span class="muted">(otomatik)</span>') + ' · ' + (n ? n + ' kişi' : '<span class="neg">kişi seçilmedi</span>');
+      : esc(kvTarihTR(v.tarih)) + ' · <b>' + saatDk(mesaiSure(v)) + ' sa</b> · ' + esc(mesaiTurYazi(v)) + (v.mesaiTur ? '' : ' <span class="muted">(otomatik)</span>') + ' · ' + (n ? n + ' kişi' : '<span class="neg">kişi seçilmedi</span>');
   }
   function mesaiEkle(f){
     if (!izinVar('ekle')){ toast(izinYokMesaji('ekle'), true); return; }
@@ -24170,7 +24179,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (cak.length){ toast(cak.map(personelAdi).join(', ') + ': ' + kvTarihTR(v.tarih) + ' gününde bu saatlerle çakışan mesai var.', true); return; }
     var sa = muhR2(mesaiSure(v));
     Promise.all(kisiler.map(function(pid){ return kayitEkle('tanimKayitlari', Object.assign({ tur: 'mesaiKaydi', personelId: pid, saat: sa }, v)); }))
-      .then(function(){ toast('✓ ' + kisiler.length + ' kişiye ' + kvTarihTR(v.tarih) + ' ' + v.bas + '–' + v.bit + ' (' + fmt2(sa) + ' sa) mesai eklendi');
+      .then(function(){ toast('✓ ' + kisiler.length + ' kişiye ' + kvTarihTR(v.tarih) + ' ' + v.bas + '–' + v.bit + ' (' + saatDk(sa) + ' sa) mesai eklendi');
         ['bas', 'bit', 'not_'].forEach(function(k){ var i = f.querySelector('[data-mkf="' + k + '"]'); if (i) i.value = ''; }); mesaiOnizle(f); })
       .catch(function(e){ toast('Kaydedilemedi: ' + dbErrMsg(e), true); });
   }
@@ -24194,7 +24203,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var ekId = Object.keys(_mesaiAktarilan).filter(function(id){ return _mesaiAktarilan[id] === ay && !gunId[id]; }); // bu oturumda aktarılan, listeye henüz gelmemiş
     if (!P.gun.length && !P.aylik.length && !P.sayi.length && !ekId.length){ toast(muhAyAdi(ay) + ' ayında silinecek mesai yok.'); return; }
     var kisi = {}; P.gun.concat(P.aylik).concat(P.sayi).forEach(function(k){ if (k.personelId) kisi[k.personelId] = 1; });
-    confirmSil(muhAyAdi(ay) + ' ayının bütün mesaisi silinsin mi? Toplam ' + fmt2(top) + ' saat, ' + Object.keys(kisi).length + ' kişi:\n' +
+    confirmSil(muhAyAdi(ay) + ' ayının bütün mesaisi silinsin mi? Toplam ' + saatDk(top) + ' saat, ' + Object.keys(kisi).length + ' kişi:\n' +
       (P.gun.length ? '• ' + P.gun.length + ' gün gün mesai kaydı\n' : '') + (P.aylik.length ? '• ' + P.aylik.length + ' kişinin eski aylık toplamı\n' : '') +
       (P.sayi.length ? '• Günlük ayrıntıdaki ' + P.sayi.length + ' fazla mesai sayısı sıfırlanır (puantaj kaydı kalır)\n' : '') +
       'Silinen kayıtlar 30 gün İşlem Geçmişi › Silinenler\'de durur, oradan geri alınabilir. Sonra mesaileri gün gün yeniden girersiniz.', function(){
@@ -24222,7 +24231,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         var ar = mesaiAralik(k), gunYok = k.aktarim === 'aylik';
         return '<tr><td class="mk-gun">' + (gunYok ? '<span class="muted" title="Eski aylık toplamdan aktarıldı; günü bilinmiyor">gün girilmemiş</span>' : esc(kvTarihTR(k.tarih)) + ' <span class="muted">' + esc(GUN[new Date(k.tarih + 'T12:00:00').getDay()] || '') + (tatil ? ' · ' + esc(tatil) : '') + '</span>') + '</td>' +
           '<td>' + esc(personelAdi(k.personelId) || '—') + '</td><td class="mk-gun">' + (ar ? esc(k.bas + ' – ' + k.bit) + (ar.e > 1440 ? ' <span class="muted">(ertesi gün)</span>' : '') : '<span class="muted" title="Eski kayıttan aktarıldı; Düzenle\'den saatleri girebilirsiniz">saat girilmemiş</span>') + '</td>' +
-          '<td class="num">' + (Number(k.mola) ? fmt(k.mola) + ' dk' : '-') + '</td><td class="num"><b>' + fmt2(mesaiSaati(k)) + ' sa</b></td>' +
+          '<td class="num">' + (Number(k.mola) ? fmt(k.mola) + ' dk' : '-') + '</td><td class="num"><b>' + saatDk(mesaiSaati(k)) + ' sa</b></td>' +
           '<td>' + esc(mesaiTurYazi(k)) + (k.mesaiTur ? '' : ' <span class="muted">otomatik</span>') + '</td><td>' + esc(k.not_ || '') + '</td>' +
           (duz || sil ? '<td style="white-space:nowrap">' + (duz ? '<button type="button" class="btn secondary small" data-mkduz="' + escAttr(k.id) + '">Düzenle</button> ' : '') + (sil ? '<button type="button" class="btn secondary small" data-mksil="' + escAttr(k.id) + '" aria-label="Sil">Sil</button>' : '') + '</td>' : '') + '</tr>'; }).join('') +
       '</tbody></table></div>';
@@ -24235,16 +24244,16 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var m = personelAyMesai(p, ay, MH), ys = toplamla(yilAy, function(x){ return personelAyMesai(p, x, MH).toplamSaat; });
       if (!(m.toplamSaat > 0) && !(ys > 0)) return '';
       MESAI_TURLERI.forEach(function(t){ T.saat[t.k] += m.saat[t.k]; }); T.top += m.toplamSaat; T.tutar += m.tutar;
-      return '<tr><td>' + esc(p.ad) + (m.eski ? ' <span class="muted" title="' + escAttr(fmt2(m.eskiSaat) + ' saat eski usulle (sayı olarak) girilmiş ve henüz gün gün listeye aktarılmamış; toplama dahil. Mesai eklemeye yetkisi olan biri bu sayfayı açınca kendiliğinden aktarılır.') + '">(' + fmt2(m.eskiSaat) + ' sa eski)</span>' : '') + '</td>' +
-        MESAI_TURLERI.map(function(t){ return '<td class="num">' + (m.saat[t.k] > 0 ? fmt2(m.saat[t.k]) : '<span class="muted">-</span>') + '</td>'; }).join('') +
-        '<td class="num"><b>' + (m.toplamSaat > 0 ? fmt2(m.toplamSaat) : '-') + '</b></td>' +
+      return '<tr><td>' + esc(p.ad) + (m.eski ? ' <span class="muted" title="' + escAttr(saatDk(m.eskiSaat) + ' saat eski usulle (sayı olarak) girilmiş ve henüz gün gün listeye aktarılmamış; toplama dahil. Mesai eklemeye yetkisi olan biri bu sayfayı açınca kendiliğinden aktarılır.') + '">(' + saatDk(m.eskiSaat) + ' sa eski)</span>' : '') + '</td>' +
+        MESAI_TURLERI.map(function(t){ return '<td class="num">' + (m.saat[t.k] > 0 ? saatDk(m.saat[t.k]) : '<span class="muted">-</span>') + '</td>'; }).join('') +
+        '<td class="num"><b>' + (m.toplamSaat > 0 ? saatDk(m.toplamSaat) : '-') + '</b></td>' +
         '<td class="num yetki-maliyet" title="' + escAttr(personelNetTL(p) > 0 ? 'Net maaş ÷ 225 × (1 + zam %) × saat' : 'Tanımlar › Personel\'de net maaş girilmemiş') + '">' + (m.tutar ? virgoTl(m.tutar) : '-') + '</td>' +
-        '<td class="num' + (ys > MESAI_YIL_SINIR ? ' neg' : '') + '"' + (ys > MESAI_YIL_SINIR ? ' title="Yıllık 270 saat fazla çalışma sınırı aşıldı (İş Kanunu md. 41)"' : '') + '>' + fmt2(ys) + (ys > MESAI_YIL_SINIR ? ' ⚠' : '') + '</td></tr>';
+        '<td class="num' + (ys > MESAI_YIL_SINIR ? ' neg' : '') + '"' + (ys > MESAI_YIL_SINIR ? ' title="Yıllık 270 saat fazla çalışma sınırı aşıldı (İş Kanunu md. 41)"' : '') + '>' + saatDk(ys) + (ys > MESAI_YIL_SINIR ? ' ⚠' : '') + '</td></tr>';
     }).join('');
     return '<div class="tablewrap"><table class="edit-tablo"><thead><tr><th>Personel</th>' + MESAI_TURLERI.map(function(t){ return '<th class="num">' + esc(t.ad) + ' (sa)</th>'; }).join('') + '<th class="num">Toplam (sa)</th><th class="num yetki-maliyet">Mesai ücreti (net)</th><th class="num">' + yil + ' toplamı (sa)</th></tr></thead><tbody>' +
       '<tr class="kv-alt"><td>Zam oranı (%)</td>' + MESAI_TURLERI.map(function(t){ return '<td><input type="number" min="0" step="1" style="width:80px" data-gyzam="' + t.k + '" value="' + mesaiZam(t) + '" aria-label="' + escAttr(t.ad + ' zam oranı') + '"></td>'; }).join('') + '<td></td><td class="yetki-maliyet"></td><td></td></tr>' +
       (satir || '<tr><td colspan="' + (MESAI_TURLERI.length + 4) + '" class="muted">' + esc(muhAyAdi(ay)) + ' ayında mesai yok.</td></tr>') +
-      (satir ? '<tr class="kv-alt"><td><b>Toplam</b></td>' + MESAI_TURLERI.map(function(t){ return '<td class="num"><b>' + (T.saat[t.k] > 0 ? fmt2(T.saat[t.k]) : '-') + '</b></td>'; }).join('') + '<td class="num"><b>' + fmt2(T.top) + '</b></td><td class="num yetki-maliyet"><b>' + (T.tutar ? virgoTl(T.tutar) : '-') + '</b></td><td></td></tr>' : '') +
+      (satir ? '<tr class="kv-alt"><td><b>Toplam</b></td>' + MESAI_TURLERI.map(function(t){ return '<td class="num"><b>' + (T.saat[t.k] > 0 ? saatDk(T.saat[t.k]) : '-') + '</b></td>'; }).join('') + '<td class="num"><b>' + saatDk(T.top) + '</b></td><td class="num yetki-maliyet"><b>' + (T.tutar ? virgoTl(T.tutar) : '-') + '</b></td><td></td></tr>' : '') +
       '</tbody></table></div>';
   }
   // r409 (kullanıcı isteği: "avans ödemelerini işlemem lazım, kalan maaşlar ona göre hesaplanmalı; mesai gibi İK'da işlenmeli"):
@@ -24420,7 +24429,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         '<td class="num">' + virgoTl(r.netAylik) + '</td>' +
         '<td' + (r.tam < 1 ? ' class="muted"' : '') + '>' + esc(calisma) + '</td>' +
         '<td class="num" title="' + escAttr(eksikDetayMetni(e) || 'Gelmediği gün / eksik saat yok') + '">' + tl(-x.kesinti, 'neg') + (e && (e.tamGun || e.saat) ? '<div class="neg" style="font-size:11px">' + esc(eksikKisaYazi(e)) + '</div>' : '') + '</td>' +
-        '<td class="num" title="' + escAttr(x.m && x.mesai ? mesaiDetayMetni(x.m) : 'Bu ay mesai girilmemiş') + '">' + tl(x.mesai, 'pos') + (x.m && x.m.toplamSaat ? '<div class="muted" style="font-size:11px">' + fmt2(x.m.toplamSaat) + ' sa</div>' : '') + '</td>' +
+        '<td class="num" title="' + escAttr(x.m && x.mesai ? mesaiDetayMetni(x.m) : 'Bu ay mesai girilmemiş') + '">' + tl(x.mesai, 'pos') + (x.m && x.m.toplamSaat ? '<div class="muted" style="font-size:11px">' + saatDk(x.m.toplamSaat) + ' sa</div>' : '') + '</td>' +
         '<td class="num" title="' + escAttr('Net maaş' + (kesTitle ? ' − ' + kesTitle : '') + (x.mesai ? ' + mesai' : '')) + '">' + virgoTl(x.odenecek) + '</td>' +
         '<td class="num" title="' + escAttr(x.avans ? (avansHarita()[ay + '|' + p.id] || []).map(function(k){ return kvTarihTR(k.tarih) + ' ' + virgoTl(k.tutar); }).join(' · ') : 'Bu ayın maaşından düşülecek avans yok') + '">' + tl(-x.avans, 'neg') + '</td>' +
         '<td class="num"' + (x.kalan < -0.004 ? ' title="Avans hak edilen netten fazla"' : '') + '><b' + (x.kalan < -0.004 ? ' class="neg"' : '') + '>' + virgoTl(x.kalan) + '</b></td>' +
@@ -24552,7 +24561,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var ay = byId('gpAy').value || thisMonthKey(), MH = aylikMesaiHarita();
     var ozet = state.personel.map(function(p){
       var k = (state.puantaj||[]).filter(function(x){ return x.personelId === p.id && ayAnahtari(x.tarih) === ay; });
-      return '<tr><td>'+esc(p.ad)+'</td><td class="num">'+gyCalisilanGun(p, ay)+'</td><td class="num">'+fmt2(personelAyMesai(p, ay, MH).toplamSaat)+'</td>'+
+      return '<tr><td>'+esc(p.ad)+'</td><td class="num">'+gyCalisilanGun(p, ay)+'</td><td class="num">'+(function(t){ return t > 0 ? saatDk(t) : 0; })(personelAyMesai(p, ay, MH).toplamSaat)+'</td>'+
         '<td class="num">'+k.filter(function(x){ return x.durum === 'İzinli'; }).length+'</td><td class="num">'+k.filter(function(x){ return x.durum === 'Raporlu'; }).length+'</td><td class="num '+(k.some(function(x){ return x.durum === 'Devamsız'; })?'neg':'')+'">'+k.filter(function(x){ return x.durum === 'Devamsız'; }).length+'</td>'+
         (function(){ var e = personelEksikHarita(p)[ay]; return '<td class="num'+(e && e.gun ? ' neg' : '')+'" title="'+escAttr(eksikDetayMetni(e) || 'Bu ay maaştan düşülen gün yok')+'">'+(e && e.gun ? esc(eksikKisaYazi(e)) : 0)+'</td>'; })()+'</tr>';
     }).join('');
@@ -25784,7 +25793,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         f: 'KDV kâra girmez. Ay sonuna kadar kesilecek gelirin KDV\'si son 3 ayın satış faturalarındaki orandan (tevkifatlıda müşteriden alınan kısım); ayın kalanı giderin KDV\'si son 3 ayın aynı giderlerindeki orandan. Ödenecek KDV ertesi ayın 28\'ine kadar ödenir; eksiyse sonraki aya devreder.',
         git: 'kdvbeyan', gitAd: 'KDV Beyanı', git2: 'alisfatura', git2Ad: 'Alış Faturaları' };
     } else if (sk === 'kasa'){
-      // r450: "Kasaya etkisi" → "Elde kalan"; KDV tek satır yerine gelen, giden ve devlete ödenecek ayrı (ana tablodaki gibi)
+      // r451: "Kasaya etkisi" → "Elde kalan"; KDV tek satır yerine gelen, giden ve devlete ödenecek ayrı (ana tablodaki gibi)
       d = { t: 'Elde kalan', h: formul('Net kâr ' + tY(R.net.p50) + ' + amortisman ' + tY(R.amort) + ' + gelen KDV ' + tY(K.H) + ' − giden KDV ' + tY(K.I) + ' − ödenecek KDV ' + tY(K.odenecek) + ' = ' + b2(R.kasa)) +
           ozetDetayTablo(['Kalem', 'Tutar'], [ac([(R.net.p50 < -0.004 ? 'Net zarar' : 'Net kâr'), tY(R.net.p50)], 'net'), ac(['+ Amortisman geri' + mt('(kasadan çıkmaz)'), tY(R.amort)], 'amort'),
             ac(['+ Gelen KDV' + mt('(satışta müşteriden alınan)'), tY(K.H)], 'kdv'), ac(['− Giden KDV' + mt('(alışta tedarikçiye ödenen)'), tY(-K.I)], 'kdv'),
@@ -25994,7 +26003,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       // şelale, üretim yelpazesi, kalan gider, amortisman ve kasaya etkisi kapalı "Grafik ve ayrıntı" bölümünde.
       // r445: her satır, şelale çubuğu ve grafik tıklanır: o rakamın hesabını ve belgelerini gösteren sayfa açılır (ozetTahminSayfa).
       // "FAVÖK" yerine "Amortisman öncesi kâr": giderde kredi faizi de var (FAVÖK faiz öncesidir).
-      // r450 (kullanıcı isteği: "sırayla aşama aşama; giden gelen KDV, satış, üretilecek, ne oldu bitti toplasın, elde kalanı yazsın, amortismanı da eklesin"):
+      // r451 (kullanıcı isteği: "sırayla aşama aşama; giden gelen KDV, satış, üretilecek, ne oldu bitti toplasın, elde kalanı yazsın, amortismanı da eklesin"):
       // tek tablo, yukarıdan aşağı beş aşama: 1 satış (bu ay olan biten) → 2 ay sonuna kadar üretilecek = gelir → 3 gider = amortisman öncesi kâr
       // → 4 amortisman ve kurumlar vergisi = net kâr → 5 amortisman geri eklenir (kasadan çıkmaz), müşteriden gelen KDV eklenir, tedarikçiye giden KDV
       // ve devlete ödenecek KDV düşülür = elde kalan (R.kasa). Ayrı KDV tablosu ve kapalı bölümdeki "Kasaya etkisi" bu tabloya katıldı.
@@ -26040,7 +26049,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var sl = fatT ? [{ ad: 'Kesilen fatura', v: R.faturaNet, tur: 'bas', ac: 'fatura' }, { ad: 'Sevk', v: R.sevkTl, ac: 'sevk' }, { ad: 'Stok', v: R.stokTl, ac: 'stok' }] : [{ ad: 'Bugüne kadar üretim', v: R.gerceklesen, tur: 'bas', ac: 'uretim' }];
       sl = sl.concat([{ ad: 'Üretilecek', v: R.kalanUretim.p50, ac: 'uretim' }, { ad: 'Gelir', v: R.gelir.p50, tur: 'ara', ac: 'gelir' }, { ad: 'Gider', v: -R.gider, ac: 'gider' }, { ad: 'Kalan gider', v: -R.kalanGider, ac: 'kalangider' },
         { ad: 'Amortisman öncesi', v: R.favok.p50, tur: 'ara', ac: 'favok' }, { ad: 'Amortisman', v: -R.amort, ac: 'amort' }, { ad: 'Vergi', v: -R.vergi.p50, ac: 'vergi' }, { ad: N.p50 < -0.004 ? 'Net zarar' : 'Net kâr', v: N.p50, tur: 'ara', ac: 'net' },
-        // r450: şelale de tablo gibi elde kalana kadar iner
+        // r451: şelale de tablo gibi elde kalana kadar iner
         { ad: 'Amortisman geri', v: R.amort, ac: 'amort' }, { ad: 'Gelen KDV', v: K.H, ac: 'kdv' }, { ad: 'Giden KDV', v: -K.I, ac: 'kdv' }, { ad: 'Ödenecek KDV', v: -K.odenecek, ac: 'kdv' }, { ad: 'Elde kalan', v: R.kasa, tur: 'son', ac: 'kasa' }])
         .filter(function(x){ return x.tur || Math.abs(x.v) > 0.5; }).map(function(x){ x.ac = 'tahmin-' + x.ac; return x; });
       var selale = ''; try { selale = ozetSelaleSvg(sl, R.gelir.p50, ozGrafikGenislik(null), 'gelirin'); } catch(e){ renderHatasi('Ay sonu şelalesi', e); }
@@ -26052,7 +26061,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         (R.kalanGiderL.length ? h4('Ayın kalanı gider' + mt2('(son ' + R.kalanGiderAy + ' ay ortalaması)')) +
           ozetDetayTablo(['Gider', 'Tutar'], R.kalanGiderL.map(function(x){ return ac([esc(x.ad), tY2(x.tl)], 'kalangider'); }).concat(R.kalanGiderSimdiden > 0.5 ? [ac(['− Şimdiden girilen', tY2(-R.kalanGiderSimdiden)], 'kalangider')] : []), ac(['Toplam', tY2(R.kalanGider)], 'kalangider')) : '') +
         (R.amortL.length ? h4('Amortisman') + ozetDetayTablo(['Sabit kıymet', 'Bu ay'], R.amortL.map(function(x){ return ac(['<a href="#' + escAttr(x.git) + '">' + esc(x.ad) + '</a>', tY2(x.tl)], 'amort'); }), ac(['Toplam', tY2(R.amort)], 'amort')) : '') +
-        '<div class="muted" style="font-size:12px;margin-top:8px">Para ne zaman girer / çıkar: <a href="#" data-ozdetayac="nakit13">13 haftalık nakit ›</a> · <a href="#" data-ozdetayac="tahmin-kdv">Geri gelen KDV: <b>' + tY2(K.geriGelen) + '</b> ›</a></div>'; // r450: "Kasaya etkisi" üstteki tabloya (5 · Elde kalan) katıldı
+        '<div class="muted" style="font-size:12px;margin-top:8px">Para ne zaman girer / çıkar: <a href="#" data-ozdetayac="nakit13">13 haftalık nakit ›</a> · <a href="#" data-ozdetayac="tahmin-kdv">Geri gelen KDV: <b>' + tY2(K.geriGelen) + '</b> ›</a></div>'; // r451: "Kasaya etkisi" üstteki tabloya (5 · Elde kalan) katıldı
       d = { t: 'Ay sonu tahmini · ' + muhAyAdi(thisMonthKey()),
         f: 'Her satıra tıklayınca o rakamın hesabı ve belgeleri açılır. KDV hariç; kalan üretim için 2.000 denemenin ortası (medyan).<br>' +
           '<b>Gelir</b> = ' + (fatT ? 'kesilen fatura − iade + faturasız sevk + mamul stok (stok kartı fiyatıyla)' : 'bugüne kadar üretim (son 90 günde fatura yok)') + ' + ay sonuna kadar üretilecek (kalan çalışma saati × son günlerin saatlik üretimi).<br>' +
@@ -28289,7 +28298,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var x = kartlar.find(function(k){ return !kul[k.id] && !k.kaynak && a.belgeNo && k.not_ === 'Fatura ' + a.belgeNo && String(k.ad || '').trim() === a.ad; }) ||
         kartlar.find(function(k){ return !kul[k.id] && !k.kaynak && Math.abs((Number(k.bedel) || 0) - a.bedel) <= 1 && Math.abs(gunFarki(k.alisTarihi || '', a.tarih)) <= 30; });
       if (x){ a.kart = x; a.tahmini = true; kul[x.id] = 1; } });
-    // r449: Kart çok kalemli bir belgenin toplamıysa (ör. "Makinelerden aktar" ile tek kart açılan kompresör, faturada 4 kalem) belgenin
+    // r450: Kart çok kalemli bir belgenin toplamıysa (ör. "Makinelerden aktar" ile tek kart açılan kompresör, faturada 4 kalem) belgenin
     // eşleşmemiş yatırım kalemlerinin hepsi o karta bağlı sayılır (tahmini, toplam eşleşme): kalemlerin toplamı kartın bedeliyle ±1 ₺, tarih ±30 gün.
     // Eskiden kalemler "kartı açılmamış" görünüyordu: Özet amortismanı aynı varlığı bir kez daha sayıyor, "Hepsine kart aç" ikinci kart açıyordu.
     var belgeGrup = {};
@@ -29611,7 +29620,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function sabitKiymetFaturadan(f){
     if (!f || !f.id) return;
     var var_ = {}; muhSabitKiymetler().forEach(function(k){ if (k.kaynak) var_[k.kaynak] = 1; });
-    // r449: tarih / tutardan ya da belge toplamından bir karta eşleşmiş kalem de sorulmaz (fatura yeniden kaydedilince aynı varlığa ikinci kart açılmasın)
+    // r450: tarih / tutardan ya da belge toplamından bir karta eşleşmiş kalem de sorulmaz (fatura yeniden kaydedilince aynı varlığa ikinci kart açılmasın)
     try { skEslestir().adaylar.forEach(function(a){ if (a.kart) var_[a.anahtar] = 1; }); } catch(e){}
     var l = skBelgeAdaylari('alisFaturalari', f).filter(function(a){ return !var_[a.anahtar]; });
     if (!l.length) return;
