@@ -132,5 +132,23 @@ module.exports = {
     var kartYok = olc();
     state.tanimKayitlari = eT.concat([{ id: 'skKomp', tur: 'sabitKiymet', ad: 'Kompresör (makineden)', hesap: '253', alisTarihi: '2026-10-23', bedel: 156400.03, omurYil: 15, yontem: 'Normal', giderHesap: '730', makineId: 'm1', satisTarihi: '', not_: 'Makineden aktarıldı' }]);
     return { kartYok: kartYok, makineKarti: olc() };
-  } finally { state.tanimKayitlari = eT; state.alisFaturalari = eA; } })()`
+  } finally { state.tanimKayitlari = eT; state.alisFaturalari = eA; } })()`,
+  // r452 (kullanıcı: "özette uyarılarda tamamladığım şeyler hâlâ görünüyor: eylül SGK, geçici vergi, ekim muhtasar, KDV"): vergi / SGK uyarıları
+  // (vergiUyarilari + takvimUyarilari) ve Beyan rehberi kartları; kayıtlar geçici olarak değiştirilir, ölçümden sonra geri konur.
+  // isaretli: Takvim / Beyan rehberi'nde "Yapıldı" denen dönem uyarılmaz · kurus: 0,40 ₺ eksik ödeme ödendi sayılır · eksik: 5.000 ₺ eksik ödeme
+  // "Eksik ödeme" (uyarı), Yapıldı denince kalkar · yanlisDonem: Ekim KDV ödemesi Kasım'a girilmiş, Ekim'in uyarısı bunu söyler
+  'uyari.vergiYapildi': `(function(){ var eT = state.tanimKayitlari; try {
+    var uy = function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; vergiUyarilari(e); takvimUyarilari(e); return l; };
+    var kart = function(ay){ return beyanKartlari(ay).map(function(o){ return [o.k, o.durum.c, o.durum.y, o.dugme.join('').indexOf('data-byisaret') > -1]; }); };
+    var isaret = function(a){ return { id: 'tk-' + a, tur: 'takvimIsaret', anahtar: a, baslik: a, sonGun: '', yapildi: true, isaretTarihi: '2026-12-01', isaretleyen: 'Test', olusturma: '2026-12-01T09:00:00.000Z' }; };
+    var kdvEkim = function(v){ return v.tur === 'vergiOdeme' && v.kalem === 'KDV' && v.donem === '2026-10'; }, kdvDegis = function(f){ return eT.map(function(v){ return kdvEkim(v) ? Object.assign({}, v, f(v)) : v; }); };
+    var r = { once: uy(), kartOnce: { '2026-09': kart('2026-09'), '2026-10': kart('2026-10') } };
+    state.tanimKayitlari = eT.concat(['sgk:2026-09', 'muhtasar:2026-10', 'sgk:2026-10'].map(isaret));
+    r.isaretli = uy(); r.kartIsaretli = { '2026-09': kart('2026-09'), '2026-10': kart('2026-10') };
+    state.tanimKayitlari = kdvDegis(function(v){ return { tutar: v.tutar - 0.4 }; }); r.kurus = uy();
+    state.tanimKayitlari = kdvDegis(function(v){ return { tutar: v.tutar - 5000 }; }); r.eksik = uy(); r.kartEksik = kart('2026-10');
+    state.tanimKayitlari = state.tanimKayitlari.concat([isaret('kdv:2026-10')]); r.eksikIsaretli = uy(); r.kartEksikIsaretli = kart('2026-10');
+    state.tanimKayitlari = kdvDegis(function(){ return { donem: '2026-11' }; }); r.yanlisDonem = uy();
+    return r;
+  } finally { state.tanimKayitlari = eT; } })()`
 };
