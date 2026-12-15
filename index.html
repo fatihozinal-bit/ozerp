@@ -2477,7 +2477,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r454</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r455</div>
     </div>
   </nav>
   <main>
@@ -12544,8 +12544,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     isemirleri:1, projeler:1, projeGorevleri:1, lotlar:1, duruslar:1, vardiyaDevir:1, kaliteKontroller:1, ncr:1, fasonSiparisleri:1,
     satinalmaTalepleri:1, satinalmaSiparisleri:1, bakimKayitlari:1, izinler:1, isgKayitlari:1, dokumanlar:1 };
   // Tanım kayıtlarında türe göre: kredi, bordro, vergi ödemesi, virman, sabit kıymet, şüpheli alacak muhasebe fişi doğurur
-  var SILINEN_GUVENLI_TANIM = { mesaiKaydi:1, aylikMesai:1, fiyat:1, olcuAleti:1, hesap:1, teminat:1, bakimPlani:1, gorusme:1, muhHesap:1, virgo:1, virgoUretim:1, hatirlatma:1, takvimIsaret:1 };
-  var TANIM_TUR_ADI = { aylikMesai:'Aylık mesai', mesaiKaydi:'Mesai kaydı', fiyat:'Fiyat', olcuAleti:'Ölçü aleti', hesap:'Kasa / banka hesabı', maasAvansi:'Maaş avansı', kredi:'Kredi', teminat:'Teminat mektubu', bordro:'Bordro',
+  var SILINEN_GUVENLI_TANIM = { mesaiKaydi:1, aylikMesai:1, maasKesintisi:1, fiyat:1, olcuAleti:1, hesap:1, teminat:1, bakimPlani:1, gorusme:1, muhHesap:1, virgo:1, virgoUretim:1, hatirlatma:1, takvimIsaret:1 };
+  var TANIM_TUR_ADI = { aylikMesai:'Aylık mesai', mesaiKaydi:'Mesai kaydı', fiyat:'Fiyat', olcuAleti:'Ölçü aleti', hesap:'Kasa / banka hesabı', maasAvansi:'Maaş avansı', maasKesintisi:'Maaş kesintisi', kredi:'Kredi', teminat:'Teminat mektubu', bordro:'Bordro',
     vergiOdeme:'Vergi ödemesi', supheliAlacak:'Şüpheli alacak', bakimPlani:'Bakım planı', sabitKiymet:'Sabit kıymet', gorusme:'Görüşme', virman:'Virman', muhHesap:'Alt hesap', virgo:'Hesap defteri hareketi', virgoUretim:'Virgo üretim girişi', hatirlatma:'Hatırlatma', takvimIsaret:'Takvim işareti' };
   var _geriYuklenen = {}, _sonSilinenler = {}, _silinenSilindi = {}, _silinenTemizlendi = false;
   function silinenGuvenli(col, k){
@@ -17264,7 +17264,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     kurulum: function(host){ var b = host.querySelector('#bordroKisiYeni'); if (b) b.addEventListener('click', function(){ bordroKisiForm(); }); },
     ozelDuzenle: function(b){ if (!(Array.isArray(b.kisiler) && b.kisiler.length)) return false; bordroKisiForm(null, b); return true; },
     bilgi: 'Kişi kişi bordro: ayın her personeli bir satır; net maaşı yazın, brüt, SGK, gelir / damga vergisi ve işveren payı hesaplanır. Mali müşavirin bordrosunda farklı çıkan rakamı o kutuya yazarak düzeltin, sonra işleyin. Kişi kişi girilen bordroda Düzenle aynı tabloyu açar. Toplamlarla bordro: net maaş ödüyorsanız ödediğiniz üç tutarı girin: işçilere ödenen net toplam, SGK\'ya ödenen prim, muhtasar (gelir + damga vergisi); gider (şirkete maliyet) bu üçünün toplamıdır, vergiden düşülür. Ya da müşavirin gönderdiği bordro icmalindeki (toplam) rakamları girin. Gider dağılımı, ücret giderinin hangi hesaba (üretimde çalışan 720, usta / şef 730, satış 760, ofis 770) gideceğidir; personelin görevine göre önerilir. Teşvik indirimi varsa işveren payını teşvik düşülmüş hâliyle yazın.',
-    fields: function(v){ var ikAv = v && v.ay ? avansAyToplam(v.ay) : 0; return [
+    fields: function(v){ var ikAv = v && v.ay ? avansAyToplam(v.ay) : 0, ikKs = v && v.ay ? kesintiAyToplam(v.ay) : 0; return [
       {type:'section', label:'Dönem'},
       {key:'ay', label:'Bordro ayı', type:'select', options: bordroAySecenek, required:true},
       {key:'kisi', label:'Personel sayısı', type:'number', para:false},
@@ -17283,10 +17283,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       {key:'sgkIsveren', label:'SGK işveren payı (teşvik düşülmüş)', type:'number', para:false},
       {key:'issizIsveren', label:'İşsizlik işveren payı (%2)', type:'number', para:false},
       {key:'avans', label:'Avans kesintisi', type:'number', para:false, hint:'Önceden verilen maaş avansı (196) buradan kapanır' + (ikAv ? '. İK & İzin › Avans\'ta ' + muhAyAdi(v.ay) + ' maaşından düşülecek avans toplamı ₺' + muhTutar(ikAv) : '')},
-      {key:'digerKesinti', label:'Diğer kesintiler (icra, sendika)', type:'number', para:false},
+      {key:'digerKesinti', label:'Diğer kesintiler (icra, sendika, ceza…)', type:'number', para:false, hint:'Netten yapılan kesintiler (369)' + (ikKs ? '. İK & İzin › Maaş kesintisi\'nde ' + muhAyAdi(v.ay) + ' maaşından yapılacak kesinti toplamı ₺' + muhTutar(ikKs) : '')},
       {type:'section', label:'Gider dağılımı (%) — toplam 100'}
     ].concat(BORDRO_GIDER.map(function(g){ return {key: g[0], label: g[1] + ' ' + g[2], type:'number', para:false}; })).concat([{key:'aciklama', label:'Açıklama', type:'text'}]); },
-    defaults: function(){ var ay = muhAyEkle(todayISO().slice(0, 7), Number(todayISO().slice(8, 10)) <= 15 ? -1 : 0); return Object.assign({ tur:'bordro', ay: ay, kisi: (state.personel||[]).length, belgeNo:'', netOdenen:0, sgkToplam:0, muhtasar:0, brut:0, sgkIsci:0, issizIsci:0, gv:0, dv:0, sgkIsveren:0, issizIsveren:0, avans: avansAyToplam(ay), digerKesinti:0, aciklama:'' }, bordroDagilimOnerisi()); },
+    defaults: function(){ var ay = muhAyEkle(todayISO().slice(0, 7), Number(todayISO().slice(8, 10)) <= 15 ? -1 : 0); return Object.assign({ tur:'bordro', ay: ay, kisi: (state.personel||[]).length, belgeNo:'', netOdenen:0, sgkToplam:0, muhtasar:0, brut:0, sgkIsci:0, issizIsci:0, gv:0, dv:0, sgkIsveren:0, issizIsveren:0, avans: avansAyToplam(ay), digerKesinti: kesintiAyToplam(ay), aciklama:'' }, bordroDagilimOnerisi()); },
     hazirla: function(v, eski){
       if (!v.ay){ toast('Bordro ayını seçin.', true); return false; }
       if (bordrolar().some(function(b){ return b.ay === v.ay && (!eski || b.id !== eski.id); })){ toast(muhAyAdi(v.ay) + ' bordrosu zaten girilmiş; onu düzenleyin.', true); return false; }
@@ -20822,8 +20822,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var b = KV_MODEL.bordro(net * oran + mesNet, kum, KV_MODEL.istisnaAy(ay, p.iseGiris, p.istenCikis), yp, P.imalatTesvik, oran > 0 ? oran : 1), r = {};
       BORDRO_OTO_ALAN.forEach(function(k){ r[k] = muhR2(Number(b[k]) || 0); });
       r.net = muhR2(r.brut - r.sgkIsci - r.issizIsci - r.gv - r.dv);
-      r.avans = personelAyAvans(p.id, ay); r.kalan = muhR2(r.net - r.avans); // İK & İzin › Avans: bu ayın maaşından düşülecek avans (196 kapanır)
-      if (r.avans > r.net + 0.5) uyari.push(ad + ': avans (₺' + muhTutar(r.avans) + ') hak edilen netten (₺' + muhTutar(r.net) + ') fazla.');
+      r.avans = personelAyAvans(p.id, ay); // İK & İzin › Avans: bu ayın maaşından düşülecek avans (196 kapanır)
+      r.kesinti = personelAyKesinti(p.id, ay); r.kesintiNot = kesintiDetay(p.id, ay).replace(/\n/g, ' · '); // r455: İK & İzin › Maaş kesintisi (Diğer kesintiler, 369)
+      r.kalan = muhR2(r.net - r.avans - r.kesinti);
+      if (r.avans + r.kesinti > r.net + 0.5) uyari.push(ad + ': ' + (r.kesinti ? 'avans ve kesinti (₺' + muhTutar(r.avans + r.kesinti) + ')' : 'avans (₺' + muhTutar(r.avans) + ')') + ' hak edilen netten (₺' + muhTutar(r.net) + ') fazla.');
       kisiler.push(Object.assign(r, { personelId: p.id, ad: ad, rol: p.rol || '', gider: bordroGiderHesabi(p.rol), oran: oran, tam: tam, gun: muhR2(oran * 30), eksik: eh[ay] || null,
         iseGiris: p.iseGiris || '', istenCikis: p.istenCikis || '', netMaas: net, mesaiSaat: Number(mes.toplamSaat) || 0, mesaiDetay: mes.saat || {}, mesaiNet: muhR2(mesNet),
         kumOnce: muhR2(kum), kumBordro: kumBordro, girilenMaliyet: personelIsverenTL(p) || 0 }));
@@ -20831,7 +20833,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     });
     var mg = (state.giderler || []).filter(function(g){ return (g.tur === 'Maaş' || g.tur === 'SGK / vergi') && String(g.tarih || '').slice(0, 7) === ay && !virgoErpEskiMi(g); });
     if (mg.length) uyari.push('Giderler\'de bu ay ' + mg.length + ' Maaş / SGK kaydı var (₺' + muhTutar(toplamla(mg, function(g){ return belgeTL(g, 'tutar', 'belgeTutar'); })) + '). Bordro onaylanırsa Özet maaşı bordrodan sayar; muhasebede ikisi birden gider olmasın diye o kayıtları silin ya da bu bordroyu listeden kaldırın.');
-    var T = {}; BORDRO_OTO_ALAN.concat(['net', 'avans', 'kalan']).forEach(function(k){ T[k] = muhR2(toplamla(kisiler, function(x){ return x[k]; })); });
+    var T = {}; BORDRO_OTO_ALAN.concat(['net', 'avans', 'kesinti', 'kalan']).forEach(function(k){ T[k] = muhR2(toplamla(kisiler, function(x){ return x[k]; })); });
     var dg = { p720: 0, p730: 0, p760: 0, p770: 0 }; kisiler.forEach(function(x){ dg[x.gider] += x.maliyet; });
     var dTop = dg.p720 + dg.p730 + dg.p760 + dg.p770, dag = {};
     if (dTop > 0.5){ var en = 'p720', topR = 0; Object.keys(dg).forEach(function(k){ dag[k] = Math.round(dg[k] / dTop * 100); topR += dag[k]; if (dg[k] > dg[en]) en = k; }); dag[en] += 100 - topR; }
@@ -20841,9 +20843,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function bordroOtoKayit(h){
     var T = h.T;
     return Object.assign({ tur: 'bordro', ay: h.ay, tarih: muhAySonu(h.ay), kisi: h.kisiler.length, belgeNo: '', netOdenen: 0, sgkToplam: 0, muhtasar: 0,
-      brut: T.brut, sgkIsci: T.sgkIsci, issizIsci: T.issizIsci, gv: T.gv, dv: T.dv, sgkIsveren: muhR2(T.isvSgk - T.destek), issizIsveren: T.isvIssiz, avans: T.avans, digerKesinti: 0,
+      brut: T.brut, sgkIsci: T.sgkIsci, issizIsci: T.issizIsci, gv: T.gv, dv: T.dv, sgkIsveren: muhR2(T.isvSgk - T.destek), issizIsveren: T.isvIssiz, avans: T.avans, digerKesinti: T.kesinti,
       aciklama: 'Program hesapladı · ' + kvTarihTR(todayISO()) + ' onaylandı', otomatik: true, onaylayan: aktifKullaniciAdi() || '', onayTarihi: nowISO(),
-      kisiler: h.kisiler.map(function(x){ var o = { personelId: x.personelId, ad: x.ad, rol: x.rol, gun: x.gun, netMaas: x.netMaas, mesaiSaat: x.mesaiSaat, mesaiNet: x.mesaiNet, net: x.net, avans: x.avans, kalan: x.kalan };
+      kisiler: h.kisiler.map(function(x){ var o = { personelId: x.personelId, ad: x.ad, rol: x.rol, gun: x.gun, netMaas: x.netMaas, mesaiSaat: x.mesaiSaat, mesaiNet: x.mesaiNet, net: x.net, avans: x.avans, kesinti: x.kesinti, kalan: x.kalan };
         BORDRO_OTO_ALAN.forEach(function(k){ o[k] = x[k]; }); return o; }) }, h.dag);
   }
   // Bekleyen işler (son günü yakın olan önce)
@@ -20941,17 +20943,18 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var T = h.T, yp = h.yp, P = h.P, ay = h.ay, tesvik = !!P.imalatTesvik, isvO = tesvik ? 16.75 : 21.75;
     var dil = yp.oran.map(function(o, i){ return '%' + o + ' (' + (i ? '₺' + fmt(yp.dil[i - 1]) : '₺0') + (i < yp.dil.length ? ' – ₺' + fmt(yp.dil[i]) : ' üzeri') + ')'; }).join(', ');
     var mesVar = h.kisiler.some(function(x){ return x.mesaiNet > 0; }), ms = function(a, v){ return mesVar ? a.concat([v]) : a; };
-    var avVar = T.avans > 0.004, av = function(a, v){ return avVar ? a.concat(v) : a; };
+    var avVar = T.avans > 0.004 || T.kesinti > 0.004, ksVar = T.kesinti > 0.004, av = function(a, v){ return avVar ? a.concat(v) : a; }; // r455: kesinti varsa ayrı sütun
+    var avK = function(avans, kesinti, kalan){ return [avans].concat(ksVar ? [kesinti] : []).concat([kalan]); };
     var hucre = function(v, ip){ return '<span title="' + escAttr(ip) + '">' + onayTl(v) + '</span>'; };
     var sat = h.kisiler.map(function(x){ return ms(['<b>' + esc(x.ad) + '</b>' + (x.rol ? ' <span class="muted">' + esc(x.rol) + '</span>' : '') + '<div class="muted" style="font-size:11px;white-space:normal;min-width:220px;max-width:360px">' + esc(onayKisiNot(x, ay)) + '</div>',
-      fmt2(x.gun), onayTl(x.netMaas)], x.mesaiNet ? onayTl(x.mesaiNet) : '—').concat(av(['<b>' + onayTl(x.net) + '</b>'], [x.avans ? '−' + onayTl(x.avans) : '—', '<b>' + onayTl(x.kalan) + '</b>'])).concat([onayTl(x.brut), hucre(x.sgkIsci + x.issizIsci, 'SGK %14 ₺' + muhTutar(x.sgkIsci) + ' + işsizlik %1 ₺' + muhTutar(x.issizIsci)),
+      fmt2(x.gun), onayTl(x.netMaas)], x.mesaiNet ? onayTl(x.mesaiNet) : '—').concat(av(['<b>' + onayTl(x.net) + '</b>'], avK(x.avans ? '−' + onayTl(x.avans) : '—', x.kesinti ? '<span title="' + escAttr(x.kesintiNot || '') + '">−' + onayTl(x.kesinti) + '</span>' : '—', '<b>' + onayTl(x.kalan) + '</b>'))).concat([onayTl(x.brut), hucre(x.sgkIsci + x.issizIsci, 'SGK %14 ₺' + muhTutar(x.sgkIsci) + ' + işsizlik %1 ₺' + muhTutar(x.issizIsci)),
       hucre(x.gv + x.dv, 'gelir vergisi ₺' + muhTutar(x.gv) + ' + damga vergisi ₺' + muhTutar(x.dv)), hucre(x.isvSgk + x.isvIssiz - x.destek, 'SGK ₺' + muhTutar(x.isvSgk) + ' + işsizlik %2 ₺' + muhTutar(x.isvIssiz) + (x.destek ? ' − asgari ücret desteği ₺' + muhTutar(x.destek) : '')), '<b>' + onayTl(x.maliyet) + '</b>']); });
-    var tablo = ozetDetayTablo(ms(['Personel', 'Gün', 'Net maaş'], 'Mesai').concat(av(['Hak edilen net'], ['Avans', 'Kalan ödenecek'])).concat(['Brüt', 'İşçi SGK', 'Gelir + damga v.', 'İşveren SGK', 'Maliyet']), sat,
-      ms(['Toplam', '', ''], '').concat(av([onayTl(T.net)], ['−' + onayTl(T.avans), onayTl(T.kalan)])).concat([onayTl(T.brut), onayTl(T.sgkIsci + T.issizIsci), onayTl(T.gv + T.dv), onayTl(T.isvSgk + T.isvIssiz - T.destek), onayTl(T.maliyet)])) +
+    var tablo = ozetDetayTablo(ms(['Personel', 'Gün', 'Net maaş'], 'Mesai').concat(av(['Hak edilen net'], avK('Avans', 'Kesinti', 'Kalan ödenecek'))).concat(['Brüt', 'İşçi SGK', 'Gelir + damga v.', 'İşveren SGK', 'Maliyet']), sat,
+      ms(['Toplam', '', ''], '').concat(av([onayTl(T.net)], avK(T.avans ? '−' + onayTl(T.avans) : '—', '−' + onayTl(T.kesinti), onayTl(T.kalan)))).concat([onayTl(T.brut), onayTl(T.sgkIsci + T.issizIsci), onayTl(T.gv + T.dv), onayTl(T.isvSgk + T.isvIssiz - T.destek), onayTl(T.maliyet)])) +
       '<div class="muted" style="font-size:11px;margin-top:4px">İşçi SGK = SGK %14 + işsizlik %1 · İşveren SGK = SGK + işsizlik %2' + (yp.destek ? ' − destek' : '') + ' · tutarın üzerine gelince ayrıntı</div>';
     var dagY = BORDRO_GIDER.filter(function(g){ return Number(h.dag[g[0]]) > 0; }).map(function(g){ return g[1] + ' %' + h.dag[g[0]]; }).join(', ');
     return (h.uyari.length ? '<div class="helper neg" style="margin:0 0 8px">' + h.uyari.map(esc).join('<br>') + '</div>' : '') +
-      '<div class="onay-ozet"><span>Çalışanlara net <b>' + onayTl(T.net) + '</b>' + (avVar ? ' (avans düşülünce ' + onayTl(T.kalan) + ')' : '') + '</span><span>SGK\'ya <b>' + onayTl(T.sgkToplam) + '</b></span><span>Vergi dairesine (muhtasar, ücret) <b>' + onayTl(T.gv + T.dv) + '</b></span><span>Şirkete maliyeti <b>' + onayTl(T.maliyet) + '</b></span></div>' +
+      '<div class="onay-ozet"><span>Çalışanlara net <b>' + onayTl(T.net) + '</b>' + (avVar ? ' (' + (T.avans > 0.004 && ksVar ? 'avans ve kesinti' : ksVar ? 'kesinti' : 'avans') + ' düşülünce ' + onayTl(T.kalan) + ')' : '') + '</span><span>SGK\'ya <b>' + onayTl(T.sgkToplam) + '</b></span><span>Vergi dairesine (muhtasar, ücret) <b>' + onayTl(T.gv + T.dv) + '</b></span><span>Şirkete maliyeti <b>' + onayTl(T.maliyet) + '</b></span></div>' +
       tablo + (ozet ? '' : '<h4 class="onay-h4">Nasıl hesaplandı</h4>' + onayNedenler([
         '<b>Net maaş</b> Tanımlar › Personel kartından (anlaşma net). Ay 30 gün sayılır; Puantaj ve İzinler\'deki ücretsiz izin, rapor, devamsızlık günleri ve işe giriş / çıkıştan önceki / sonraki günler düşülür (her gün 1/30); eksik saat 1/225.',
         '<b>Mesai</b> İK & İzin › Mesai\'den: net saat ücreti = net maaş ÷ 225, türüne göre zamlı (' + MESAI_TURLERI.map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' %' + fmt2(mesaiZam(t)); }).join(', ') + ').',
@@ -20960,6 +20963,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         '<b>Gider dağılımı</b> görevden: ' + esc(dagY || '770 %100') + ' (operatör 720, usta / kalite / depo 730, satış 760, ofis 770).',
         '<b>Onaylarsanız:</b> Bordro Özeti\'ne ' + muhAyAdi(ay) + ' bordrosu kaydedilir ve muhasebe fişi oluşur (ücret gideri borç; 335 net ücret, 361 SGK, 360 gelir + damga vergisi alacak). Ardından net maaş ödemesi, muhtasar (son gün ' + kvTarihTR(muhAyEkle(ay, 1) + '-26') + ') ve SGK (son gün ' + kvTarihTR(muhAySonu(muhAyEkle(ay, 1))) + ') onay listesine gelir.',
         '<b>Avans</b> İK & İzin › Avans\'ta bu ayın maaşından düşülecek diye girilenlerden; bordroda kesinti olur (196 Personel Avansları kapanır), net maaş ödemesi kalan tutardır.',
+        '<b>Maaş kesintisi</b> İK & İzin › Maaş kesintisi\'nde bu ayın maaşından yapılacak diye girilenlerden (ceza, hasar, icra…); netten düşülür, brüt ve vergi değişmez. Bordroda Diğer kesintiler\'e (369) girer, net maaş ödemesi kalan tutardır.',
         'Mali müşavirin resmî bordrosu farklı çıkarsa aşağıdaki <b>Kişi kişi düzelt</b> ile her personelin rakamını belgeye göre düzeltip işleyin (onaydan sonra da Bordro Özeti › Düzenle aynı tabloyu açar); icra, sendika gibi diğer kesintiler Bordro Özeti\'nden girilir.'
       ]));
   }
@@ -21031,7 +21035,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           '<b>Çalışanlara ödenecek net ' + onayTl(bh.net) + '</b>: ' + muhAyAdi(b.ay) + ' bordrosundaki brüt ' + onayTl(Number(b.brut) || 0) + ' − SGK ve işsizlik işçi payı ' + onayTl((Number(b.sgkIsci) || 0) + (Number(b.issizIsci) || 0)) + ' − gelir + damga vergisi ' + onayTl(bh.vergi) + ((Number(b.avans) || 0) + (Number(b.digerKesinti) || 0) ? ' − avans / kesinti ' + onayTl((Number(b.avans) || 0) + (Number(b.digerKesinti) || 0)) : '') + '.',
           '<b>Son gün ' + kvTarihTR(x.son) + '</b> (Şirket bilgilerindeki maaş ödeme günü).',
           'Onaylarsanız bordroya ödeme işlenir, muhasebe fişi oluşur (335 Personele borçlar borç / banka alacak) ve hesap bakiyesinden düşer. Ödemeyi yaptığınız gün onaylayın.'
-        ]) + (Array.isArray(b.kisiler) && b.kisiler.length ? ozetDetayTablo(['Personel', 'Ödenecek net'], b.kisiler.map(function(k){ return [esc(k.ad), onayTl(k.net)]; }), ['Toplam', onayTl(bh.net)]) : '') + onayOdemeAlanlari(bh.net, (son && son.hesapId) || onaySonHesap('')),
+        ]) + (Array.isArray(b.kisiler) && b.kisiler.length ? ozetDetayTablo(['Personel', 'Ödenecek net'], b.kisiler.map(function(k){ return [esc(k.ad), onayTl(k.kalan != null ? k.kalan : k.net)]; }), ['Toplam', onayTl(bh.net)]) : '') + onayOdemeAlanlari(bh.net, (son && son.hesapId) || onaySonHesap('')),
         'Onayla ve ödemeyi işle', function(el){
           var v = onayAlanOku(el); if (!v.hesapId){ toast('Hesap seçin.', true); return false; } if (!(v.tutar > 0)){ toast('Tutar girin.', true); return false; }
           if (donemKilitli(v.tarih)){ toast(kilitMesaji(v.tarih), true); return false; }
@@ -21097,7 +21101,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     ['gv', 'Gelir v.', 'Asgari ücret istisnası düşülmüş'],
     ['dv', 'Damga v.', 'Asgari ücret istisnası düşülmüş'],
     ['avans', 'Avans', 'Bu ayın maaşından düşülen avans (pusulada özel kesinti; İK & İzin › Avans)'],
-    ['odenen', 'Net ödenen', 'Maaş + mesai + prim − avans (pusuladaki "Net Ödenen")', 'oku'],
+    ['kesinti', 'Kesinti', 'Bu ayın maaşından yapılan diğer kesinti: ceza, hasar, icra… (pusulada özel kesinti; İK & İzin › Maaş kesintisi). Netten düşülür; bordroda Diğer kesintiler (369)'], // r455
+    ['odenen', 'Net ödenen', 'Maaş + mesai + prim − avans − kesinti (pusuladaki "Net Ödenen")', 'oku'],
     ['isvBrut', 'İşveren SGK %21,75', 'Pusuladaki işveren prim tutarı'],
     ['isvIssiz', 'İşveren işsizlik %2', '']
   ];
@@ -21143,7 +21148,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     s.net = muhR2(s.brut - s.sgkIsci - s.issizIsci - s.gv - s.dv);
     s.maliyet = muhR2(s.brut + s.isvBrut + s.isvIssiz - s.indirim);
     s.sgkToplam = muhR2(s.sgkIsci + s.issizIsci + s.isvBrut + s.isvIssiz - s.indirim);
-    s.kalan = muhR2(s.net - (Number(s.avans) || 0));
+    s.kalan = muhR2(s.net - (Number(s.avans) || 0) - (Number(s.kesinti) || 0));
   }
   function bkSifirla(s){ BK_HESAP.forEach(function(k){ s[k] = 0; }); s.istGV = 0; s.istDV = 0; s.tesT = 0; s.destekT = 0; bkTopla(s); }
   function bkYaz(s, b){ ['brut', 'sgkIsci', 'issizIsci', 'matrah', 'gv', 'dv'].forEach(function(k){ s[k] = muhR2(Number(b[k]) || 0); }); s.istGV = muhR2(b.istisnaGV); s.istDV = muhR2(b.istisnaDV); }
@@ -21179,7 +21184,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var k = bkKum(s.personelId, C.ay, bkAylik(s)); s.kumOnce = k.kum; s.kumBilgi = k;
   }
   function bkSatir(o){ return Object.assign({ personelId: '', ad: '', rol: '', gider: 'p770', gun: 30, iAy: 0, netMaas: 0, maas: 0, maasElle: false, prim: 0, mesaiSaat: 0, mesaiNet: 0, mesaiElle: false, mesaiNot: '', net: 0,
-    kumOnce: 0, kumElle: false, kumBilgi: null, kaynak: 'net', elle: {}, avans: 0, dahil: true, not: '', istGV: 0, istDV: 0, tesT: 0, destekT: 0 }, o || {}); }
+    kumOnce: 0, kumElle: false, kumBilgi: null, kaynak: 'net', elle: {}, avans: 0, kesinti: 0, kesintiNot: '', dahil: true, not: '', istGV: 0, istDV: 0, tesT: 0, destekT: 0 }, o || {}); }
   function bkIstisnaAy(p, ay){ return p ? KV_MODEL.istisnaAy(ay, p.iseGiris, p.istenCikis) : Number(ay.slice(5, 7)); }
   function bkMesaiNotu(x){ // İK & İzin › Mesai'den gelen saatler (türüne göre zamlı)
     return x.mesaiSaat ? 'mesai İK\'dan: ' + MESAI_TURLERI.filter(function(t){ return Number((x.mesaiDetay || {})[t.k]) > 0; }).map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' ' + saatDk(x.mesaiDetay[t.k]) + ' sa %' + fmt2(mesaiZam(t)); }).join(', ') + ' zamlı' : '';
@@ -21194,11 +21199,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (x){
         var kx = bkKum(p.id, ay, x.netMaas); // bordroOtoHesap'la aynı matrah; kaç ayı bordrodan / tahmini, not için
         s = bkSatir({ personelId: p.id, ad: x.ad, rol: x.rol, gider: x.gider, gun: x.gun, iAy: bkIstisnaAy(p, ay), netMaas: x.netMaas, maas: muhR2(x.netMaas * (x.oran > 0 ? x.oran : 0)),
-          mesaiSaat: x.mesaiSaat, mesaiNet: x.mesaiNet, mesaiNot: bkMesaiNotu(x), kumOnce: x.kumOnce, kumBilgi: kx, avans: x.avans, not: onayKisiNot(Object.assign({}, x, { mesaiSaat: 0 }), ay, true) });
+          mesaiSaat: x.mesaiSaat, mesaiNet: x.mesaiNet, mesaiNot: bkMesaiNotu(x), kumOnce: x.kumOnce, kumBilgi: kx, avans: x.avans, kesinti: x.kesinti || 0, kesintiNot: x.kesintiNot || '', not: onayKisiNot(Object.assign({}, x, { mesaiSaat: 0 }), ay, true) });
       } else {
         var eh = personelEksikHarita(p), oran = KV_MODEL.kistOran(ay, p.iseGiris, p.istenCikis, eh[ay] ? eh[ay].gun : 0), k = bkKum(p.id, ay, 0);
         s = bkSatir({ personelId: p.id, ad: p.ad || 'İsimsiz personel', rol: p.rol || '', gider: bordroGiderHesabi(p.rol), gun: muhR2(oran * 30), iAy: bkIstisnaAy(p, ay), netMaas: personelNetTL(p),
-          kumOnce: k.kum, kumBilgi: k, avans: personelAyAvans(p.id, ay), not: p.iseGiris && p.iseGiris.slice(0, 7) === ay ? 'işe giriş ' + kvTarihTR(p.iseGiris) : '' });
+          kumOnce: k.kum, kumBilgi: k, avans: personelAyAvans(p.id, ay), kesinti: personelAyKesinti(p.id, ay), kesintiNot: kesintiDetay(p.id, ay).replace(/\n/g, ' · '), not: p.iseGiris && p.iseGiris.slice(0, 7) === ay ? 'işe giriş ' + kvTarihTR(p.iseGiris) : '' });
       }
       bkNettenHesapla(s, C); l.push(s);
     });
@@ -21213,7 +21218,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var yeniden = !C.kayitBayrak && !(b.sgkTahakkuk != null && b.sgkTahakkuk !== ''), l = (b.kisiler || []).map(function(k){
       var p = k.personelId ? (state.personel || []).find(function(x){ return x.id === k.personelId; }) : null, n = function(f){ return Number(k[f]) || 0; };
       var s = bkSatir({ personelId: k.personelId || '', ad: k.ad || '', rol: k.rol || '', gider: k.gider || bordroGiderHesabi(k.rol), gun: k.gun != null ? n('gun') : 30, iAy: n('iAy') || bkIstisnaAy(p, b.ay), netMaas: n('netMaas') || (p ? personelNetTL(p) : 0),
-        mesaiSaat: n('mesaiSaat'), mesaiNet: n('mesaiNet'), mesaiElle: !!k.mesaiElle, mesaiNot: k.mesaiNot || '', prim: n('prim'), avans: n('avans'), kaynak: k.kaynak === 'brut' ? 'brut' : 'net', elle: Object.assign({}, k.elle || {}),
+        mesaiSaat: n('mesaiSaat'), mesaiNet: n('mesaiNet'), mesaiElle: !!k.mesaiElle, mesaiNot: k.mesaiNot || '', prim: n('prim'), avans: n('avans'), kesinti: n('kesinti'), kesintiNot: k.kesintiNot || '', kaynak: k.kaynak === 'brut' ? 'brut' : 'net', elle: Object.assign({}, k.elle || {}),
         kumElle: !!k.kumElle, kumBilgi: k.kumBilgi || null, not: k.not || '' });
       s.maas = k.maas != null ? n('maas') : muhR2(n('net') - s.mesaiNet - s.prim); s.maasElle = k.maasElle != null ? !!k.maasElle : true;
       ['brut', 'sgkIsci', 'issizIsci', 'gv', 'dv', 'isvIssiz'].forEach(function(f){ s[f] = n(f); });
@@ -21228,7 +21233,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     bkSatirlarYeni(b.ay, null, C).forEach(function(s){ if (!l.some(function(x){ return x.personelId && x.personelId === s.personelId; })){ s.dahil = false; l.push(s); } });
     return l;
   }
-  function bkToplam(l){ var T = {}; BK_HESAP.concat(['net', 'avans', 'kalan', 'maliyet', 'sgkToplam', 'maas', 'mesaiSaat', 'mesaiNet', 'prim', 'tesT', 'destekT']).forEach(function(k){ T[k] = muhR2(toplamla(l, function(s){ return s[k]; })); }); return T; }
+  function bkToplam(l){ var T = {}; BK_HESAP.concat(['net', 'avans', 'kesinti', 'kalan', 'maliyet', 'sgkToplam', 'maas', 'mesaiSaat', 'mesaiNet', 'prim', 'tesT', 'destekT']).forEach(function(k){ T[k] = muhR2(toplamla(l, function(s){ return s[k]; })); }); return T; }
   // SGK tahakkuk fişindeki ödenecek tutar yazıldıysa: primler − tutar = teşvik / destek; kişilere program tahmini oranında (tahmin yoksa brüt payına göre)
   function bkSgkDagit(l, hedef){
     var m = l.filter(function(s){ return s.brut > 0.004; }); if (!m.length) return;
@@ -21252,12 +21257,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var elleAciklama = eski && eski.aciklama && !eski.otomatik && !eski.kisiKisi ? eski.aciklama : '';
     return Object.assign({ tur: 'bordro', ay: ay, tarih: muhAySonu(ay), kisi: l.length, belgeNo: belgeNo || '', netOdenen: 0, sgkToplam: 0, muhtasar: 0, netGiris: false,
       brut: T.brut, sgkIsci: T.sgkIsci, issizIsci: T.issizIsci, gv: T.gv, dv: T.dv, sgkIsveren: muhR2(T.isvBrut - T.indirim), issizIsveren: T.isvIssiz, avans: T.avans,
-      digerKesinti: eski ? Number(eski.digerKesinti) || 0 : 0, sgkTahakkuk: sgkHedef == null ? null : muhR2(sgkHedef), tesvikVar: !!C.tesvik, destekVar: !!C.destekVar,
+      digerKesinti: muhR2(T.kesinti + (eski ? Math.max(0, (Number(eski.digerKesinti) || 0) - toplamla(eski.kisiler || [], function(k){ return k.kesinti; })) : 0)), sgkTahakkuk: sgkHedef == null ? null : muhR2(sgkHedef), tesvikVar: !!C.tesvik, destekVar: !!C.destekVar,
       aciklama: elleAciklama || ('Kişi kişi girildi · ' + kvTarihTR(todayISO()) + (kim ? ' · ' + kim : '')), kisiKisi: true, otomatik: false, onaylayan: kim, onayTarihi: nowISO(),
       kisiler: l.map(function(s){
         var o = { personelId: s.personelId || '', ad: String(s.ad || '').trim(), rol: s.rol || '', gider: s.gider, gun: s.gun, iAy: s.iAy || 0, netMaas: s.netMaas || 0,
           maas: muhR2(s.maas), maasElle: !!s.maasElle, mesaiSaat: s.mesaiSaat || 0, mesaiNet: muhR2(s.mesaiNet), mesaiElle: !!s.mesaiElle, mesaiNot: s.mesaiNot || '', prim: muhR2(s.prim),
-          net: s.net, avans: muhR2(s.avans), kalan: s.kalan, kumOnce: muhR2(s.kumOnce), kumElle: !!s.kumElle, kumBilgi: s.kumBilgi || null, kaynak: s.kaynak, elle: s.elle || {}, not: s.not || '',
+          net: s.net, avans: muhR2(s.avans), kesinti: muhR2(s.kesinti), kesintiNot: s.kesintiNot || '', kalan: s.kalan, kumOnce: muhR2(s.kumOnce), kumElle: !!s.kumElle, kumBilgi: s.kumBilgi || null, kaynak: s.kaynak, elle: s.elle || {}, not: s.not || '',
           isvBrut: s.isvBrut, indirim: s.indirim, isvSgk: muhR2(s.isvBrut - s.indirim), destek: 0 };
         ['brut', 'sgkIsci', 'issizIsci', 'matrah', 'gv', 'dv', 'isvIssiz', 'maliyet', 'sgkToplam'].forEach(function(k){ o[k] = s[k]; }); return o; }) }, bkDagilim(l));
   }
@@ -21276,6 +21281,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     else n.push('kartta aylık net yok: maaşı yazın');
     if (s.mesaiNot && !s.mesaiElle) n.push(s.mesaiNot);
     if (s.mesaiSaat > 0 && !(s.mesaiNet > 0)) n.push('mesai tutarı için maaşı ya da tutarı yazın');
+    if (s.kesinti > 0 && s.kesintiNot) n.push('kesinti İK\'dan: ' + s.kesintiNot);
     if (s.brut > 0 && Math.abs(bil - s.net) >= 0.01) n.push('maaş + mesai + prim ₺' + muhTutar(bil) + ', brütten çıkan net ₺' + muhTutar(s.net));
     else if (s.mesaiNet > 0 || s.prim > 0) n.push('net ₺' + muhTutar(s.net));
     if (s.kumElle) n.push('GV matrahı elle yazıldı');
@@ -21346,9 +21352,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     function toplamGuncelle(){
       var l = satir.filter(function(s){ return s.dahil; });
       if (sgkHedef != null){ bkSgkDagit(l, sgkHedef); satir.forEach(function(s, i){ satirGuncelle(i); }); }
-      var T = bkToplam(l), av = T.avans > 0.004;
+      var T = bkToplam(l), av = T.avans > 0.004 || T.kesinti > 0.004;
       var oz = el.querySelector('[data-bkozet]'), tf = el.querySelector('[data-bktoplam]');
-      if (oz) oz.innerHTML = '<span><b>' + l.length + '</b> kişi</span><span>Çalışanlara net <b>₺' + muhTutar(T.net) + '</b>' + (av ? ' (avans düşülünce ₺' + muhTutar(T.kalan) + ')' : '') + '</span><span>SGK\'ya <b>₺' + muhTutar(T.sgkToplam) + '</b></span><span>Vergi dairesine (muhtasar, ücret) <b>₺' + muhTutar(T.gv + T.dv) + '</b></span><span>Şirkete maliyeti <b>₺' + muhTutar(T.maliyet) + '</b></span>';
+      if (oz) oz.innerHTML = '<span><b>' + l.length + '</b> kişi</span><span>Çalışanlara net <b>₺' + muhTutar(T.net) + '</b>' + (av ? ' (' + (T.avans > 0.004 && T.kesinti > 0.004 ? 'avans ve kesinti' : T.kesinti > 0.004 ? 'kesinti' : 'avans') + ' düşülünce ₺' + muhTutar(T.kalan) + ')' : '') + '</span><span>SGK\'ya <b>₺' + muhTutar(T.sgkToplam) + '</b></span><span>Vergi dairesine (muhtasar, ücret) <b>₺' + muhTutar(T.gv + T.dv) + '</b></span><span>Şirkete maliyeti <b>₺' + muhTutar(T.maliyet) + '</b></span>';
       if (tf) tf.innerHTML = '<td>Toplam</td>' + BK_SUTUN.map(function(c){
         var k = c[0]; if (k === 'gun' || k === 'kumOnce') return '<td></td>';
         if (k === 'mesaiSaat') return '<td class="num">' + (T.mesaiSaat > 0 ? saatDk(T.mesaiSaat) + ' sa' : '') + '</td>';
@@ -21375,6 +21381,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       else if (k === 'brut'){ s.brut = v; bkBruttenHesapla(s, C); if (!s.kumElle && s.personelId && !(s.netMaas > 0)){ bkKumYenile(s, C); bkBruttenHesapla(s, C); } }
       else if (k === 'kumOnce'){ s.kumOnce = v; s.kumElle = true; bkYenidenHesapla(s, C); }
       else if (k === 'avans'){ s.avans = v; bkTopla(s); }
+      else if (k === 'kesinti'){ s.kesinti = v; s.kesintiNot = ''; bkTopla(s); }
       else if (BK_HESAP.indexOf(k) > -1){ s[k] = v; s.elle = Object.assign({}, s.elle); s.elle[k] = true; bkTopla(s); }
       satirGuncelle(i); toplamGuncelle();
     }
@@ -21934,15 +21941,16 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function byBordroKart(ay, PT){
     var bu = todayISO().slice(0, 7), P = kvParam(), MH = aylikMesaiHarita(), son = muhAyEkle(ay, 1) + '-15', b = bordrolar().find(function(x){ return x.ay === ay; });
     var kisiler = (state.personel || []).filter(function(p){ return KV_MODEL.kistOran(ay, p.iseGiris, p.istenCikis, 0) > 0; });
-    var T = { hak: 0, avans: 0, mesai: 0 };
+    var T = { hak: 0, avans: 0, mesai: 0, kesinti: 0 }, kv = kisiler.some(function(p){ return personelAyKesinti(p.id, ay) > 0.004; }); // r455: kesinti sütunu yalnız kesinti olan ayda
     var satir = kisiler.map(function(p){
-      if (!(personelNetTL(p) > 0)) return '<tr><td>' + esc(p.ad) + '</td><td colspan="5" class="muted">net maaş girilmemiş</td></tr>';
-      var x = ikMaasKisi(p, ay, P, MH), e = x.r.eksik; T.hak += x.odenecek; T.avans += x.avans; T.mesai += x.m ? x.m.toplamSaat : 0;
+      if (!(personelNetTL(p) > 0)) return '<tr><td>' + esc(p.ad) + '</td><td colspan="' + (kv ? 6 : 5) + '" class="muted">net maaş girilmemiş</td></tr>';
+      var x = ikMaasKisi(p, ay, P, MH), e = x.r.eksik; T.hak += x.odenecek; T.avans += x.avans; T.kesinti += x.maasKesinti; T.mesai += x.m ? x.m.toplamSaat : 0;
       return '<tr><td>' + esc(p.ad) + '</td><td class="num">' + fmt2(x.r.oran * 30) + '</td><td>' + (e && (e.tamGun || e.saat) ? '<span class="neg">' + esc(eksikDetayMetni(e)) + '</span>' : '<span class="muted">-</span>') + '</td>' +
-        '<td class="num">' + (x.m && x.m.toplamSaat ? saatDk(x.m.toplamSaat) : '-') + '</td><td class="num">' + (x.avans ? byTl(x.avans) : '-') + '</td><td class="num"><b>' + byTl(x.odenecek) + '</b></td></tr>';
+        '<td class="num">' + (x.m && x.m.toplamSaat ? saatDk(x.m.toplamSaat) : '-') + '</td><td class="num">' + (x.avans ? byTl(x.avans) : '-') + '</td>' +
+        (kv ? '<td class="num"' + (x.maasKesinti ? ' title="' + escAttr(kesintiDetay(p.id, ay)) + '"' : '') + '>' + (x.maasKesinti ? byTl(x.maasKesinti) : '-') + '</td>' : '') + '<td class="num"><b>' + byTl(x.odenecek) + '</b></td></tr>';
     }).join('');
-    var tablo = '<div class="by-kisi-wrap"><table class="by-tablo by-kisi"><thead><tr><th>Personel</th><th class="num">Gün</th><th>Eksik gün / saat</th><th class="num">Mesai (sa)</th><th class="num">Avans</th><th class="num">Hak edilen net</th></tr></thead><tbody>' + satir +
-      '<tr class="by-top"><td>Toplam · ' + kisiler.length + ' kişi</td><td></td><td></td><td class="num">' + (T.mesai ? saatDk(T.mesai) : '-') + '</td><td class="num">' + (T.avans ? byTl(T.avans) : '-') + '</td><td class="num">' + byTl(T.hak) + '</td></tr></tbody></table></div>';
+    var tablo = '<div class="by-kisi-wrap"><table class="by-tablo by-kisi"><thead><tr><th>Personel</th><th class="num">Gün</th><th>Eksik gün / saat</th><th class="num">Mesai (sa)</th><th class="num">Avans</th>' + (kv ? '<th class="num" title="İK & İzin › Maaş kesintisi: netten düşülür (bordroda diğer kesinti); üzerine gelince neden">Kesinti</th>' : '') + '<th class="num">Hak edilen net</th></tr></thead><tbody>' + satir +
+      '<tr class="by-top"><td>Toplam · ' + kisiler.length + ' kişi</td><td></td><td></td><td class="num">' + (T.mesai ? saatDk(T.mesai) : '-') + '</td><td class="num">' + (T.avans ? byTl(T.avans) : '-') + '</td>' + (kv ? '<td class="num">' + byTl(T.kesinti) + '</td>' : '') + '<td class="num">' + byTl(T.hak) + '</td></tr></tbody></table></div>';
     var K = [];
     if (PT.giren.length) K.push(byKontrol('bilgi', 'İşe giren: ' + esc(PT.giren.join(', ')) + '. SGK işe giriş bildirgesi işe başlamadan önce verilmiş olmalı; müşavire teyit ettirin.'));
     if (PT.cikan.length) K.push(byKontrol('bilgi', 'İşten ayrılan: ' + esc(PT.cikan.join(', ')) + '. Çıkış bildirgesi 10 gün içinde; kıdem / ihbar / kalan izin ücreti bordroya girer.'));
@@ -21951,21 +21959,23 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (_byOnay['bordro:' + ay]) K.push(byKontrol('uyari', '<b>Bordro işlenmedi.</b> Program bu ayın bordrosunu hazırladı: aşağıdaki <b>Bordroyu incele ve onayla</b> ile işleyin. Müşavirin bordrosu farklı çıkarsa Bordro Özeti\'nde düzeltirsiniz.'));
       else if (ay < bu) K.push(byKontrol(todayISO() > son ? 'uyari' : 'bilgi', '<b>Bordro Özeti\'ne girilmedi.</b> Müşavirin bordro icmali gelince girin (son ' + kvTarihTR(son) + '); muhtasar ve SGK tutarları ondan hesaplanır.'));
     } else {
-      var h = bordroHesap(b), bn = muhR2(h.net + (Number(b.avans) || 0));
-      K.push(byKontrol('ok', 'Bordro Özeti\'ne girildi: net ' + byTl(bn) + (Number(b.avans) ? ' (avans dahil)' : '') + ', şirkete maliyet ' + byTl(h.maliyet) + '.'));
+      var h = bordroHesap(b), bn = muhR2(h.net + (Number(b.avans) || 0) + (Number(b.digerKesinti) || 0)); // hak edilen net: avans ve diğer kesinti dahil
+      K.push(byKontrol('ok', 'Bordro Özeti\'ne girildi: net ' + byTl(bn) + (Number(b.avans) || Number(b.digerKesinti) ? ' (avans / kesinti dahil)' : '') + ', şirkete maliyet ' + byTl(h.maliyet) + '.'));
       if (b.otomatik) K.push(byKontrol('bilgi', byOtoNot(b)));
       else if (T.hak > 0) K.push(byFarkli(bn, T.hak, 3, 100) ? byKontrol('uyari', 'Bordrodaki net ' + byTl(bn) + ', programın hak edilen neti ' + byTl(T.hak) + ' (%' + byYuzde(bn, T.hak) + ' fark). Eksik gün, mesai ya da maaş müşavire farklı gitmiş olabilir; tablodaki satırlarla karşılaştırın.')
         : byKontrol('ok', 'Bordrodaki net, programın hak edilen netiyle uyumlu (' + byTl(T.hak) + ').'));
       if (Number(b.kisi) && Number(b.kisi) !== kisiler.length) K.push(byKontrol('uyari', 'Bordroda ' + b.kisi + ' kişi, programda bu ay çalışan ' + kisiler.length + ' kişi. İşe giriş / çıkış tarihlerini kontrol edin.'));
       var ik = avansAyToplam(ay), bv = Number(b.avans) || 0;
       if (Math.abs(ik - bv) > 0.5) K.push(byKontrol('uyari', 'Bordrodaki avans kesintisi ' + byTl(bv) + ', İK & İzin › Avans\'ta girilen ' + byTl(ik) + '. Aynı olmalı.'));
+      var ikK = kesintiAyToplam(ay), bk = Number(b.digerKesinti) || 0; // r455: bordrodaki diğer kesinti İK'daki maaş kesintisinden az olmamalı (icra / sendika ayrıca olabilir)
+      if (ikK - bk > 0.5) K.push(byKontrol('uyari', 'Bordrodaki diğer kesintiler ' + byTl(bk) + ', İK & İzin › Maaş kesintisi\'nde girilen ' + byTl(ikK) + '. Bordroyu düzenleyin.'));
     }
     var bi = !b ? byIsaret('bordro:' + ay) : null; if (bi) K.push(byKontrol('ok', '<b>' + byIsaretYazi(bi) + '</b> (bordro programa girilmedi; Özet\'te maaş tahmini sayılır).')); // r452
     var tkOnce = !b && bordroTakipOncesi(ay); if (tkOnce) K.push(byKontrol('bilgi', 'Bordro takibi ' + esc(muhAyAdi(ozetBordroIlkAy())) + ' bordrosuyla başladı; bu ay için bordro sorulmaz.')); // r453 (r434 kuralı)
     var durum = !b ? (bi ? { c: 'ok', y: 'Yapıldı' } : tkOnce ? { c: 'ok', y: 'Takip öncesi' } : ay < bu ? { c: todayISO() > son ? 'uyari' : 'bekliyor', y: 'Bordro bekleniyor' } : { c: 'bekliyor', y: 'Ay sürüyor' }) : byDurum(K, 0, true, son);
     return { k: 'bordro', tek: true, baslik: 'Bordro — müşavire gidecek bilgiler', donem: muhAyAdi(ay), durum: durum, tablo: tablo, kontrol: K,
-      ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Çalışan', kisiler.length + ' kişi'), T.mesai ? byOzetParca('Mesai', saatDk(T.mesai) + ' sa') : '', T.avans ? byOzetParca('Avans', byTl(T.avans)) : '', byOzetParca('Hak edilen net', byTl(T.hak))],
-      nasil: ['Ay bitince müşavire tablodakileri iletin: çalışanlar, işe giriş / çıkış tarihleri, gelmediği günler ve nedeni (rapor, ücretsiz izin, devamsızlık; raporların kendisi), fazla mesai saatleri, verilen avanslar, varsa prim / ikramiye.',
+      ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Çalışan', kisiler.length + ' kişi'), T.mesai ? byOzetParca('Mesai', saatDk(T.mesai) + ' sa') : '', T.avans ? byOzetParca('Avans', byTl(T.avans)) : '', T.kesinti ? byOzetParca('Kesinti', byTl(T.kesinti)) : '', byOzetParca('Hak edilen net', byTl(T.hak))],
+      nasil: ['Ay bitince müşavire tablodakileri iletin: çalışanlar, işe giriş / çıkış tarihleri, gelmediği günler ve nedeni (rapor, ücretsiz izin, devamsızlık; raporların kendisi), fazla mesai saatleri, verilen avanslar, maaştan yapılan kesintiler ve nedeni, varsa prim / ikramiye.',
         'Program bordroyu ayın son 3 gününden itibaren kişi kişi hesaplar ve <b>Özet › Onayınızı bekleyen işler</b>\'de sunar (bu kartta da düğmesi çıkar); onaylayınca Bordro Özeti\'ne işlenir. Müşavirin icmali farklı çıkarsa Bordro Özeti\'nde düzeltin ya da icmali kendiniz girin.',
         'Net maaşları ödeyince <b>Net maaş ödemesini onayla</b> (ya da Bordro Özeti › Maaşı öde). Maaş ödeme günü Tanımlar\'da (varsayılan ayın 5\'i).'],
       dugme: [byOnayDugme('bordro:' + ay, 'Bordroyu incele ve onayla'), byOnayDugme('maas:' + ay, 'Net maaş ödemesini onayla'), byIsaretDugme('bordro:' + ay, 'Bordro özeti girişi', muhAyAdi(ay), son, !!b || bordroTakipOncesi(ay)), byGit('puantaj', 'İK & İzin'), byGit('bordro', 'Bordro Özeti')] };
@@ -24520,7 +24530,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var h = avansKontrol(v); if (h){ el.innerHTML = '<span class="neg">' + esc(h) + '</span>'; return; }
     var P = kvParam(), MH = aylikMesaiHarita();
     var fazla = v.kisiler.map(function(pid){ var p = (state.personel || []).find(function(x){ return x.id === pid; }), hak = p ? avansHakEdilen(p, v.ay, P, MH) : null;
-      if (hak == null) return ''; var kal = muhR2(hak - personelAyAvans(pid, v.ay) - v.tutar); return kal < -0.004 ? p.ad + ' (' + virgoTl(kal) + ')' : ''; }).filter(Boolean);
+      if (hak == null) return ''; var kal = muhR2(hak - personelAyAvans(pid, v.ay) - personelAyKesinti(pid, v.ay) - v.tutar); return kal < -0.004 ? p.ad + ' (' + virgoTl(kal) + ')' : ''; }).filter(Boolean);
     el.innerHTML = [esc(kvTarihTR(v.tarih)), '<b>' + virgoTl(v.tutar) + '</b>' + (n > 1 ? ' × ' + n + ' kişi = <b>' + virgoTl(v.tutar * n) + '</b>' : ''), esc(muhAyAdi(v.ay)) + ' maaşından düşülür',
       v.hesapId ? esc(hesapAdi(v.hesapId)) : avansHesapKullan() ? '<span class="muted">hesap seçilmedi</span>' : '', n ? '' : '<span class="neg">kişi seçilmedi</span>'].filter(Boolean).join(' · ') +
       (fazla.length ? '<br><span class="neg">⚠ Avans hak edilen netten fazla, kalan eksiye düşer: ' + esc(fazla.join(', ')) + '</span>' : '');
@@ -24554,11 +24564,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     Object.keys(kisiler).forEach(function(pid){ if (!sira.some(function(p){ return p.id === pid; })) sira.push({ id: pid, ad: '(silinmiş personel)' }); });
     var ozet = sira.map(function(p){
       var av = personelAyAvans(p.id, ay), adet = (avansHarita()[ay + '|' + p.id] || []).length, hak = avansHakEdilen(p, ay, P, MH);
-      T.avans += av; if (hak != null){ T.hak += hak; T.kalan += hak - av; T.hakVar = true; }
-      var kal = hak == null ? null : muhR2(hak - av);
+      var mk = personelAyKesinti(p.id, ay); // r455: maaş kesintisi de kalandan düşer (Aylık maaş'taki gibi)
+      T.avans += av; if (hak != null){ T.hak += hak; T.kalan += hak - av - mk; T.hakVar = true; }
+      var kal = hak == null ? null : muhR2(hak - av - mk);
       return '<tr><td>' + esc(p.ad) + '</td><td class="num">' + adet + '</td><td class="num">' + tl(-av, 'neg') + '</td>' +
         '<td class="num">' + (hak == null ? '<span class="muted" title="Tanımlar › Personel\'de net maaş girilmemiş">-</span>' : virgoTl(hak)) + '</td>' +
-        '<td class="num"' + (kal != null && kal < -0.004 ? ' title="Avans hak edilen netten fazla"' : '') + '>' + (kal == null ? '<span class="muted">-</span>' : '<b' + (kal < -0.004 ? ' class="neg"' : '') + '>' + virgoTl(kal) + '</b>' + (kal < -0.004 ? ' ⚠' : '')) + '</td></tr>';
+        '<td class="num"' + (kal != null && kal < -0.004 ? ' title="Avans hak edilen netten fazla"' : mk ? ' title="' + escAttr('Maaş kesintisi −' + virgoTl(mk) + ' de düşüldü') + '"' : '') + '>' + (kal == null ? '<span class="muted">-</span>' : '<b' + (kal < -0.004 ? ' class="neg"' : '') + '>' + virgoTl(kal) + '</b>' + (kal < -0.004 ? ' ⚠' : '')) + '</td></tr>';
     }).join('');
     var html = '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Personel</th><th class="num">Adet</th><th class="num">Avans</th><th class="num">Hak edilen net ' + infoIco('Aylık maaş\'taki gibi: net maaş − gelmediği gün / eksik saat kesintisi + mesai (işe giriş / çıkış ayında çalışılan gün kadar).') + '</th><th class="num">Kalan ödenecek</th></tr></thead><tbody>' + ozet +
       '<tr class="kv-alt"><td><b>Toplam</b></td><td class="num"><b>' + l.length + '</b></td><td class="num"><b>' + tl(-T.avans, 'neg') + '</b></td><td class="num"><b>' + (T.hakVar ? virgoTl(T.hak) : '-') + '</b></td><td class="num"><b>' + (T.hakVar ? virgoTl(T.kalan) : '-') + '</b></td></tr></tbody></table></div>';
@@ -24584,6 +24595,134 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         satirlar: [{ hesap: '196', yon: 'B', tl: tl, eur: eur, aciklama: ad + ' maaş avansı' }, { hesap: kasa, yon: 'A', tl: tl, eur: eur }] });
     });
   }
+  // r455 (kullanıcı isteği: "personelden bazen maaştan kesinti yapmam gerekiyor, o aya mahsus; gün ve not düşerek o ay kesinti yapalım,
+  // o ayın maaşını etkilesin"): İK & İzin › Maaş kesintisi — avans gibi kişi kişi girilir (birden çok kişi birlikte seçilebilir): gün, tutar (₺)
+  // ya da yevmiye (gün sayısı → net maaş ÷ 30 × gün), hangi ayın maaşından (varsayılan yukarıda seçili ay), not (neden, zorunlu).
+  // Kayıt: tanimKayitlari { tur: 'maasKesintisi', personelId, tarih, ay, tutar, yevmiye, not_ }. Yalnız o ayın ödenecek maaşını etkiler:
+  // Aylık maaş'ta Maaş kesintisi sütunu, Kalan ödenecek = hak edilen net − avans − kesinti. Netten yapılan kesinti olduğu için brüt, SGK, vergi
+  // ve işveren maliyeti değişmez. Program hazırladığı / kişi kişi bordroda kişinin satırına, bordroda "Diğer kesintiler"e (369) girer; net maaş
+  // ödemesi kalan tutardır. Kasa / banka hareketi oluşturmaz. Maliyet görme yetkisi olmayan rolde görünmez (Avans gibi).
+  function kesintiKayitlari(){ return (state.tanimKayitlari || []).filter(function(t){ return t.tur === 'maasKesintisi'; }); }
+  var _kesintiCache = null;
+  function kesintiHarita(){ // 'ay|personelId' → [kayıt]
+    if (!_kesintiCache || _kesintiCache.ref !== state.tanimKayitlari){
+      var h = {}; kesintiKayitlari().forEach(function(k){ var a = avansAy(k) + '|' + k.personelId; (h[a] = h[a] || []).push(k); });
+      _kesintiCache = { ref: state.tanimKayitlari, h: h };
+    }
+    return _kesintiCache.h;
+  }
+  function personelAyKesinti(pid, ay){ return muhR2(toplamla(kesintiHarita()[ay + '|' + pid] || [], function(k){ return k.tutar; })); }
+  function kesintiAyToplam(ay){ return muhR2(toplamla(kesintiKayitlari().filter(function(k){ return avansAy(k) === ay; }), function(k){ return k.tutar; })); }
+  function kesintiKisaYazi(k){ return kvTarihTR(k.tarih) + ' ' + virgoTl(k.tutar) + (Number(k.yevmiye) > 0 ? ' (' + fmt2(k.yevmiye) + ' gün)' : '') + (k.not_ ? ' · ' + k.not_ : ''); }
+  function kesintiDetay(pid, ay){ return (kesintiHarita()[ay + '|' + pid] || []).map(kesintiKisaYazi).join('\n'); }
+  // Kişinin kesinti tutarı: yevmiye yazıldıysa kartındaki aylık net ÷ 30 × gün (net maaş yoksa null), yoksa yazılan tutar
+  function kesintiKisiTutar(pid, v){
+    var g = Math.max(0, Number(v.yevmiye) || 0); if (!(g > 0)) return muhR2(Math.max(0, Number(v.tutar) || 0));
+    var p = (state.personel || []).find(function(x){ return x.id === pid; }), net = p ? personelNetTL(p) : 0;
+    return net > 0 ? muhR2(net / 30 * g) : null;
+  }
+  function kesintiKontrol(v){
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.tarih || '')) return 'Kesintinin gününü seçin.';
+    if (!/^\d{4}-\d{2}$/.test(v.ay || '')) return 'Kesintinin hangi ayın maaşından yapılacağını seçin.';
+    if (!(Number(v.tutar) > 0) && !(Number(v.yevmiye) > 0)) return 'Kesinti tutarını (₺) ya da yevmiyeyi (gün) yazın.';
+    if (!String(v.not_ || '').trim()) return 'Kesintinin nedenini nota yazın.';
+    return '';
+  }
+  // Düzenleme formu (liste kendi tablosunda; Düzenle bu tanımla açılır)
+  var MAAS_KESINTI_TANIM = {
+    key: 'maaskesinti', collection: 'tanimKayitlari', state: 'tanimKayitlari', filtre: function(t){ return t.tur === 'maasKesintisi'; }, listeBaslik: 'Maaş kesintileri', yeniEtiket: '+ Kesinti', duzenleBaslik: 'Maaş kesintisi',
+    fields: function(v){ return [ {key:'personelId', label:'Personel', type:'select', options: personelSecenek, required:true},
+      {key:'tarih', label:'Gün', type:'date'},
+      {key:'tutar', label:'Tutar (₺)', type:'number', para:false},
+      {key:'yevmiye', label:'ya da yevmiye (gün)', type:'number', para:false, hint:'Yazarsanız tutar kişinin net maaşı ÷ 30 × gün olarak hesaplanır; tutarı elle yazmak için 0 bırakın'},
+      {key:'ay', label:'Hangi ayın maaşından', type:'select', options: function(){ return avansAySecenek(v && v.ay); }, hint:'Kesinti yalnız bu ayın maaşından düşülür; Aylık maaş\'taki Kalan ödenecek buna göre hesaplanır'},
+      {key:'not_', label:'Not (neden)', type:'text', required:true} ]; },
+    defaults: function(){ return { tur:'maasKesintisi', personelId:'', tarih: todayISO(), ay: thisMonthKey(), tutar:0, yevmiye:0, not_:'' }; },
+    canli: function(v){
+      var h = kesintiKontrol(v); if (h && !/nota yazın/.test(h)) return '<div class="ck"><span class="neg">' + esc(h) + '</span></div>';
+      var t = kesintiKisiTutar(v.personelId, v);
+      if (t == null) return '<div class="ck"><span class="neg">Yevmiye için kişinin net maaşı gerekli (Tanımlar › Personel)</span></div>';
+      return '<div class="ck">' + esc(muhAyAdi(v.ay)) + ' maaşından<b>' + (Number(v.yevmiye) > 0 ? fmt2(v.yevmiye) + ' gün' : 'elle tutar') + '</b></div><div class="ck ana">Kesinti<b class="neg">−' + virgoTl(t) + '</b></div>';
+    },
+    hazirla: function(v){
+      v.yevmiye = Math.max(0, Number(v.yevmiye) || 0); v.not_ = String(v.not_ || '').trim();
+      var h = kesintiKontrol(v); if (h){ toast(h, true); return false; }
+      var t = kesintiKisiTutar(v.personelId, v); if (t == null){ toast(personelAdi(v.personelId) + ': yevmiye için Tanımlar › Personel\'de net maaş girilmemiş; tutarı ₺ olarak yazın.', true); return false; }
+      if (!(t > 0)){ toast('Kesinti tutarı sıfır çıktı.', true); return false; }
+      v.tutar = t; v.tur = 'maasKesintisi'; return v; }
+  };
+  function kesintiFormHtml(ay){
+    if (!izinVar('ekle')) return '<div class="helper">Kesinti eklemek için yetkiniz yok.</div>';
+    var gun = ay === thisMonthKey() ? todayISO() : ay + '-01';
+    return '<div class="mk-form" data-ksform="' + ay + '">' +
+      '<div class="mk-kisiler" role="group" aria-label="Maaşından kesinti yapılacak personel"><label class="mk-chip"><input type="checkbox" data-kshepsi="1"> <b>Hepsi</b></label>' +
+        mesaiKisileri(ay).map(function(p){ return '<label class="mk-chip"><input type="checkbox" data-ksp="' + escAttr(p.id) + '"> ' + esc(p.ad) + '</label>'; }).join('') + '</div>' +
+      '<div class="mk-satir">' +
+        '<label>Gün<input type="date" data-ksf="tarih" value="' + gun + '"></label>' +
+        '<label>Tutar (₺)<input type="number" min="0" step="0.01" data-ksf="tutar" style="width:120px" placeholder="kişi başı"></label>' +
+        '<label>ya da yevmiye (gün)<input type="number" min="0" step="0.5" data-ksf="yevmiye" style="width:90px" placeholder="ör. 1"></label>' +
+        '<label>Hangi ayın maaşından<select data-ksf="ay">' + avansAySecenek(ay).map(function(o){ return '<option value="' + o.value + '"' + (o.value === ay ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="mk-not">Not (neden)<input type="text" data-ksf="not_" placeholder="ör. hasar, ceza, telefon, icra"></label>' +
+        '<button type="button" class="btn small" data-ksekle="1">+ Kesinti ekle</button>' +
+      '</div><div class="helper" data-ksonizle="1">Kesinti yapılacak kişiyi seçin; tutarı ya da yevmiyeyi ve nedenini yazın.</div></div>';
+  }
+  function kesintiFormOku(f){
+    var v = {}; f.querySelectorAll('[data-ksf]').forEach(function(i){ v[i.dataset.ksf] = i.value; });
+    v.tutar = muhR2(Number(v.tutar) || 0); v.yevmiye = Math.max(0, Number(v.yevmiye) || 0); v.not_ = String(v.not_ || '').trim();
+    v.kisiler = Array.prototype.map.call(f.querySelectorAll('[data-ksp]:checked'), function(i){ return i.dataset.ksp; });
+    return v;
+  }
+  function kesintiOnizle(f){
+    var el = f.querySelector('[data-ksonizle]'); if (!el) return;
+    var v = kesintiFormOku(f), n = v.kisiler.length;
+    if (!(v.tutar > 0) && !(v.yevmiye > 0)){ el.innerHTML = 'Kesinti yapılacak kişiyi seçin; tutarı ya da yevmiyeyi ve nedenini yazın.'; return; }
+    var h = kesintiKontrol(v); if (h && !/nota yazın/.test(h)){ el.innerHTML = '<span class="neg">' + esc(h) + '</span>'; return; }
+    var P = kvParam(), MH = aylikMesaiHarita(), kisi = [], top = 0, eksik = [], fazla = [];
+    v.kisiler.forEach(function(pid){
+      var t = kesintiKisiTutar(pid, v), ad = personelAdi(pid); if (t == null){ eksik.push(ad); return; }
+      top += t; if (v.yevmiye > 0) kisi.push(ad + ' ' + virgoTl(t));
+      var p = (state.personel || []).find(function(x){ return x.id === pid; }), hak = p ? avansHakEdilen(p, v.ay, P, MH) : null;
+      if (hak != null && hak - personelAyAvans(pid, v.ay) - personelAyKesinti(pid, v.ay) - t < -0.004) fazla.push(ad);
+    });
+    el.innerHTML = [esc(kvTarihTR(v.tarih)), v.yevmiye > 0 ? fmt2(v.yevmiye) + ' gün yevmiye' + (kisi.length ? ': ' + esc(kisi.join(', ')) : '') : '<b>' + virgoTl(v.tutar) + '</b>' + (n > 1 ? ' × ' + n + ' kişi' : ''),
+      n > 1 || v.yevmiye > 0 ? (n ? 'toplam <b>' + virgoTl(top) + '</b>' : '') : '', esc(muhAyAdi(v.ay)) + ' maaşından düşülür', n ? '' : '<span class="neg">kişi seçilmedi</span>', v.not_ ? '' : '<span class="neg">nedeni nota yazın</span>'].filter(Boolean).join(' · ') +
+      (eksik.length ? '<br><span class="neg">Yevmiye için net maaş girilmemiş: ' + esc(eksik.join(', ')) + ' (tutarı ₺ olarak yazın)</span>' : '') +
+      (fazla.length ? '<br><span class="neg">⚠ Avans ve kesintiler hak edilen netten fazla, kalan eksiye düşer: ' + esc(fazla.join(', ')) + '</span>' : '');
+  }
+  function kesintiEkle(f){
+    if (!izinVar('ekle')){ toast(izinYokMesaji('ekle'), true); return; }
+    var v = kesintiFormOku(f), kisiler = v.kisiler; delete v.kisiler;
+    if (!kisiler.length){ toast('Kesinti yapılacak kişiyi seçin.', true); return; }
+    var h = kesintiKontrol(v); if (h){ toast(h, true); return; }
+    var tutar = {}, eksik = kisiler.filter(function(pid){ tutar[pid] = kesintiKisiTutar(pid, v); return tutar[pid] == null; });
+    if (eksik.length){ toast(eksik.map(personelAdi).join(', ') + ': yevmiye için Tanımlar › Personel\'de net maaş girilmemiş; tutarı ₺ olarak yazın.', true); return; }
+    Promise.all(kisiler.map(function(pid){ return kayitEkle('tanimKayitlari', Object.assign({ tur: 'maasKesintisi', personelId: pid }, v, { tutar: tutar[pid] })); }))
+      .then(function(){ var top = muhR2(toplamla(kisiler, function(pid){ return tutar[pid]; }));
+        toast('✓ ' + (kisiler.length > 1 ? kisiler.length + ' kişiye toplam ' : personelAdi(kisiler[0]) + ': ') + virgoTl(top) + ' kesinti eklendi (' + muhAyAdi(v.ay) + ' maaşından düşülür)');
+        ['tutar', 'yevmiye', 'not_'].forEach(function(k){ var i = f.querySelector('[data-ksf="' + k + '"]'); if (i) i.value = ''; });
+        f.querySelectorAll('[data-ksp]:checked, [data-kshepsi]:checked').forEach(function(i){ i.checked = false; }); kesintiOnizle(f); })
+      .catch(function(e){ toast('Kaydedilemedi: ' + dbErrMsg(e), true); });
+  }
+  function kesintiSil(id){
+    if (!izinVar('sil')){ toast(izinYokMesaji('sil'), true); return; }
+    var k = kesintiKayitlari().find(function(x){ return x.id === id; }); if (!k) return;
+    confirmSil(personelAdi(k.personelId) + ' · ' + kvTarihTR(k.tarih) + ' · ' + virgoTl(k.tutar) + ' maaş kesintisi silinsin mi?', function(){
+      db.collection('tanimKayitlari').doc(id).delete().then(function(){ toast('Silindi'); }).catch(function(e){ toast('Silinemedi: ' + dbErrMsg(e), true); }); });
+  }
+  // Seçilen ayın maaşından yapılacak kesintiler (yeniden eskiye); kişi başı toplam Aylık maaş'ta
+  function kesintiAyHtml(ay){
+    var l = kesintiKayitlari().filter(function(k){ return avansAy(k) === ay; });
+    if (!l.length) return '<div class="empty">' + esc(muhAyAdi(ay)) + ' maaşından yapılacak kesinti yok.</div>';
+    var duz = izinVar('duzenle'), sil = izinVar('sil'), GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+    l.sort(function(a, b){ return String(b.tarih || '').localeCompare(String(a.tarih || '')) || personelAdi(a.personelId).localeCompare(personelAdi(b.personelId), 'tr'); });
+    return '<div class="tablewrap"><table class="mk-liste av-liste"><thead><tr><th>Gün</th><th>Personel</th><th class="num">Tutar</th><th>Not (neden)</th>' + (duz || sil ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      l.map(function(k){ var t = String(k.tarih || ''), baskaAy = t.slice(0, 7) !== ay;
+        return '<tr data-rid="' + escAttr(k.id) + '"><td class="mk-gun">' + esc(kvTarihTR(t)) + ' <span class="muted">' + esc(GUN[new Date(t + 'T12:00:00').getDay()] || '') + '</span>' + (baskaAy ? '<div class="muted" style="font-size:11px">' + esc(muhAyAdi(ay)) + ' maaşından</div>' : '') + '</td>' +
+          '<td>' + esc(personelAdi(k.personelId) || '—') + '</td><td class="num"><b class="neg">−' + virgoTl(k.tutar) + '</b>' + (Number(k.yevmiye) > 0 ? '<div class="muted" style="font-size:11px">' + fmt2(k.yevmiye) + ' gün yevmiye</div>' : '') + '</td>' +
+          '<td>' + esc(k.not_ || '') + '</td>' +
+          (duz || sil ? '<td style="white-space:nowrap">' + (duz ? '<button type="button" class="btn secondary small" data-ksduz="' + escAttr(k.id) + '">Düzenle</button> ' : '') + (sil ? '<button type="button" class="btn secondary small" data-kssil="' + escAttr(k.id) + '" aria-label="Sil">Sil</button>' : '') + '</td>' : '') + '</tr>'; }).join('') +
+      '<tr class="kv-alt"><td colspan="2"><b>Toplam</b> · ' + l.length + ' kesinti</td><td class="num"><b class="neg">−' + virgoTl(kesintiAyToplam(ay)) + '</b></td><td colspan="' + (duz || sil ? 2 : 1) + '"></td></tr></tbody></table></div>';
+  }
   // r362: İK & İzin › Aylık maaş — seçilen ayın maaşı kişi kişi kendiliğinden: Tanımlar › Personel'deki net maaş, işe giriş / çıkış ayı (kıst),
   // gelmediği günler (1/30) ve eksik saatler (1/225) düşülür, Aylık mesai eklenir; brüt ve işveren maliyeti bordro modelinden (personelAyBordroTL).
   // Yalnız bilgi: kayıt yazmaz. Altında yıl içinde ay ay ödenecek net. Maliyet görme yetkisi olmayan rolde görünmez.
@@ -24591,18 +24730,20 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var r = personelAyBordroTL(p, ay, P), m = r.tam > 0 && r.oran > 0 ? personelAyMesai(p, ay, MH) : null, mt = m ? m.tutar : 0;
     var kesinti = r.netAylik * Math.max(0, r.tam - r.oran), mesaiMaliyet = mt * (r.net > 0 ? r.maliyet / r.net : 1);
     var av = personelAyAvans(p.id, ay); // r409: o ayın maaşından düşülecek avans
-    return { p: p, r: r, m: m, mesai: mt, kesinti: kesinti, odenecek: r.net + mt, avans: av, kalan: r.net + mt - av, brut: r.brut == null ? null : r.brut + mt * (r.net > 0 ? r.brut / r.net : 1), maliyet: r.maliyet + mesaiMaliyet };
+    var mk = personelAyKesinti(p.id, ay); // r455: o ayın maaşından yapılan kesinti (netten; brüt / maliyet değişmez)
+    return { p: p, r: r, m: m, mesai: mt, kesinti: kesinti, odenecek: r.net + mt, avans: av, maasKesinti: mk, kalan: r.net + mt - av - mk, brut: r.brut == null ? null : r.brut + mt * (r.net > 0 ? r.brut / r.net : 1), maliyet: r.maliyet + mesaiMaliyet };
   }
   function ikMaasHtml(ay){
     var P = kvParam(), MH = aylikMesaiHarita(), bu = thisMonthKey();
     var kisiler = (state.personel || []).filter(function(p){ return KV_MODEL.kistOran(ay, p.iseGiris, p.istenCikis, 0) > 0; });
     if (!kisiler.length) return '<div class="empty">' + esc(muhAyAdi(ay)) + ' ayında çalışan personel yok.</div>';
-    var T = { odenecek: 0, kesinti: 0, mesai: 0, avans: 0, kalan: 0, brut: 0, maliyet: 0, net: 0 }, eksikMaas = [];
+    var T = { odenecek: 0, kesinti: 0, mesai: 0, avans: 0, maasKesinti: 0, kalan: 0, brut: 0, maliyet: 0, net: 0 }, eksikMaas = [];
     var tl = function(v, cls){ v = Number(v) || 0; return Math.abs(v) < 0.005 ? '<span class="muted">-</span>' : '<span' + (cls ? ' class="' + cls + '"' : '') + '>' + virgoTl(v) + '</span>'; };
+    var kv = kisiler.some(function(p){ return personelAyKesinti(p.id, ay) > 0.004; }); // r455: Maaş kesintisi sütunu yalnız kesinti olan ayda
     var satir = kisiler.map(function(p){
-      if (!(personelNetTL(p) > 0)){ eksikMaas.push(p.ad); return '<tr><td>' + esc(p.ad) + (p.rol ? ' <span class="muted">· ' + esc(p.rol) + '</span>' : '') + '</td><td colspan="9" class="muted">Net maaş girilmemiş (Tanımlar › Personel)</td></tr>'; }
+      if (!(personelNetTL(p) > 0)){ eksikMaas.push(p.ad); return '<tr><td>' + esc(p.ad) + (p.rol ? ' <span class="muted">· ' + esc(p.rol) + '</span>' : '') + '</td><td colspan="' + (kv ? 10 : 9) + '" class="muted">Net maaş girilmemiş (Tanımlar › Personel)</td></tr>'; }
       var x = ikMaasKisi(p, ay, P, MH), r = x.r, e = r.eksik;
-      T.odenecek += x.odenecek; T.kesinti += x.kesinti; T.mesai += x.mesai; T.avans += x.avans; T.kalan += x.kalan; T.brut += x.brut || 0; T.maliyet += x.maliyet; T.net += r.netAylik;
+      T.odenecek += x.odenecek; T.kesinti += x.kesinti; T.mesai += x.mesai; T.avans += x.avans; T.maasKesinti += x.maasKesinti; T.kalan += x.kalan; T.brut += x.brut || 0; T.maliyet += x.maliyet; T.net += r.netAylik;
       var gir = /^\d{4}-\d{2}-\d{2}/.test(p.iseGiris || '') && p.iseGiris.slice(0, 7) === ay, cik = /^\d{4}-\d{2}-\d{2}/.test(p.istenCikis || '') && p.istenCikis.slice(0, 7) === ay;
       var calisma = r.tam < 1 ? fmt2(r.tam * 30) + ' / 30 gün' + (gir ? ' · giriş ' + kvTarihTR(p.iseGiris) : '') + (cik ? ' · çıkış ' + kvTarihTR(p.istenCikis) : '') : 'tam ay';
       var kesTitle = [eksikDetayMetni(e), r.tam < 1 ? 'giriş / çıkış ayı: ' + fmt2(r.tam * 30) + ' gün çalışma (30 gün üzerinden)' : ''].filter(Boolean).join(' · ');
@@ -24613,20 +24754,22 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         '<td class="num" title="' + escAttr(x.m && x.mesai ? mesaiDetayMetni(x.m) : 'Bu ay mesai girilmemiş') + '">' + tl(x.mesai, 'pos') + (x.m && x.m.toplamSaat ? '<div class="muted" style="font-size:11px">' + saatDk(x.m.toplamSaat) + ' sa</div>' : '') + '</td>' +
         '<td class="num" title="' + escAttr('Net maaş' + (kesTitle ? ' − ' + kesTitle : '') + (x.mesai ? ' + mesai' : '')) + '">' + virgoTl(x.odenecek) + '</td>' +
         '<td class="num" title="' + escAttr(x.avans ? (avansHarita()[ay + '|' + p.id] || []).map(function(k){ return kvTarihTR(k.tarih) + ' ' + virgoTl(k.tutar); }).join(' · ') : 'Bu ayın maaşından düşülecek avans yok') + '">' + tl(-x.avans, 'neg') + '</td>' +
-        '<td class="num"' + (x.kalan < -0.004 ? ' title="Avans hak edilen netten fazla"' : '') + '><b' + (x.kalan < -0.004 ? ' class="neg"' : '') + '>' + virgoTl(x.kalan) + '</b></td>' +
+        (kv ? '<td class="num" title="' + escAttr(x.maasKesinti ? kesintiDetay(p.id, ay) : 'Bu ayın maaşından kesinti yok') + '">' + tl(-x.maasKesinti, 'neg') + '</td>' : '') +
+        '<td class="num"' + (x.kalan < -0.004 ? ' title="Avans' + (x.maasKesinti ? ' ve kesinti' : '') + ' hak edilen netten fazla"' : '') + '><b' + (x.kalan < -0.004 ? ' class="neg"' : '') + '>' + virgoTl(x.kalan) + '</b></td>' +
         '<td class="num">' + (x.brut == null ? '<span class="muted">-</span>' : virgoTl(x.brut)) + '</td>' +
         '<td class="num"' + (r.maliyetGirilen ? ' title="İşveren maliyeti Tanımlar › Personel\'de elle girilmiş"' : '') + '>' + virgoTl(x.maliyet) + (r.maliyetGirilen ? ' <span class="muted" style="font-size:11px">(elle)</span>' : '') + '</td></tr>';
     }).join('');
-    var html = '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Personel</th><th class="num">Net maaş (aylık)</th><th>Çalışma</th><th class="num">Kesinti ' + infoIco('Gelmediği günler (Devamsız, Raporlu, onaylı Ücretsiz / Rapor izni) her gün aylık net maaşın 1/30\'u; erken çıkış / geç gelme her saat 1/225\'i. İşe giriş / çıkış ayında yalnız çalışılan günler ödenir.') + '</th><th class="num">Mesai</th><th class="num">Hak edilen net</th><th class="num">Avans ' + infoIco('Yukarıdaki Avans bölümünde bu ayın maaşından düşülecek diye girilen avanslar.') + '</th><th class="num">Kalan ödenecek ' + infoIco('Hak edilen net − avans: ay sonunda personele ödenecek kalan net maaş.') + '</th><th class="num">Brüt (tahmini) ' + infoIco('Net maaştan bordro modeliyle (Tanımlar\'daki asgari ücret, vergi dilimi ve teşvik ayarları) hesaplanan brüt. Kesin tutar müşavirin bordrosundadır.') + '</th><th class="num">İşveren maliyeti ' + infoIco('Brüt + işveren SGK ve işsizlik payı (Tanımlar › Personel\'de işveren maliyeti elle girilmişse o). Şirkete toplam maliyet.') + '</th></tr></thead><tbody>' + satir +
-      '<tr class="kv-alt"><td><b>Toplam</b></td><td class="num"><b>' + virgoTl(T.net) + '</b></td><td></td><td class="num">' + tl(-T.kesinti, 'neg') + '</td><td class="num">' + tl(T.mesai, 'pos') + '</td><td class="num"><b>' + virgoTl(T.odenecek) + '</b></td><td class="num"><b>' + tl(-T.avans, 'neg') + '</b></td><td class="num"><b>' + virgoTl(T.kalan) + '</b></td><td class="num"><b>' + virgoTl(T.brut) + '</b></td><td class="num"><b>' + virgoTl(T.maliyet) + '</b></td></tr></tbody></table></div>';
+    var html = '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Personel</th><th class="num">Net maaş (aylık)</th><th>Çalışma</th><th class="num">Kesinti ' + infoIco('Gelmediği günler (Devamsız, Raporlu, onaylı Ücretsiz / Rapor izni) her gün aylık net maaşın 1/30\'u; erken çıkış / geç gelme her saat 1/225\'i. İşe giriş / çıkış ayında yalnız çalışılan günler ödenir.') + '</th><th class="num">Mesai</th><th class="num">Hak edilen net</th><th class="num">Avans ' + infoIco('Yukarıdaki Avans bölümünde bu ayın maaşından düşülecek diye girilen avanslar.') + '</th>' + (kv ? '<th class="num">Maaş kesintisi ' + infoIco('Yukarıdaki Maaş kesintisi bölümünde bu ayın maaşından yapılacak diye girilen kesintiler (ceza, hasar, icra…). Netten düşülür; brüt ve işveren maliyeti değişmez. Bordroda Diğer kesintiler\'e girer.') + '</th>' : '') + '<th class="num">Kalan ödenecek ' + infoIco('Hak edilen net − avans' + (kv ? ' − maaş kesintisi' : '') + ': ay sonunda personele ödenecek kalan net maaş.') + '</th><th class="num">Brüt (tahmini) ' + infoIco('Net maaştan bordro modeliyle (Tanımlar\'daki asgari ücret, vergi dilimi ve teşvik ayarları) hesaplanan brüt. Kesin tutar müşavirin bordrosundadır.') + '</th><th class="num">İşveren maliyeti ' + infoIco('Brüt + işveren SGK ve işsizlik payı (Tanımlar › Personel\'de işveren maliyeti elle girilmişse o). Şirkete toplam maliyet.') + '</th></tr></thead><tbody>' + satir +
+      '<tr class="kv-alt"><td><b>Toplam</b></td><td class="num"><b>' + virgoTl(T.net) + '</b></td><td></td><td class="num">' + tl(-T.kesinti, 'neg') + '</td><td class="num">' + tl(T.mesai, 'pos') + '</td><td class="num"><b>' + virgoTl(T.odenecek) + '</b></td><td class="num"><b>' + tl(-T.avans, 'neg') + '</b></td>' + (kv ? '<td class="num"><b>' + tl(-T.maasKesinti, 'neg') + '</b></td>' : '') + '<td class="num"><b>' + virgoTl(T.kalan) + '</b></td><td class="num"><b>' + virgoTl(T.brut) + '</b></td><td class="num"><b>' + virgoTl(T.maliyet) + '</b></td></tr></tbody></table></div>';
     var notlar = [];
-    if (ay === bu) notlar.push('Ay sürüyor: gelmediği gün, eksik saat, mesai ve avans girildikçe rakamlar kendiliğinden güncellenir.');
-    if (T.kalan < -0.004 || kisiler.some(function(p){ return personelNetTL(p) > 0 && ikMaasKisi(p, ay, P, MH).kalan < -0.004; })) notlar.push('<span class="neg">⚠ Avansı hak edilen netten fazla olan var; fark sonraki ayın maaşından düşülecekse fazlası için avansı düzenleyip ayını değiştirin.</span>');
+    if (ay === bu) notlar.push('Ay sürüyor: gelmediği gün, eksik saat, mesai, avans ve kesinti girildikçe rakamlar kendiliğinden güncellenir.');
+    if (T.kalan < -0.004 || kisiler.some(function(p){ return personelNetTL(p) > 0 && ikMaasKisi(p, ay, P, MH).kalan < -0.004; })) notlar.push('<span class="neg">⚠ Avansı' + (kv ? ' / kesintisi' : '') + ' hak edilen netten fazla olan var; fark sonraki ayın maaşından düşülecekse fazlası için kaydı düzenleyip ayını değiştirin.</span>');
     else if (ay > bu) notlar.push('Gelecek ay: şimdilik tam ay maaş görünür.');
     var b = bordrolar().filter(function(x){ return x.ay === ay; });
-    if (b.length){ var bn = 0, bm = 0, ba = 0; b.forEach(function(x){ var h = bordroHesap(x); bn += h.net + (Number(x.avans) || 0); ba += Number(x.avans) || 0; bm += h.maliyet; });
-      notlar.push('Bordro Özeti\'ne girilen ' + esc(muhAyAdi(ay)) + ' bordrosu: net <b>' + virgoTl(bn) + '</b>' + (ba ? ' (avans dahil)' : '') + ', şirkete maliyet <b>' + virgoTl(bm) + '</b>' + (Math.abs(bn - T.odenecek) > 1 ? ' <span class="muted">(hesaplanan hak edilen netten fark ' + virgoTl(bn - T.odenecek) + ')</span>' : ' ✓') + '.' +
-        (Math.abs(ba - T.avans) > 0.5 ? ' <span class="neg">Bordrodaki avans kesintisi ' + virgoTl(ba) + ', burada girilen avans ' + virgoTl(T.avans) + '.</span>' : '')); }
+    if (b.length){ var bn = 0, bm = 0, ba = 0, bk = 0; b.forEach(function(x){ var h = bordroHesap(x); bn += h.net + (Number(x.avans) || 0) + (Number(x.digerKesinti) || 0); ba += Number(x.avans) || 0; bk += Number(x.digerKesinti) || 0; bm += h.maliyet; });
+      notlar.push('Bordro Özeti\'ne girilen ' + esc(muhAyAdi(ay)) + ' bordrosu: net <b>' + virgoTl(bn) + '</b>' + (ba || bk ? ' (' + (ba && bk ? 'avans ve kesinti' : ba ? 'avans' : 'kesinti') + ' dahil)' : '') + ', şirkete maliyet <b>' + virgoTl(bm) + '</b>' + (Math.abs(bn - T.odenecek) > 1 ? ' <span class="muted">(hesaplanan hak edilen netten fark ' + virgoTl(bn - T.odenecek) + ')</span>' : ' ✓') + '.' +
+        (Math.abs(ba - T.avans) > 0.5 ? ' <span class="neg">Bordrodaki avans kesintisi ' + virgoTl(ba) + ', burada girilen avans ' + virgoTl(T.avans) + '.</span>' : '') +
+        (T.maasKesinti - bk > 0.5 ? ' <span class="neg">Bordrodaki diğer kesintiler ' + virgoTl(bk) + ', burada girilen maaş kesintisi ' + virgoTl(T.maasKesinti) + ': bordroyu düzenleyin.</span>' : '')); }
     else if (ay < bu) notlar.push(esc(muhAyAdi(ay)) + ' bordrosu Bordro Özeti\'ne henüz girilmedi; müşavirin bordrosu gelince girildiğinde burada karşılaştırılır.');
     if (eksikMaas.length) notlar.push('Maaşı girilmemiş: ' + eksikMaas.map(esc).join(', ') + '.');
     if (notlar.length) html += '<div class="helper" style="margin-top:6px">' + notlar.join('<br>') + '</div>';
@@ -24650,7 +24793,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       host.innerHTML = '<div class="block"><div class="block-head"><h3>Gelmediği günler '+infoIco('Her gün kayıt girmeniz gerekmez. İşaretsiz iş günü çalışıldı sayılır. Kutuya tıkladıkça Devamsız, Raporlu, İzinli ve boş arasında değişir, hemen kaydedilir. Sağdaki kutuya gün numaralarını da yazabilirsiniz (örn. 3, 7, 12-14); yazılanlar Devamsız olur.\n\nDevamsız ve Raporlu günler aylık maaştan 1/30 olarak düşer ve aşağıdaki Aylık maaş\'a yansır.\n\nErken çıkış / geç gelme saatleri aşağıdaki Günlük ayrıntı\'da "Eksik saat" olarak girilir; her saat 1/225 düşer. Geç gelme 15 dk\'lık dilimlerle kesilir (1–15 dk → 15 dk, 16–30 dk → 30 dk).')+'</h3><div class="bh-actions"><input type="month" id="gyAy" value="'+thisMonthKey()+'"></div></div><div class="block-body" id="gyIcerik"></div></div>'+
         '<div class="block"><div class="block-head"><h3>Mesai '+infoIco('Mesai gün gün girilir: kim, hangi gün, hangi saatler arasında (birden çok kişi birlikte seçilebilir). Süre = bitiş − başlangıç − mola; gece yarısını geçebilir (22:00 – 02:00).\n\nTür kendiliğinden: pazar ya da resmî / dinî tatil → Pazar / tatil; cumartesi → Cumartesi; hafta içi saatlerin çoğu 20:00 – 06:00 arasındaysa Gece; gerisi Diğer fazla mesai. Gerekirse elle seçilir.\n\nÜcret: net maaş ÷ 225 × (1 + zam %) × saat; aşağıdaki Aylık maaş\'a eklenir. Yalnız normal maaşının üstüne çalışılan saatleri girin: işi zaten gece vardiyası olan kişinin normal saatleri maaşına dahildir.\n\nEski usulle (sayı olarak) girilmiş mesai silinmeden gün gün listeye aktarılır: günü, kutuya yazıldığı gün (İşlem Geçmişi\'nden) alınır, bulunamazsa "gün girilmemiş" görünür; saati bilinmediği için "saat girilmemiş", Düzenle\'den tamamlanabilir; toplamı değişmez. Yeni girilen mesai eskisinin üstüne eklenir. Fazla çalışma yılda en çok 270 saattir (İş Kanunu md. 41).')+'</h3></div><div class="block-body"><div id="gyMesaiForm"></div><div id="gyMesaiIcerik"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 6px"><h4 style="margin:0;font-size:13px">Gün gün mesai</h4><span id="gyMesaiSil"></span></div><div id="gyMesaiListe"></div></div></div>'+
         '<div class="block" id="gyAvansBlok"><div class="block-head"><h3>Avans '+infoIco('Personele maaşından önce verilen avans mesai gibi buradan girilir: kime (birden çok kişi birlikte seçilebilir, her birine aynı tutar yazılır), hangi gün, ne kadar (₺), hangi ayın maaşından düşüleceği (varsayılan yukarıda seçili ay) ve hangi kasa / banka hesabından ödendiği.\n\nAşağıdaki Aylık maaş\'ta Avans sütununa geçer; Kalan ödenecek = hak edilen net − avans.\n\nHesap seçilirse ödeme Kasa & Banka hareketlerine ("Avans") ve muhasebe fişine (196 Personel Avansları borç / kasa-banka alacak) girer. Müşavirin bordrosu Bordro Özeti\'ne girilirken o ayın avans toplamı "Avans kesintisi"ne önerilir; avans orada kapanır. Hesap "Seçilmedi" ise yalnız maaş hesabında kullanılır.\n\nAvans hak edilen netten fazlaysa fark sonraki aydan düşülecekse avansı düzenleyip ayını değiştirin (ya da ikiye bölün).')+'</h3><div class="bh-actions"><span class="muted" id="gyAvansAy"></span></div></div><div class="block-body"><div id="gyAvansForm"></div><div id="gyAvansIcerik"></div></div></div>'+
-        '<div class="block" id="gyMaasBlok"><div class="block-head"><h3>Aylık maaş '+infoIco('Seçilen ayın maaşı kişi kişi, kendiliğinden hesaplanır: Tanımlar › Personel\'deki net maaştan gelmediği günler (1/30) ve eksik saatler (1/225) düşülür, Aylık mesai eklenir; işe giriş / çıkış ayında çalışılan gün kadar. Avans bölümünde bu ayın maaşından düşülecek avanslar çıkarılınca Kalan ödenecek bulunur. Brüt ve işveren maliyeti bordro modelinden tahmindir; kesin tutar müşavirin bordrosundadır (Bordro Özeti\'ne girilince burada karşılaştırılır). Ay, yukarıdaki takvimden seçilir. Yalnız bilgi: kayıt oluşturmaz.')+'</h3><div class="bh-actions"><span class="muted" id="gyMaasAy"></span></div></div><div class="block-body" id="gyMaasIcerik"></div></div>'+
+        '<div class="block" id="gyKesintiBlok"><div class="block-head"><h3>Maaş kesintisi '+infoIco('O aya mahsus maaştan kesinti (ceza, hasar, telefon, icra…) buradan girilir: kimden (birden çok kişi birlikte seçilebilir), hangi gün, ne kadar ve nedeni (not, zorunlu). Tutar ₺ olarak ya da yevmiye (gün) olarak yazılır: yevmiye kişinin net maaşı ÷ 30 × gün.\n\nYalnız seçilen ayın maaşından düşülür (varsayılan yukarıda seçili ay): aşağıdaki Aylık maaş\'ta Maaş kesintisi sütununa geçer; Kalan ödenecek = hak edilen net − avans − kesinti. Sonraki aylar etkilenmez.\n\nNetten yapılan kesintidir: brüt, SGK, vergi ve işveren maliyeti değişmez. Program hazırladığı bordroda ve Kişi kişi bordro\'da kişinin satırına, Bordro Özeti\'nde Diğer kesintiler\'e (369) girer; net maaş ödemesi kalan tutardır. Kasa / banka hareketi oluşturmaz.\n\nDisiplin cezası olarak ücret kesme ayda en çok 2 gündelik olabilir ve nedeniyle birlikte işçiye hemen bildirilir (İş Kanunu md. 38).')+'</h3><div class="bh-actions"><span class="muted" id="gyKesintiAy"></span></div></div><div class="block-body"><div id="gyKesintiForm"></div><div id="gyKesintiIcerik"></div></div></div>'+
+        '<div class="block" id="gyMaasBlok"><div class="block-head"><h3>Aylık maaş '+infoIco('Seçilen ayın maaşı kişi kişi, kendiliğinden hesaplanır: Tanımlar › Personel\'deki net maaştan gelmediği günler (1/30) ve eksik saatler (1/225) düşülür, Aylık mesai eklenir; işe giriş / çıkış ayında çalışılan gün kadar. Avans ve Maaş kesintisi bölümlerinde bu ayın maaşından düşülecek avanslar ve kesintiler çıkarılınca Kalan ödenecek bulunur. Brüt ve işveren maliyeti bordro modelinden tahmindir; kesin tutar müşavirin bordrosundadır (Bordro Özeti\'ne girilince burada karşılaştırılır). Ay, yukarıdaki takvimden seçilir. Yalnız bilgi: kayıt oluşturmaz.')+'</h3><div class="bh-actions"><span class="muted" id="gyMaasAy"></span></div></div><div class="block-body" id="gyMaasIcerik"></div></div>'+
         '<div class="block"><div class="block-head"><h3>Aylık özet</h3><div class="bh-actions"><input type="month" id="gpAy" value="'+thisMonthKey()+'"></div></div><div class="block-body tablewrap" id="gpOzet"></div></div>'+
         '<div class="block"><div class="block-head"><h3>Yıllık izin hakları '+infoIco('İş Kanunu md. 53: hizmet süresi 1–5 yıl (5 dahil) 14 gün, 5–15 yıl 20 gün, 15 yıl ve üstü 26 gün; 18 yaş ve altı ile 50 yaş ve üstü en az 20 gün. Doğum tarihi ve devreden izin personel kartından girilir.')+'</h3></div><div class="block-body tablewrap" id="gpIzinHak"></div></div>'+
         '<div id="bolum-izin"></div>'+
@@ -24676,11 +24820,24 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         var d = e.target.closest('[data-avduz]'); if (d){ d.blur(); var k = avansKayitlari().find(function(x){ return x.id === d.dataset.avduz; }); if (k) crudDuzenle(AVANS_TANIM, Object.assign({ ay: avansAy(k), belgeNo: '' }, k)); return; }
         var s = e.target.closest('[data-avsil]'); if (s){ s.blur(); avansSil(s.dataset.avsil); return; }
       });
+      // r455: maaş kesintisi
+      host.addEventListener('click', function(e){
+        var f = e.target.closest('[data-ksform]');
+        if (e.target.closest('[data-ksekle]') && f){ kesintiEkle(f); return; }
+        var d = e.target.closest('[data-ksduz]'); if (d){ d.blur(); var k = kesintiKayitlari().find(function(x){ return x.id === d.dataset.ksduz; }); if (k) crudDuzenle(MAAS_KESINTI_TANIM, Object.assign({ ay: avansAy(k), yevmiye: 0 }, k)); return; }
+        var s = e.target.closest('[data-kssil]'); if (s){ s.blur(); kesintiSil(s.dataset.kssil); return; }
+      });
       ['input', 'change'].forEach(function(ev){ host.addEventListener(ev, function(e){
         var f = e.target.closest && e.target.closest('[data-avform]'); if (!f) return;
         if (e.target.matches('[data-avhepsi]')) f.querySelectorAll('[data-avp]').forEach(function(i){ i.checked = e.target.checked; });
         else if (e.target.matches('[data-avp]')){ var hp = f.querySelector('[data-avhepsi]'), tum = f.querySelectorAll('[data-avp]'); if (hp) hp.checked = Array.prototype.every.call(tum, function(i){ return i.checked; }); }
         avansOnizle(f);
+      }); });
+      ['input', 'change'].forEach(function(ev){ host.addEventListener(ev, function(e){
+        var f = e.target.closest && e.target.closest('[data-ksform]'); if (!f) return;
+        if (e.target.matches('[data-kshepsi]')) f.querySelectorAll('[data-ksp]').forEach(function(i){ i.checked = e.target.checked; });
+        else if (e.target.matches('[data-ksp]')){ var hp = f.querySelector('[data-kshepsi]'), tum = f.querySelectorAll('[data-ksp]'); if (hp) hp.checked = Array.prototype.every.call(tum, function(i){ return i.checked; }); }
+        kesintiOnizle(f);
       }); });
       ['input', 'change'].forEach(function(ev){ host.addEventListener(ev, function(e){
         var f = e.target.closest && e.target.closest('[data-mkform]'); if (!f) return;
@@ -24738,6 +24895,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (maliyetGorur()){ byId('gyAvansAy').textContent = muhAyAdi(gyAyS) + ' maaşı';
         setHtmlIdle('gyAvansForm', state.personel.length ? avansFormHtml(gyAyS) : '');
         setHtmlIdle('gyAvansIcerik', state.personel.length ? avansAyHtml(gyAyS) : '<div class="empty">Tanımlar\'dan personel ekleyin.</div>'); } }
+    // r455: Maaş kesintisi (Avans gibi yalnız maliyet görme yetkisi olan roller)
+    var gyKB = byId('gyKesintiBlok');
+    if (gyKB){ gyKB.style.display = maliyetGorur() ? '' : 'none';
+      if (maliyetGorur()){ byId('gyKesintiAy').textContent = muhAyAdi(gyAyS) + ' maaşı';
+        setHtmlIdle('gyKesintiForm', state.personel.length ? kesintiFormHtml(gyAyS) : '');
+        setHtmlIdle('gyKesintiIcerik', state.personel.length ? kesintiAyHtml(gyAyS) : '<div class="empty">Tanımlar\'dan personel ekleyin.</div>'); } }
     if (gyMB){ gyMB.style.display = maliyetGorur() ? '' : 'none'; if (maliyetGorur()){ byId('gyMaasAy').textContent = muhAyAdi(gyAyS); setHtmlIdle('gyMaasIcerik', state.personel.length ? ikMaasHtml(gyAyS) : '<div class="empty">Tanımlar\'dan personel ekleyin.</div>'); } }
     var ay = byId('gpAy').value || thisMonthKey(), MH = aylikMesaiHarita();
     var ozet = state.personel.map(function(p){
