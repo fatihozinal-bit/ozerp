@@ -2477,7 +2477,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r453</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r454</div>
     </div>
   </nav>
   <main>
@@ -3946,7 +3946,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         openForm({
           title: opts.editTitle || 'Kaydı düzenle',
           fields: fields,
-          values: opts.degerler ? opts.degerler(item) : item, onOpen: opts.formAcildi, onInput: opts.onInput,
+          values: opts.degerler ? opts.degerler(item) : item, onOpen: opts.formAcildi, onInput: opts.onInput ? function(v){ return opts.onInput(v, item); } : null,
           kayitOncesi: opts.kayitOncesi ? function(vals, devam){ opts.kayitOncesi(vals, item, devam); } : null,
           onSave: function(vals){
             if (!db){ toast('Ortak veri bağlantısı yok.', true); return; }
@@ -12302,6 +12302,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       renderSimpleList(t.key+'Liste', items, t.collection, {
         emptyText: t.bos || 'Kayıt yok', rowFn: t.rowFn, fields: t.fields, editTitle: t.duzenleBaslik || 'Kaydı düzenle', kartBaslik: t.kartBaslik || String(t.listeBaslik || 'Kayıt').replace(/\s*(listesi|kayıtları)$/i, '') + ' kartı',
         onUpdate: function(vals, item){ var hz = sonHazir && sonHazir.item === item ? sonHazir.veri : null; sonHazir = null; crudGuncelle(t, vals, item, hz); }, extraActions: t.ekAksiyon, ozelDuzenle: t.ozelDuzenle, onDelete: sil, deleteMsg: t.silMesaj, kilitliSatir: t.kilitliSatir, formAcildi: t.formAcildi, degerler: t.degerler,
+        onInput: t.canli ? function(vals, item){ return t.canli(Object.assign({}, item, vals), item); } : null,
         kayitOncesi: t.kayitOncesi ? function(vals, item, devam){ t.kayitOncesi(Object.assign({}, item, vals), item, devam); }
           : t.hazirla ? function(vals, item, devam){ var h = crudHazirla(t, Object.assign({}, vals), item); if (h === false) return; sonHazir = { item: item, veri: h }; devam(); } : null
       });
@@ -12325,6 +12326,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (kb) def[t.kodAlan||'no'] = kb.kod;
     var hazir = null;
     openForm({ title: t.yeniBaslik || t.yeniEtiket.replace(/^\+\s*/,''), fields: crudAlanlar(t, def), values: def, onOpen: t.formAcildi,
+      onInput: t.canli ? function(vals){ return t.canli(Object.assign({}, def, vals), null); } : null,
       kayitOncesi: t.kayitOncesi ? function(vals, devam){ t.kayitOncesi(Object.assign({}, def, vals), null, devam); }
         : t.hazirla ? function(vals, devam){ var h = crudHazirla(t, Object.assign({}, def, vals), null); if (h === false) return; hazir = h; devam(); } : null,
       onSave: function(vals){
@@ -12340,6 +12342,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function crudDuzenle(t, item){
     var hazir = null;
     openForm({ title: t.duzenleBaslik || 'Kaydı düzenle', fields: crudAlanlar(t, item), values: t.degerler ? t.degerler(item) : item, onOpen: t.formAcildi,
+      onInput: t.canli ? function(vals){ return t.canli(Object.assign({}, item, vals), item); } : null,
       kayitOncesi: t.kayitOncesi ? function(vals, devam){ t.kayitOncesi(Object.assign({}, item, vals), item, devam); }
         : t.hazirla ? function(vals, devam){ var h = crudHazirla(t, Object.assign({}, vals), item); if (h === false) return; hazir = h; devam(); } : null,
       onSave: function(vals){ var hz = hazir; hazir = null; crudGuncelle(t, vals, item, hz); } });
@@ -24288,6 +24291,20 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return mesaiKayitlari().find(function(k){ if (k.id === haricId || k.personelId !== v.personelId || k.tarih !== v.tarih) return false; var x = mesaiAralik(k); return x && x.b < r.e && r.b < x.e; }) || null;
   }
   function mesaiTurYazi(k){ var t = mesaiTurBul(mesaiKayitTur(k)); return t.ad + ' (%' + fmt(mesaiZam(t)) + ')'; }
+  // r454 (kullanıcı: "mesai tekli kayıtta otomatik saat aralığı hesaplama çalışmıyor"): tek kayıt (Düzenle) formunda süre yalnız
+  // kaydederken hesaplanıyordu, formda görünmüyordu. Çoklu ekleme formundaki önizleme gibi başlık yanında canlı gösterilir:
+  // başlangıç – bitiş − mola, süre, tür (otomatikse güne / saate göre) ve aynı kişinin o günkü mesaisiyle çakışma.
+  function mesaiCanliHtml(v, item){
+    var k = function(ad, deger, ana){ return '<div class="ck' + (ana ? ' ana' : '') + '">' + ad + '<b>' + deger + '</b></div>'; };
+    if (mesaiDk(v.bas) == null || mesaiDk(v.bit) == null)
+      return k('Süre', v.aktarim && Number(v.saat) > 0 ? saatDk(v.saat) + ' sa <span class="muted">(saat aralığı girilmemiş)</span>' : '<span class="muted">başlangıç ve bitişi yazın</span>', true);
+    var h = mesaiKontrol(v); if (h) return k('Süre', '<span class="neg">' + esc(h) + '</span>', true);
+    var r = mesaiAralik(v), mola = Math.max(0, Number(v.mola) || 0), c = v.personelId ? mesaiCakisan(v, item && item.id) : null;
+    return k('Saat', esc(v.bas + ' – ' + v.bit) + (r.e >= 1440 ? ' <span class="muted">(ertesi gün)</span>' : '') + (mola ? ' − ' + fmt(mola) + ' dk mola' : '')) +
+      k('Tür', esc(mesaiTurYazi(v)) + (v.mesaiTur ? '' : ' <span class="muted">(otomatik)</span>')) +
+      (c ? k('Çakışıyor', '<span class="neg">' + esc(c.bas + '–' + c.bit) + '</span>') : '') +
+      k('Süre', saatDk(mesaiSure(v)) + ' sa', true);
+  }
   // Düzenleme formu (liste kendi tablosunda; Düzenle bu tanımla açılır)
   var MESAI_KAYIT_TANIM = {
     key: 'mesaik', collection: 'tanimKayitlari', state: 'tanimKayitlari', filtre: function(t){ return t.tur === 'mesaiKaydi'; }, listeBaslik: 'Mesai kayıtları', yeniEtiket: '+ Mesai', duzenleBaslik: 'Mesai kaydı',
@@ -24297,6 +24314,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       {key:'mesaiTur', label:'Tür', type:'select', options: [{value:'', label:'Otomatik (güne ve saate göre)'}].concat(MESAI_TURLERI.map(function(t){ return {value:t.k, label:t.ad}; }))},
       {key:'not_', label:'Not', type:'text'} ]; },
     defaults: function(){ return { tur:'mesaiKaydi', personelId:'', tarih: todayISO(), bas:'', bit:'', mola:0, mesaiTur:'', not_:'' }; },
+    canli: mesaiCanliHtml, // r454: süre / tür formda yazıldıkça
     hazirla: function(v, item){
       var h = mesaiKontrol(v); if (h){ toast(h, true); return false; }
       var c = mesaiCakisan(v, item && item.id); if (c){ toast(personelAdi(v.personelId) + ': ' + kvTarihTR(v.tarih) + ' ' + c.bas + '–' + c.bit + ' mesaisiyle çakışıyor.', true); return false; }
