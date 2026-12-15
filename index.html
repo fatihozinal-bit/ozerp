@@ -271,6 +271,7 @@
   .oz-mini-ad { font-size: 9.5px; color: var(--ink-soft); white-space: nowrap; }
   .card .sub .oz-alt-not { margin-top: 2px; }
   .card .sub .oz-kirilim[data-ozetdetay] { cursor: pointer; }
+  .card .sub .oz-kirilim-son { border-top: 1px solid var(--border); margin-top: 2px; padding-top: 2px; color: var(--ink); font-weight: 600; } /* r451: Ay sonu tahmini › elde kalan */
   .oz-grafik { display: block; max-width: 100%; height: auto; } /* genişlik çizimde kabın genişliğinden (yazılar gerçek boyutta) */
   .oz-lejant i.oz-lej-kesik { background: none; width: 14px; height: 0; border-top: 2px dashed; border-radius: 0; vertical-align: 3px; }
   .oz-nakit-ozet { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; margin-bottom: 8px; }
@@ -872,6 +873,7 @@
   .card.tiklanir:hover .kart-ok { color:var(--accent); }
   /* r360: Özet kartlarının ayrıntı penceresi: geniş, okunaklı tablo; yazı sütunları solda, rakamlar sağda tek satır; açıklama altta kapalı */
   .oz-detay .tablewrap { max-height: min(calc(90vh - 230px), 680px); overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+  .oz-detay .tablewrap.oz-akis { max-height: none; } /* r451: Ay sonu tahmini aşama aşama tablosu tam boy */
   .oz-detay table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   .oz-detay th { position: sticky; top: 0; z-index: 1; background: var(--surface-alt); text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-soft); padding: 9px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   .oz-detay td { padding: 9px 14px; border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.45; }
@@ -2475,7 +2477,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r449</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r451</div>
     </div>
   </nav>
   <main>
@@ -6397,7 +6399,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   //   KDV (kâra girmez, devletin parası): satışta alınacak (bu ay kesilen + ay sonuna kadar kesilecek gelirin KDV'si; oran son 3 ayın faturalarından,
   //     tevkifatlıda müşteriden alınan kısım) − alışta ödenen (bu ay girilen + ayın kalanında beklenen giderin KDV'si) − geçen aydan devreden
   //     = devlete ödenecek (ertesi ayın 28'i) ya da sonraki aya devreden. Geri gelen = alışta ödenen KDV ve devredenin satış KDV'sinden düşülen kısmı.
-  //   Kasaya etkisi (bu ayın işinden): net kâr + amortisman + KDV'den kasada kalan (alınan − ödenen − devlete ödenecek). Tahsilat / ödeme
+  //   Elde kalan (r451; eski adı "Kasaya etkisi", bu ayın işinden): net kâr + amortisman + gelen KDV − giden KDV − devlete ödenecek KDV. Tahsilat / ödeme
   //     vadesi, kredi anaparası ve yatırım bu hesaba girmez (zamanlama için Finans raporları › 13 haftalık nakit).
   function ozetTahminStok(){ return ozetStokListesi().filter(function(x){ return x.st.tip === 'Mamul' && !x.fiyatYok; }); }
   function ozetAySonuAmortisman(ay){
@@ -6482,8 +6484,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var l = [sat('Gelir', R.gelir.p50, 'gelir'), sat('Gider', -R.giderTop, 'gider')];
     if (R.amort > 0.5) l.push(sat('Amortisman', -R.amort, 'amort'));
     if (Math.abs(R.vergi.p50) > 0.5) l.push(sat('Vergi', -R.vergi.p50, 'vergi'));
-    l.push(sat(K.odenecek > 0.5 ? 'KDV ödenecek' : 'KDV devreden', K.odenecek > 0.5 ? K.odenecek : K.devSonra, 'kdv'));
-    return { label: 'Ay sonu tahmini', value: ozTlY(N.p50) + ' <span class="oz-deger-eur">' + (N.p50 < -0.004 ? 'net zarar' : 'net kâr') + '</span>', cls: (N.p50 < -0.004 ? 'bad' : 'accent') + ' yetki-maliyet', detay: 'tahmin', title: 'Ay sonu net kâr: gelir − gider − amortisman − vergi. Hesap için tıklayın',
+    // r451 (kullanıcı isteği: "en son elde kalanı yazsın, amortismanı da eklesin"): KDV satırı KDV'den elde kalan (gelen − giden − devlete ödenecek);
+    // son satır elde kalan = net kâr + amortisman (kasadan çıkmaz) + KDV'den kalan. Hesabı ayrıntı penceresinde aşama aşama.
+    var kdvT = 'Gelen KDV ' + ozTlY(K.H) + ' − giden KDV ' + ozTlY(K.I) + ' − devlete ödenecek ' + ozTlY(K.odenecek) + (K.odenecek > 0.5 ? '' : K.dev > 0.5 ? ' (geçen aydan devreden düşüldü; sonraki aya ' + ozTlY(K.devSonra) + ' devreder)' : '');
+    l.push(sat('KDV\'den kalan', K.kasada, 'kdv').replace('title="Nasıl hesaplandı? Tıklayın"', 'title="' + escAttr(kdvT) + '"'));
+    l.push('<div class="oz-kirilim oz-kirilim-son" data-ozetdetay="tahmin-kasa" title="' + escAttr('Elde kalan = net kâr ' + ozTlY(N.p50) + ' + amortisman ' + ozTlY(R.amort) + ' (kasadan çıkmaz) + KDV\'den kalan ' + ozTlY(K.kasada) + '. Tıklayın') + '"><span>Elde kalan</span><b>' + tK(R.kasa) + '</b></div>');
+    return { label: 'Ay sonu tahmini', value: ozTlY(N.p50) + ' <span class="oz-deger-eur">' + (N.p50 < -0.004 ? 'net zarar' : 'net kâr') + '</span>', cls: (N.p50 < -0.004 ? 'bad' : 'accent') + ' yetki-maliyet', detay: 'tahmin', title: 'Ay sonu net kâr: gelir − gider − amortisman − vergi; altta elde kalan (net kâr + amortisman + KDV\'den kalan). Hesap için tıklayın',
       sub: l.join('') };
   }
   // Yelpaze grafiği: ay içinde birikimli üretim karşılığı — gerçekleşen (bugüne kadar), medyan tahmin, %50 ve %80 aralık, Aylık Kapasite planı
@@ -6806,7 +6812,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var dik = adim < 46, H = dik ? 250 : 220, pb = dik ? 60 : 30; // r443: dar ekranda çok çubuk varsa adlar eğik yazılır (üst üste binmesin)
     var kum = 0, sev = [0]; l.forEach(function(x){ if (x.tur === 'bas') kum = x.v; else if (x.tur !== 'son' && x.tur !== 'ara') kum += x.v; sev.push(kum); }); sev.push(l[n - 1].v);
     var lo = Math.min.apply(null, sev), hi = Math.max.apply(null, sev), span = (hi - lo) || 1; lo -= lo < 0 ? span * 0.08 : 0; hi += span * 0.08;
-    var y = function(v){ return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); }, s = '', onceki = 0, KISA = { 'Kesilen fatura': 'Fatura', 'Diğer gider': 'Diğer', 'Kredi faizi': 'Faiz', 'Kalan üretim': 'Üretim', 'Üretilecek': 'Üretim', 'Amortisman öncesi': 'Amort. öncesi', 'Kalan gider': 'K. gider', 'Amortisman': 'Amort.', 'Bugüne kadar üretim': 'Üretim' };
+    var y = function(v){ return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); }, s = '', onceki = 0, KISA = { 'Kesilen fatura': 'Fatura', 'Diğer gider': 'Diğer', 'Kredi faizi': 'Faiz', 'Kalan üretim': 'Üretim', 'Üretilecek': 'Üretim', 'Amortisman öncesi': 'Amort. öncesi', 'Kalan gider': 'K. gider', 'Amortisman': 'Amort.', 'Bugüne kadar üretim': 'Üretim', 'Amortisman geri': 'Amort. geri', 'Ödenecek KDV': 'KDV öd.', 'Elde kalan': 'Elde' };
     ozYEksen(lo, hi, 4).l.forEach(function(v){ s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" stroke="' + (v === 0 ? 'var(--ink-soft)' : 'var(--border)') + '" stroke-width="1"' + (v === 0 ? '' : ' stroke-dasharray="2 3"') + '></line>' + ozYazi(pl - 6, y(v) + 4, ozKisaTl(v), { yon: 'end', boy: 10.5 }); });
     l.forEach(function(x, j){
       var a, b, renk;
@@ -25787,10 +25793,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         f: 'KDV kâra girmez. Ay sonuna kadar kesilecek gelirin KDV\'si son 3 ayın satış faturalarındaki orandan (tevkifatlıda müşteriden alınan kısım); ayın kalanı giderin KDV\'si son 3 ayın aynı giderlerindeki orandan. Ödenecek KDV ertesi ayın 28\'ine kadar ödenir; eksiyse sonraki aya devreder.',
         git: 'kdvbeyan', gitAd: 'KDV Beyanı', git2: 'alisfatura', git2Ad: 'Alış Faturaları' };
     } else if (sk === 'kasa'){
-      d = { t: 'Kasaya etkisi', h: formul('Net kâr ' + tY(R.net.p50) + ' + amortisman ' + tY(R.amort) + ' + KDV\'den kalan ' + tY(K.kasada) + ' = ' + b2(R.kasa)) +
-          ozetDetayTablo(['Kalem', 'Tutar'], [ac(['Net kâr', tY(R.net.p50)], 'net'), ac(['+ Amortisman' + mt('(kasadan çıkmaz)'), tY(R.amort)], 'amort'), ac(['+ KDV\'den kalan' + mt('(satış KDV − alış KDV − ödenecek)'), tY(K.kasada)], 'kdv')], ['= Kasaya kalacak', b2(R.kasa)]) +
+      // r451: "Kasaya etkisi" → "Elde kalan"; KDV tek satır yerine gelen, giden ve devlete ödenecek ayrı (ana tablodaki gibi)
+      d = { t: 'Elde kalan', h: formul('Net kâr ' + tY(R.net.p50) + ' + amortisman ' + tY(R.amort) + ' + gelen KDV ' + tY(K.H) + ' − giden KDV ' + tY(K.I) + ' − ödenecek KDV ' + tY(K.odenecek) + ' = ' + b2(R.kasa)) +
+          ozetDetayTablo(['Kalem', 'Tutar'], [ac([(R.net.p50 < -0.004 ? 'Net zarar' : 'Net kâr'), tY(R.net.p50)], 'net'), ac(['+ Amortisman geri' + mt('(kasadan çıkmaz)'), tY(R.amort)], 'amort'),
+            ac(['+ Gelen KDV' + mt('(satışta müşteriden alınan)'), tY(K.H)], 'kdv'), ac(['− Giden KDV' + mt('(alışta tedarikçiye ödenen)'), tY(-K.I)], 'kdv'),
+            ac(['− Devlete ödenecek KDV' + mt(K.odenecek > 0.5 ? '(son gün ' + tr(K.sonGun) + ')' : K.dev > 0.5 ? '(yok: geçen aydan devreden ' + tY(K.dev) + ' düşüldü)' : '(yok)'), tY(-K.odenecek)], 'kdv')], ['= Elde kalan', b2(R.kasa)]) +
           '<div class="oz-kaynak" style="margin-top:8px">Para ne zaman girer / çıkar: <a href="#" data-ozdetayac="nakit13">13 haftalık nakit ›</a></div>',
-        f: 'Bu ayın işinden kasaya kalacak para. Tahsilat ve ödeme günü (vade), kredi anaparası ve makine alımı bu hesaba girmez.', git: 'kasabanka', gitAd: 'Kasa & Banka' };
+        f: 'Bu ayın işinden elde kalacak para: amortisman kasadan çıkmadığı için geri eklenir; müşteriden alınan KDV\'den tedarikçiye ödenen ve devlete ödenecek KDV düşülür. Tahsilat ve ödeme günü (vade), kredi anaparası ve makine alımı bu hesaba girmez.', git: 'kasabanka', gitAd: 'Kasa & Banka' };
     } else if (sk === 'net'){
       var ns = fatT ? [ac(['Kesilen fatura − iade', 'Satış Faturaları, Satış İadeleri', tY(R.faturaNet)], 'fatura'), ac(['+ Faturasız sevk', 'Sevkiyat, İrsaliyeler', tY(R.sevkTl)], 'sevk'), ac(['+ Stok', 'Stok Kartları', tY(R.stokTl)], 'stok')]
         : [ac(['Bugüne kadar üretim', 'Üretim Kayıtları', tY(R.gerceklesen)], 'uretim')];
@@ -25802,7 +25811,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         ac(['− Kurumlar vergisi' + mt('(%' + fmt(Z.oran) + ')'), 'önceki aylar, Muhasebe ayarları', tY(-R.vergi.p50)], 'vergi'));
       d = { t: R.net.p50 < -0.004 ? 'Net zarar' : 'Net kâr', h: formul('Gelir ' + tY(R.gelir.p50) + ' − gider ' + tY(R.giderTop) + ' − amortisman ' + tY(R.amort) + (R.vergi.p50 < -0.004 ? ' + geri dönen vergi ' + tY(-R.vergi.p50) : ' − vergi ' + tY(R.vergi.p50)) + ' = ' + b2(R.net.p50)) +
           ozetDetayTablo(['Kalem', 'Kaynak', 'Tutar'], ns, ['= ' + (R.net.p50 < -0.004 ? 'Net zarar' : 'Net kâr'), '', b2(R.net.p50)]) +
-          '<div class="oz-kaynak" style="margin-top:8px">KDV kâra girmez: ' + git('kdv', 'KDV hesabı ›') + ' · ' + git('kasa', 'Kasaya etkisi ›') + '</div>',
+          '<div class="oz-kaynak" style="margin-top:8px">KDV kâra girmez: ' + git('kdv', 'KDV hesabı ›') + ' · ' + git('kasa', 'Elde kalan ›') + '</div>',
         f: 'Her satıra tıklayınca o rakamın hesabı ve belgeleri açılır.' };
     } else if (sk.indexOf('urun:') === 0){
       var key = sk.slice(5), u = ozetAySonuUrunler(R).filter(function(x){ return x.key === key; })[0];
@@ -25994,30 +26003,44 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       // şelale, üretim yelpazesi, kalan gider, amortisman ve kasaya etkisi kapalı "Grafik ve ayrıntı" bölümünde.
       // r445: her satır, şelale çubuğu ve grafik tıklanır: o rakamın hesabını ve belgelerini gösteren sayfa açılır (ozetTahminSayfa).
       // "FAVÖK" yerine "Amortisman öncesi kâr": giderde kredi faizi de var (FAVÖK faiz öncesidir).
+      // r451 (kullanıcı isteği: "sırayla aşama aşama; giden gelen KDV, satış, üretilecek, ne oldu bitti toplasın, elde kalanı yazsın, amortismanı da eklesin"):
+      // tek tablo, yukarıdan aşağı beş aşama: 1 satış (bu ay olan biten) → 2 ay sonuna kadar üretilecek = gelir → 3 gider = amortisman öncesi kâr
+      // → 4 amortisman ve kurumlar vergisi = net kâr → 5 amortisman geri eklenir (kasadan çıkmaz), müşteriden gelen KDV eklenir, tedarikçiye giden KDV
+      // ve devlete ödenecek KDV düşülür = elde kalan (R.kasa). Ayrı KDV tablosu ve kapalı bölümdeki "Kasaya etkisi" bu tabloya katıldı.
       var R = ozetTahminVeri().R, N = R.net, K = R.kdv, V = R.vergiZincir, fatT = R.taban === 'fatura';
       var tY2 = function(v){ return (v < -0.004 ? '−₺' : '₺') + fmt(Math.abs(v)); }, b2 = function(v){ return '<b>' + tY2(v) + '</b>'; };
       var mt2 = function(x){ return ' <span class="muted">' + x + '</span>'; }, ac = function(r, a){ r.ac = 'tahmin-' + a; return r; };
       var ara = function(r){ r.cls = 'oz-ara'; return r; }, h4 = function(t){ return '<h4 class="oz-alt-baslik">' + t + '</h4>'; };
-      // net kâr
-      var sat = [];
+      var bol = function(t){ var r = ['<b>' + t + '</b>', '']; r.cls = 'oz-bolum'; return r; };
+      var sat = [bol('1 · Satış' + mt2('(bu ay olan biten)'))];
       if (fatT){
         sat.push(ac(['Kesilen fatura' + mt2('(' + R.faturaN + ')'), tY2(R.faturaNet)], 'fatura'));
         if (Math.abs(R.sevkTl) > 0.5) sat.push(ac(['+ Faturasız sevk' + mt2('(' + fmt2(R.sevkAdet) + ' adet)'), tY2(R.sevkTl)], 'sevk'));
-        sat.push(ac(['+ Stok' + mt2('(' + fmt(R.stokAdet) + ' adet)'), tY2(R.stokTl)], 'stok'));
+        sat.push(ac(['+ Stok' + mt2('(' + fmt(R.stokAdet) + ' adet, elde hazır)'), tY2(R.stokTl)], 'stok'));
       } else sat.push(ac(['Bugüne kadar üretim', tY2(R.gerceklesen)], 'uretim'));
-      sat.push(ac(['+ Üretilecek' + mt2('(' + (R.kalanAdet > 0.5 ? '≈ ' + fmt(R.kalanAdet) + ' adet, ' : '') + R.kalanGun + ' gün)'), tY2(R.kalanUretim.p50)], 'uretim'),
-        ac(ara(['= Gelir', b2(R.gelir.p50)]), 'gelir'),
+      // KDV ödenecek satırının notu: ödenecekse son gün; ödenmiyorsa neden (devreden düştü) ve sonraki aya ne kalır
+      var kdvNot = K.odenecek > 0.5 ? '(son gün ' + kvTarihTR(K.sonGun) + (K.dev > 0.5 ? '; geçen aydan devreden ' + tY2(K.dev) + ' düşüldü' : '') + ')'
+        : K.dev > 0.5 ? '(yok: geçen aydan devreden ' + tY2(K.dev) + ' düşüldü' + (K.devSonra > 0.5 ? ', ' + tY2(K.devSonra) + ' sonraki aya devreder' : '') + ')'
+        : K.devSonra > 0.5 ? '(yok: alış KDV satıştan fazla, ' + tY2(K.devSonra) + ' sonraki aya devreder)' : '(yok)';
+      sat.push(bol('2 · Ay sonuna kadar üretilecek'),
+        ac(['+ Üretilecek' + mt2('(' + (R.kalanAdet > 0.5 ? '≈ ' + fmt(R.kalanAdet) + ' adet, ' : '') + R.kalanGun + ' gün)'), tY2(R.kalanUretim.p50)], 'uretim'),
+        ac(ara(['= Gelir' + mt2('(KDV hariç)'), b2(R.gelir.p50)]), 'gelir'),
+        bol('3 · Gider'),
         ac(['− Gider' + mt2('(girilen)'), tY2(-R.gider)], 'gider'),
         ac(['− Gider' + mt2('(ayın kalanı, tahmini)'), tY2(-R.kalanGider)], 'kalangider'),
         ac(ara(['= Amortisman öncesi kâr', b2(R.favok.p50)]), 'favok'),
+        bol('4 · Amortisman ve vergi'),
         ac(['− Amortisman' + (R.amort > 0.5 ? '' : mt2('(tanımlı değil)')), tY2(-R.amort)], 'amort'),
-        ac(['− Kurumlar vergisi' + mt2('(%' + fmt(V.oran) + (R.vergi.p50 < -0.004 ? ', geri döner' : '') + ')'), tY2(-R.vergi.p50)], 'vergi'));
-      var karTablo = ozetDetayTablo(['', 'Tutar'], sat, ac(['= ' + (N.p50 < -0.004 ? 'Net zarar' : 'Net kâr'), b2(N.p50)], 'net'));
-      // KDV (kâra girmez)
-      var ksat = [ac(['Satış KDV', tY2(K.H)], 'kdv'), ac(['− Alış KDV', tY2(-K.I)], 'kdv')];
-      if (K.dev > 0.5) ksat.push(ac(['− Geçen aydan devreden', tY2(-K.dev)], 'kdv'));
-      var kdvTablo = h4('KDV' + mt2('(kâra girmez)')) + ozetDetayTablo(['', 'Tutar'], ksat, ac(K.odenecek > 0.5 ? ['= Ödenecek' + mt2('(' + kvTarihTR(K.sonGun) + ')'), b2(K.odenecek)] : ['= Sonraki aya devreden', b2(K.devSonra)], 'kdv')) +
-        '<div class="muted" style="font-size:12px;margin-top:4px"><a href="#" data-ozdetayac="tahmin-kdv">Geri gelen KDV: <b>' + tY2(K.geriGelen) + '</b> ›</a></div>';
+        ac(['− Kurumlar vergisi' + mt2('(%' + fmt(V.oran) + (R.vergi.p50 < -0.004 ? ', geri döner' : ', ayrılır') + ')'), tY2(-R.vergi.p50)], 'vergi'),
+        ac(ara(['= ' + (N.p50 < -0.004 ? 'Net zarar' : 'Net kâr'), b2(N.p50)]), 'net'),
+        bol('5 · Elde kalan'),
+        ac(['+ Amortisman geri' + mt2('(kâr hesabında düşüldü, kasadan çıkmaz)'), tY2(R.amort)], 'amort'),
+        ac(['+ Gelen KDV' + mt2('(satışta müşteriden alınan)'), tY2(K.H)], 'kdv'),
+        ac(['− Giden KDV' + mt2('(alışta tedarikçiye ödenen)'), tY2(-K.I)], 'kdv'),
+        ac(['− Devlete ödenecek KDV' + mt2(kdvNot), tY2(-K.odenecek)], 'kdv'));
+      // tablo uzun (5 aşama): kendi içinde kaymasın, baştan sona okunsun (toplam satırı alta yapışıp KDV satırlarını örtmesin)
+      var akisTablo = ozetDetayTablo(['', 'Tutar'], sat, ac(['= Elde kalan', b2(R.kasa)], 'kasa')).replace('<div class="tablewrap">', '<div class="tablewrap oz-akis">') +
+        '<div class="muted" style="font-size:12px;margin-top:4px">Elde kalan = net kâr + amortisman + gelen KDV − giden KDV − ödenecek KDV. Tahsilat / ödeme günü (vade), kredi anaparası ve makine alımı girmez.</div>';
       // ürün ürün adet
       var ur = ozetAySonuUrunler(R), urTablo = !ur.length ? '' : h4('Ürünler' + mt2('(adet)')) + (fatT
         ? ozetDetayTablo(['Ürün', 'Stok', 'Üretilecek', 'Tutar'], ur.map(function(x){ return ac([esc(x.ad), x.stok ? fmt(x.stok) : '—', x.uretim > 0.5 ? fmt(x.uretim) : '—', tY2(x.stokTl + x.uretimTl)], 'urun:' + x.key); }), ac(['Toplam', fmt(R.stokAdet), fmt(R.kalanAdet), tY2(R.stokTl + R.kalanUretim.p50)], 'gelir'))
@@ -26025,27 +26048,29 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       // kapalı bölüm: grafik ve ayrıntı (çubuklar ve grafik de tıklanır)
       var sl = fatT ? [{ ad: 'Kesilen fatura', v: R.faturaNet, tur: 'bas', ac: 'fatura' }, { ad: 'Sevk', v: R.sevkTl, ac: 'sevk' }, { ad: 'Stok', v: R.stokTl, ac: 'stok' }] : [{ ad: 'Bugüne kadar üretim', v: R.gerceklesen, tur: 'bas', ac: 'uretim' }];
       sl = sl.concat([{ ad: 'Üretilecek', v: R.kalanUretim.p50, ac: 'uretim' }, { ad: 'Gelir', v: R.gelir.p50, tur: 'ara', ac: 'gelir' }, { ad: 'Gider', v: -R.gider, ac: 'gider' }, { ad: 'Kalan gider', v: -R.kalanGider, ac: 'kalangider' },
-        { ad: 'Amortisman öncesi', v: R.favok.p50, tur: 'ara', ac: 'favok' }, { ad: 'Amortisman', v: -R.amort, ac: 'amort' }, { ad: 'Vergi', v: -R.vergi.p50, ac: 'vergi' }, { ad: N.p50 < -0.004 ? 'Net zarar' : 'Net kâr', v: N.p50, tur: 'son', ac: 'net' }])
+        { ad: 'Amortisman öncesi', v: R.favok.p50, tur: 'ara', ac: 'favok' }, { ad: 'Amortisman', v: -R.amort, ac: 'amort' }, { ad: 'Vergi', v: -R.vergi.p50, ac: 'vergi' }, { ad: N.p50 < -0.004 ? 'Net zarar' : 'Net kâr', v: N.p50, tur: 'ara', ac: 'net' },
+        // r451: şelale de tablo gibi elde kalana kadar iner
+        { ad: 'Amortisman geri', v: R.amort, ac: 'amort' }, { ad: 'Gelen KDV', v: K.H, ac: 'kdv' }, { ad: 'Giden KDV', v: -K.I, ac: 'kdv' }, { ad: 'Ödenecek KDV', v: -K.odenecek, ac: 'kdv' }, { ad: 'Elde kalan', v: R.kasa, tur: 'son', ac: 'kasa' }])
         .filter(function(x){ return x.tur || Math.abs(x.v) > 0.5; }).map(function(x){ x.ac = 'tahmin-' + x.ac; return x; });
       var selale = ''; try { selale = ozetSelaleSvg(sl, R.gelir.p50, ozGrafikGenislik(null), 'gelirin'); } catch(e){ renderHatasi('Ay sonu şelalesi', e); }
       var uNot = [R.merkez === 'plan' ? 'Aylık Kapasite planına göre' : R.merkez === 'hiz' ? 'bu ayın hızına göre' : 'son ' + R.ornekGun + ' günün hızına göre'];
       if (R.yeterli && R.kalanGun) uNot.push('net kâr %80 aralık ' + tY2(N.p10) + ' – ' + tY2(N.p90));
       if (R.hedefOlasilik != null) uNot.push('hedefe ulaşma ' + ozYuzde(R.hedefOlasilik * 100, 0)); else if (R.planOlasilik != null) uNot.push('plana ulaşma ' + ozYuzde(R.planOlasilik * 100, 0));
-      var ayrinti = (selale ? h4('Gelirden net kâra') + selale : '') +
+      var ayrinti = (selale ? h4('Gelirden elde kalana') + selale : '') +
         h4('Üretim' + mt2('(birikimli; ' + uNot.join(' · ') + ')')) + (R.fan.length || R.gercek.length ? '<div data-ozdetayac="tahmin-uretim" title="Hesabı için tıklayın">' + ozetTahminFanSvg(R, ozGrafikGenislik(null)) + '</div>' : '') +
         (R.kalanGiderL.length ? h4('Ayın kalanı gider' + mt2('(son ' + R.kalanGiderAy + ' ay ortalaması)')) +
           ozetDetayTablo(['Gider', 'Tutar'], R.kalanGiderL.map(function(x){ return ac([esc(x.ad), tY2(x.tl)], 'kalangider'); }).concat(R.kalanGiderSimdiden > 0.5 ? [ac(['− Şimdiden girilen', tY2(-R.kalanGiderSimdiden)], 'kalangider')] : []), ac(['Toplam', tY2(R.kalanGider)], 'kalangider')) : '') +
         (R.amortL.length ? h4('Amortisman') + ozetDetayTablo(['Sabit kıymet', 'Bu ay'], R.amortL.map(function(x){ return ac(['<a href="#' + escAttr(x.git) + '">' + esc(x.ad) + '</a>', tY2(x.tl)], 'amort'); }), ac(['Toplam', tY2(R.amort)], 'amort')) : '') +
-        h4('Kasaya etkisi' + mt2('(<a href="#" data-ozdetayac="nakit13">13 haftalık nakit ›</a>)')) +
-          ozetDetayTablo(['', 'Tutar'], [ac(['Net kâr', tY2(N.p50)], 'net'), ac(['+ Amortisman' + mt2('(kasadan çıkmaz)'), tY2(R.amort)], 'amort')].concat(Math.abs(K.kasada) > 0.5 ? [ac(['+ KDV\'den kalan', tY2(K.kasada)], 'kdv')] : []), ac(['= Kasaya kalacak', b2(R.kasa)], 'kasa'));
+        '<div class="muted" style="font-size:12px;margin-top:8px">Para ne zaman girer / çıkar: <a href="#" data-ozdetayac="nakit13">13 haftalık nakit ›</a> · <a href="#" data-ozdetayac="tahmin-kdv">Geri gelen KDV: <b>' + tY2(K.geriGelen) + '</b> ›</a></div>'; // r451: "Kasaya etkisi" üstteki tabloya (5 · Elde kalan) katıldı
       d = { t: 'Ay sonu tahmini · ' + muhAyAdi(thisMonthKey()),
         f: 'Her satıra tıklayınca o rakamın hesabı ve belgeleri açılır. KDV hariç; kalan üretim için 2.000 denemenin ortası (medyan).<br>' +
           '<b>Gelir</b> = ' + (fatT ? 'kesilen fatura − iade + faturasız sevk + mamul stok (stok kartı fiyatıyla)' : 'bugüne kadar üretim (son 90 günde fatura yok)') + ' + ay sonuna kadar üretilecek (kalan çalışma saati × son günlerin saatlik üretimi).<br>' +
           '<b>Gider</b> = bu ay girilen + ayın kalanı (son 3 ayın aynı günlerinin ortalaması).<br>' +
           '<b>Amortisman</b>: Sabit Kıymet (yoksa makine kartı: alış bedeli ÷ süre). Kasadan çıkmaz.<br>' +
           '<b>Kurumlar vergisi</b> = yıl başından biriken kâr × %' + fmt(V.oran) + ' − önceki aylarda ayrılan.<br>' +
-          '<b>KDV</b> = satış KDV − alış KDV − devreden; artıysa ödenir, eksiyse sonraki aya devreder.',
-        h: karTablo + kdvTablo + urTablo + '<details class="oz-detay-nasil" style="margin-top:10px"><summary>Grafik ve ayrıntı</summary><div>' + ayrinti + '</div></details>',
+          '<b>KDV</b> kâra girmez: gelen (satış) − giden (alış) − geçen aydan devreden; artıysa devlete ödenir, eksiyse sonraki aya devreder.<br>' +
+          '<b>Elde kalan</b> = net kâr + amortisman + gelen KDV − giden KDV − devlete ödenecek KDV (bu ayın işinden; vade, kredi anaparası ve makine alımı hariç).',
+        h: akisTablo + urTablo + '<details class="oz-detay-nasil" style="margin-top:10px"><summary>Grafik ve ayrıntı</summary><div>' + ayrinti + '</div></details>',
         git2: fatT ? 'faturalar' : '', git2Ad: 'Satış Faturaları',
         git: 'kapasiteplan', gitAd: 'Aylık Kapasite' };
     } else if (k.indexOf('tahmin-') === 0){ // r445: ay sonu tahmininin kaynak sayfaları
@@ -28273,9 +28298,20 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var x = kartlar.find(function(k){ return !kul[k.id] && !k.kaynak && a.belgeNo && k.not_ === 'Fatura ' + a.belgeNo && String(k.ad || '').trim() === a.ad; }) ||
         kartlar.find(function(k){ return !kul[k.id] && !k.kaynak && Math.abs((Number(k.bedel) || 0) - a.bedel) <= 1 && Math.abs(gunFarki(k.alisTarihi || '', a.tarih)) <= 30; });
       if (x){ a.kart = x; a.tahmini = true; kul[x.id] = 1; } });
-    adaylar.forEach(function(a){ if (a.kart) kartKaynak[a.kart.id] = a; });
+    // r450: Kart çok kalemli bir belgenin toplamıysa (ör. "Makinelerden aktar" ile tek kart açılan kompresör, faturada 4 kalem) belgenin
+    // eşleşmemiş yatırım kalemlerinin hepsi o karta bağlı sayılır (tahmini, toplam eşleşme): kalemlerin toplamı kartın bedeliyle ±1 ₺, tarih ±30 gün.
+    // Eskiden kalemler "kartı açılmamış" görünüyordu: Özet amortismanı aynı varlığı bir kez daha sayıyor, "Hepsine kart aç" ikinci kart açıyordu.
+    var belgeGrup = {};
+    adaylar.forEach(function(a){ if (!a.kart){ var g = a.col + '/' + a.id; (belgeGrup[g] = belgeGrup[g] || []).push(a); } });
+    kartlar.forEach(function(k){ if (kul[k.id] || k.kaynak) return;
+      var en = null;
+      Object.keys(belgeGrup).forEach(function(g){ var l = belgeGrup[g]; if (l.length < 2 || l[0].kart) return;
+        var top = muhR2(l.reduce(function(t, a){ return t + a.bedel; }, 0)), gun = Math.abs(gunFarki(k.alisTarihi || '', l[0].tarih));
+        if (Math.abs((Number(k.bedel) || 0) - top) <= 1 && gun <= 30 && (!en || gun < en.gun)) en = { l: l, gun: gun, top: top }; });
+      if (en){ kul[k.id] = 1; en.l.forEach(function(a){ a.kart = k; a.tahmini = true; a.grup = { adet: en.l.length, top: en.top }; }); } });
+    adaylar.forEach(function(a){ if (a.kart && !kartKaynak[a.kart.id]) kartKaynak[a.kart.id] = a; });
     var yetim = kartlar.filter(function(k){ if (!k.kaynak || kartKaynak[k.id]) return false; var p = k.kaynak.split('/'); return p[0] === 'alisFaturalari' || p[0] === 'giderler'; });
-    _skEs = { refs: refs, adaylar: adaylar, kartsiz: adaylar.filter(function(a){ return !a.kart; }), fark: adaylar.filter(function(a){ return a.kart && Math.abs((Number(a.kart.bedel) || 0) - a.bedel) > 1; }), yetim: yetim, kartKaynak: kartKaynak };
+    _skEs = { refs: refs, adaylar: adaylar, kartsiz: adaylar.filter(function(a){ return !a.kart; }), fark: adaylar.filter(function(a){ return a.kart && !a.grup && Math.abs((Number(a.kart.bedel) || 0) - a.bedel) > 1; }), yetim: yetim, kartKaynak: kartKaynak };
     return _skEs;
   }
   function skKartVeri(a){ return { tur: 'sabitKiymet', ad: a.ad, hesap: a.hesap, alisTarihi: a.tarih, bedel: muhR2(a.bedel), omurYil: skOmur(a.hesap), yontem: skYontem(), giderHesap: '730', makineId: '', satisTarihi: '', not_: a.tur + (a.belgeNo ? ' ' + a.belgeNo : '') + (a.cari && a.cari !== '-' ? ' · ' + a.cari : ''), kaynak: a.anahtar }; }
@@ -28380,7 +28416,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var p = muhAmortismanPlani(k), bu = p.find(function(x){ return x.yil === yil; }), son = p.filter(function(x){ return x.yil <= yil; }).pop(), baslamadi = Number(String(k.alisTarihi || '').slice(0, 4)) > yil;
       var birik = son ? son.birikmis : 0, net = baslamadi ? 0 : (son ? son.net : Number(k.bedel) || 0), cikti = k.satisTarihi && k.satisTarihi.slice(0, 4) <= String(yil);
       if (!baslamadi){ T.b += Number(k.bedel) || 0; T.y += bu ? bu.amortisman : 0; T.k += birik; T.n += cikti ? 0 : net; }
-      var a = es.kartKaynak[k.id], kaynak = a ? '<a href="#" data-skbelge="' + escAttr(a.col + '|' + a.id) + '">' + esc(a.tur + (a.belgeNo ? ' ' + a.belgeNo : '')) + '</a>' + (a.tahmini ? ' <span class="muted" title="Kartta belge bağlantısı yok; tarih ve tutardan eşleştirildi">~</span>' : '') : (/^(alisFaturalari|giderler)\//.test(k.kaynak || '') ? '<span class="neg">belge yok</span>' : '<span class="muted">' + esc(k.makineId ? 'makine kartı' : k.virgoId ? 'Hesap Defteri' : 'elle') + '</span>');
+      var a = es.kartKaynak[k.id], kaynak = a ? '<a href="#" data-skbelge="' + escAttr(a.col + '|' + a.id) + '">' + esc(a.tur + (a.belgeNo ? ' ' + a.belgeNo : '') + (a.grup ? ' (' + a.grup.adet + ' kalem)' : '')) + '</a>' + (a.tahmini ? ' <span class="muted" title="' + (a.grup ? 'Kartta belge bağlantısı yok; belgenin ' + a.grup.adet + ' yatırım kaleminin toplamıyla (₺' + muhTutar(a.grup.top) + ') eşleştirildi' : 'Kartta belge bağlantısı yok; tarih ve tutardan eşleştirildi') + '">~</span>' : '') : (/^(alisFaturalari|giderler)\//.test(k.kaynak || '') ? '<span class="neg">belge yok</span>' : '<span class="muted">' + esc(k.makineId ? 'makine kartı' : k.virgoId ? 'Hesap Defteri' : 'elle') + '</span>');
       return '<tr class="vg-tik' + (baslamadi ? ' muted' : '') + '" data-skkart="' + escAttr(k.id) + '" title="Kartı açmak için tıklayın"><td>' + esc(k.ad) + (cikti ? ' ' + badgeHtml('elden çıktı', 'iptal') : '') + '</td><td>' + esc(muhAna(k.hesap || '253')) + '</td><td>' + esc(kvTarihTR(k.alisTarihi)) + '</td><td>' + kaynak + '</td><td class="num">' + tl(Number(k.bedel) || 0) + '</td><td class="num">' + esc(k.omurYil) + ' yıl' + (k.yontem === 'Azalan bakiyeler' ? ' <span class="muted">azalan</span>' : '') + '</td><td class="num">' + tl(bu ? bu.amortisman : 0) + '</td><td class="num">' + tl(birik) + '</td><td class="num">' + tl(cikti ? 0 : net) + '</td></tr>';
     }).join('');
     return '<div class="block"><div class="block-head"><h3>Demirbaş listesi ve amortisman (' + yil + ') ' + infoIco('Bütün sabit kıymet kartları. ' + yil + ' amortismanı: o yıla düşen tutar (VUK: alındığı yıl tam yıl, kıst yok); birikmiş ve net değer ' + yil + ' sonu itibarıyla. Yıl, yukarıdaki Amortisman fişi kutusundan seçilir. Satıra tıklayınca kart açılır.') + '</h3></div><div class="block-body"><div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Kıymet</th><th>Hesap</th><th>Alış</th><th>Kaynak</th><th class="num">Bedel</th><th class="num">Ömür</th><th class="num">' + yil + ' amortismanı</th><th class="num">Birikmiş</th><th class="num">Net değer</th></tr></thead><tbody>' + satir +
@@ -29584,6 +29620,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function sabitKiymetFaturadan(f){
     if (!f || !f.id) return;
     var var_ = {}; muhSabitKiymetler().forEach(function(k){ if (k.kaynak) var_[k.kaynak] = 1; });
+    // r450: tarih / tutardan ya da belge toplamından bir karta eşleşmiş kalem de sorulmaz (fatura yeniden kaydedilince aynı varlığa ikinci kart açılmasın)
+    try { skEslestir().adaylar.forEach(function(a){ if (a.kart) var_[a.anahtar] = 1; }); } catch(e){}
     var l = skBelgeAdaylari('alisFaturalari', f).filter(function(a){ return !var_[a.anahtar]; });
     if (!l.length) return;
     onayIste(f.faturaNo + ' faturasında ' + l.length + ' kalem sabit kıymet (' + l.map(function(a){ return a.ad + ' · ₺' + muhTutar(a.bedel); }).join('; ') + '). Amortisman için kart açılsın mı? Faydalı ömür: ' + skOmurOzet(l) + ', ' + skYontem().toLocaleLowerCase('tr') + ' yöntem; sonra karttan değiştirilebilir.', 'Kartları aç', function(){ skKartlarAc(l); });
