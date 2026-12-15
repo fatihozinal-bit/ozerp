@@ -132,5 +132,60 @@ module.exports = {
     var kartYok = olc();
     state.tanimKayitlari = eT.concat([{ id: 'skKomp', tur: 'sabitKiymet', ad: 'Kompresör (makineden)', hesap: '253', alisTarihi: '2026-10-23', bedel: 156400.03, omurYil: 15, yontem: 'Normal', giderHesap: '730', makineId: 'm1', satisTarihi: '', not_: 'Makineden aktarıldı' }]);
     return { kartYok: kartYok, makineKarti: olc() };
-  } finally { state.tanimKayitlari = eT; state.alisFaturalari = eA; } })()`
+  } finally { state.tanimKayitlari = eT; state.alisFaturalari = eA; } })()`,
+  // r452 (kullanıcı: "özette uyarılarda tamamladığım şeyler hâlâ görünüyor: eylül SGK, geçici vergi, ekim muhtasar, KDV"): vergi / SGK uyarıları
+  // (vergiUyarilari + takvimUyarilari) ve Beyan rehberi kartları; kayıtlar geçici olarak değiştirilir, ölçümden sonra geri konur.
+  // isaretli: Takvim / Beyan rehberi'nde "Yapıldı" denen dönem uyarılmaz · kurus: 0,40 ₺ eksik ödeme ödendi sayılır · eksik: 5.000 ₺ eksik ödeme
+  // "Eksik ödeme" (uyarı), Yapıldı denince kalkar · yanlisDonem: Ekim KDV ödemesi Kasım'a girilmiş, Ekim'in uyarısı bunu söyler
+  // (r453'ten beri: eksik ödeme de ödendi sayılır, kart farkı gösterir; Kasım'a girilen ödeme tarihinden Ekim'e sayılır, uyarı yok)
+  'uyari.vergiYapildi': `(function(){ var eT = state.tanimKayitlari; try {
+    var uy = function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; vergiUyarilari(e); takvimUyarilari(e); return l; };
+    var kart = function(ay){ return beyanKartlari(ay).map(function(o){ return [o.k, o.durum.c, o.durum.y, o.dugme.join('').indexOf('data-byisaret') > -1]; }); };
+    var isaret = function(a){ return { id: 'tk-' + a, tur: 'takvimIsaret', anahtar: a, baslik: a, sonGun: '', yapildi: true, isaretTarihi: '2026-12-01', isaretleyen: 'Test', olusturma: '2026-12-01T09:00:00.000Z' }; };
+    var kdvEkim = function(v){ return v.tur === 'vergiOdeme' && v.kalem === 'KDV' && v.donem === '2026-10'; }, kdvDegis = function(f){ return eT.map(function(v){ return kdvEkim(v) ? Object.assign({}, v, f(v)) : v; }); };
+    var r = { once: uy(), kartOnce: { '2026-09': kart('2026-09'), '2026-10': kart('2026-10') } };
+    state.tanimKayitlari = eT.concat(['sgk:2026-09', 'muhtasar:2026-10', 'sgk:2026-10'].map(isaret));
+    r.isaretli = uy(); r.kartIsaretli = { '2026-09': kart('2026-09'), '2026-10': kart('2026-10') };
+    state.tanimKayitlari = kdvDegis(function(v){ return { tutar: v.tutar - 0.4 }; }); r.kurus = uy();
+    state.tanimKayitlari = kdvDegis(function(v){ return { tutar: v.tutar - 5000 }; }); r.eksik = uy(); r.kartEksik = kart('2026-10');
+    state.tanimKayitlari = state.tanimKayitlari.concat([isaret('kdv:2026-10')]); r.eksikIsaretli = uy(); r.kartEksikIsaretli = kart('2026-10');
+    state.tanimKayitlari = kdvDegis(function(){ return { donem: '2026-11' }; }); r.yanlisDonem = uy();
+    return r;
+  } finally { state.tanimKayitlari = eT; } })()`,
+  // r453 (kullanıcı: "yapıldı dememe ne gerek var, zaten işlem yapmışım"): ödeme programın neresine girildiyse dönem kendiliğinden kapanır.
+  // tarihDonem: Ekim KDV ödemesi (26.11) "Kasım" seçilerek girilmiş → ödeme tarihinden Ekim'e sayılır · eskiDonem: "Eylül" seçilmiş (Ekim'den sonra
+  // ödenmiş) → yeniden atanmaz, Ekim uyarılır, ipucu var · gider / odeme / defter / kod: vergiOdeme yok, ödeme Giderler'de, Kasa & Banka › Ödemeler'de,
+  // Hesap Defteri'nde, banka koduyla → kapalı · takip: ilk bordro Kasım → Eylül / Ekim SGK ve muhtasar sorulmaz · metin: yazıdan kalem ve dönem
+  'uyari.vergiIzi': `(function(){ var eT = state.tanimKayitlari, eG = state.giderler, eO = state.odemeler; try {
+    var uy = function(){ var l = [], e = function(sev, t, tab, id){ l.push([sev, t, tab, id]); }; vergiUyarilari(e); takvimUyarilari(e); return l; };
+    var kart = function(ay, k){ var o = beyanKartlari(ay).filter(function(x){ return x.k === k; })[0]; return o ? [o.durum.c, o.durum.y, o.dugme.join('').indexOf('data-byisaret') > -1] : null; };
+    var tk = function(a){ var o = takvimOgeleri('2026-01-01', '2027-03-31').filter(function(x){ return x.anahtar === a; })[0]; return o ? [!!o.oto, o.oto || '', !!o.borc] : null; };
+    var kdvEkim = function(v){ return v.tur === 'vergiOdeme' && v.kalem === 'KDV' && v.donem === '2026-10'; };
+    var ekim = eT.filter(kdvEkim)[0], kdvsiz = eT.filter(function(v){ return !kdvEkim(v); });
+    var g = function(tur, aciklama, tarih, tl){ return { id: 'gT' + tarih + tur.length, tarih: tarih, tur: tur, aciklama: aciklama, belgeTuru: 'Dekont', belgeNo: '', cariId: '', paraBirimi: 'TRY', belgeTutar: tl, belgeKdv: 0, dovizKuru: 1,
+      tutar: tl, kdvOrani: 0, kdvTutar: 0, kur: 1, makineId: '', odemeDurumu: 'Ödendi', odeyenOrtak: '', hesapId: 'hbanka', tekrar: 'Hayır', donemAy: 1, donemBaslangic: '' }; };
+    var r = { ekimTutar: ekim.tutar };
+    state.tanimKayitlari = eT.map(function(v){ return kdvEkim(v) ? Object.assign({}, v, { donem: '2026-11' }) : v; });
+    r.tarihDonem = { donem: vergiOdemeDonem(state.tanimKayitlari.filter(function(v){ return v.id === ekim.id; })[0]), uy: uy(), kart: kart('2026-10', 'kdv'), tk: tk('kdv:2026-10') };
+    state.tanimKayitlari = eT.map(function(v){ return kdvEkim(v) ? Object.assign({}, v, { donem: '2026-09' }) : v; });
+    r.eskiDonem = uy().filter(function(x){ return /KDV/.test(x[1]); });
+    state.tanimKayitlari = kdvsiz; r.kayitsiz = uy().filter(function(x){ return /KDV/.test(x[1]); });
+    state.giderler = eG.concat([g('Vergi / harç', 'Ekim KDV ödemesi', '2026-11-26', ekim.tutar), g('Maaş', 'Kasım maaşları (SGK işveren payı dahil)', '2026-11-30', 500000)]);
+    r.gider = { uy: uy(), kart: kart('2026-10', 'kdv'), tk: tk('kdv:2026-10'), sgkKasim: vergiDisOdemeIzi('SGK primleri', '2026-10').length };
+    state.giderler = eG;
+    state.odemeler = eO.concat([{ id: 'odT1', cariId: '', tarih: '2026-11-26', belgeTutar: 81000, paraBirimi: 'TRY', dovizKuru: 1, tutar: 81000, yontem: 'Havale / EFT', hesapId: 'hbanka', aciklama: 'MUHSGK Ekim 2026' },
+      { id: 'odT2', cariId: '', tarih: '2026-11-26', belgeTutar: ekim.tutar, paraBirimi: 'TRY', dovizKuru: 1, tutar: ekim.tutar, yontem: 'Havale / EFT', hesapId: 'hbanka', aciklama: 'GIB VERGI ODEMESI 0015 2026/10' }]);
+    r.odeme = { uy: uy(), muhtasar: kart('2026-10', 'muhtasar'), kdv: kart('2026-10', 'kdv'), tk: tk('muhtasar:2026-10') };
+    state.odemeler = eO;
+    state.tanimKayitlari = kdvsiz.concat([{ id: 'vgT1', tur: 'virgo', tarih: '2026-10-30', hareket: 'Harcama', odeyen: '', kaynak: 'Otomatik', kategori: 'Resmî & finans', aciklama: 'Eylül SGK primi', belgeNo: '', odemeSekli: 'Banka / EFT', durum: 'Ödendi', vade: '', paraBirimi: '₺', tutarTuru: 'KDV hariç', tutar: 92000, kdvOrani: '0', fatura: 'Otomatik', kur: '' }]);
+    r.defter = { uy: uy().filter(function(x){ return /2026-09/.test(x[3]); }), kart: kart('2026-09', 'sgk'), tk: tk('sgk:2026-09') };
+    state.tanimKayitlari = eT.concat([{ id: 'brT1', tur: 'bordro', ay: '2026-11', calisanlar: [] }]);
+    r.takip = { uy: uy(), sgk09: tk('sgk:2026-09'), kart: kart('2026-10', 'sgk'), bordro: kart('2026-10', 'bordro') };
+    state.tanimKayitlari = eT;
+    r.metin = [['Ekim SGK', '2026-10-30'], ['Aralık SGK primi', '2027-01-20'], ['Geçici vergi 3. dönem', '2026-11-17'], ['Kurumlar geçici 2026/2', '2026-08-17'], ['Geçici vergi 09/2026', '2026-11-17'], ['Elektrik faturası KDV dahil', '2026-11-10'],
+      ['MUHSGK', '2026-11-26'], ['KDV 2 tevkifat Ekim', '2026-11-26'], ['Muhasebeci ücreti KDV', '2026-11-05'], ['ABC Ltd fatura ödemesi KDV', '2026-11-05'], ['Eylül maaş SGK prim ödemesi', '2026-10-31'],
+      ['Damga vergisi Kasım', '2026-12-26'], ['Ekim KDV', '2026-12-01']].map(function(a){ var n = vergiMetinNorm(a[0]);
+      return [a[0]].concat(vergiMetinKalemleri(n).map(function(k){ return k + ' ' + vergiMetinDonem(n, k, a[1]); })); });
+    return r;
+  } finally { state.tanimKayitlari = eT; state.giderler = eG; state.odemeler = eO; } })()`
 };

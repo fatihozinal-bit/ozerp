@@ -2477,7 +2477,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r451</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r453</div>
     </div>
   </nav>
   <main>
@@ -20372,8 +20372,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // ertesi ayın 26'sında, SGK primi ertesi ayın son gününde (hafta sonu / tatilse ilk iş günü). Bordro Özeti satırı ve Özet › Gider
   // ayrıntısı bu takvimi gösterir. Muhtasar ödemesi alış faturası stopajıyla birlikte tek kalemdir: durum o ayın tüm muhtasarına göre.
   function vergiKalemSonGun(kalem, ay){ var k = VERGI_KALEMLER.find(function(x){ return x.ad === kalem; }); return k ? k.gun(ay) : ''; }
-  function vergiKalemOdenen(kalem, ay){ return muhR2(toplamla(vergiOdemeleri().filter(function(x){ return x.kalem === kalem && x.donem === ay; }), function(x){ return x.tutar; })); }
-  function vergiKalemSonOdeme(kalem, ay){ return vergiOdemeleri().filter(function(x){ return x.kalem === kalem && x.donem === ay && x.tarih; }).map(function(x){ return x.tarih; }).sort().pop() || ''; }
+  function vergiKalemOdenen(kalem, ay){ return muhR2(toplamla(vergiOdemeleri().filter(function(x){ return x.kalem === kalem && vergiOdemeDonem(x) === ay; }), function(x){ return x.tutar; })); }
+  function vergiKalemSonOdeme(kalem, ay){ return vergiOdemeleri().filter(function(x){ return x.kalem === kalem && vergiOdemeDonem(x) === ay && x.tarih; }).map(function(x){ return x.tarih; }).sort().pop() || ''; }
   function bordroOdemeTakvimi(b){
     var h = bordroHesap(b), o = b.maasOdeme, bugun = todayISO(), l = [];
     l.push({ ad: 'Net maaş', kisa: 'net maaş', kime: 'işçilere', tutar: h.net, son: onayMaasGunu(b.ay), sonAd: 'maaş günü', odendi: !!o, odemeTarihi: o ? o.tarih : '', kalan: o ? 0 : h.net });
@@ -20406,6 +20406,106 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // kuruluşundan önceki aylar "Virgo'nun işi" sayılıp vergi / SGK / muhtasar / bordro uyarıları, onayları, Beyan rehberi, VUK 231 fatura uyarısı gizleniyordu
   // ve o dönemin satış faturaları "resmî değil" diye sevke çevrilmek üzere listeleniyordu. Geri alındı: Virgo Hidrolik biziz; bütün yükümlülükler her ay görünür.
   function vergiOdemeleri(){ return (state.tanimKayitlari||[]).filter(function(t){ return t.tur === 'vergiOdeme'; }); }
+  // ---------- r453: vergi / SGK döneminin programdaki ödeme izi ----------
+  // (kullanıcı: "yapıldı dememe ne gerek var, zaten işlem yapmışım"). Dönem elle işaret gerekmeden kapalı sayılır (vergiDonemDurum):
+  // 1) Vergi & SGK Ödemeleri'nde o döneme ödeme var: tutar programın hesabından farklı olsa da (ödenen müşavirin tahakkukudur; fark Beyan
+  //    rehberi'nde kontrol olarak görünür). "Hangi ayın borcu" yanlış seçilmişse: ödeme, seçilen dönem bitmeden yapılmışsa (ör. 30.10'da ödenmiş,
+  //    "Kasım" seçilmiş) ödeme tarihinden önceki döneme sayılır, o dönemin kendi ödemesi yoksa (vergiOdemeDonem). Kayıt değişmez, listede not var.
+  // 2) Ödeme Giderler'e (SGK / vergi, Vergi / harç, Maaş, Diğer), Kasa & Banka › Ödemeler'e ya da Hesap Defteri'ne girilmiş ve açıklamasından /
+  //    carisinden / dekont no'dan tanınıyor: SGK, muhtasar (MUHSGK, stopaj, gelir / damga vergisi), KDV, KDV-2 (tevkifat), geçici vergi; GİB vergi
+  //    kodları (0015, 4017, 0003, 1047, 0032/0033) vergi sözcüğüyle birlikteyse. Dönem: yazıda ay adı ya da 2026/10 varsa o (ödeme ayından önce
+  //    olmalı; "Ekim SGK" Ekim'de ödendiyse Eylül'ündür), yoksa ödeme tarihinden önceki dönem (vergiDisOdemeler).
+  // 3) Programa göre ödenecek yok (KDV devreden / hareketsiz, KDV-2 ve geçici vergi sıfır), dönem bitti: beyanname müşavirde, uyarılmaz.
+  // 4) SGK / muhtasar, programdaki ilk bordrodan önceki ayda ve programda tutar yok: r434'teki bordro kuralıyla aynı, sorulmaz.
+  // Uyarılar, Takvim, Onayınızı bekleyen işler ve Beyan rehberi bu kuralı kullanır. Hiçbiri yoksa ve son gün geçtiyse uyarılır; ödeme
+  // programın hiçbir yerinde değilse Beyan rehberi'nde "✓ Yapıldı" (r452) yedek yol olarak kalır.
+  function vergiOdemeDogalDonem(kalem, odemeAy){
+    if (kalem !== 'Geçici vergi') return muhAyEkle(odemeAy, -1);
+    var y = Number(odemeAy.slice(0, 4)), q = Math.floor((Number(odemeAy.slice(5, 7)) - 1) / 3) * 3;
+    return q ? y + '-' + String(q).padStart(2, '0') : (y - 1) + '-09';
+  }
+  var _vodCache = null;
+  function vergiOdemeDonem(v){
+    var ref = state.tanimKayitlari;
+    if (!_vodCache || _vodCache.ref !== ref){
+      var od = vergiOdemeleri(), m = {}, uygun = {}, ayi = function(t){ return String(t || '').slice(0, 7); }, ok = function(a){ return /^\d{4}-\d{2}$/.test(a); };
+      od.forEach(function(x){ if (ok(x.donem) && ok(ayi(x.tarih)) && ayi(x.tarih) > x.donem) uygun[x.kalem + '|' + x.donem] = 1; });
+      od.forEach(function(x){ var d = String(x.donem || ''), t = ayi(x.tarih); if (!x.id || !ok(d) || !ok(t) || t > d) return;
+        var n = vergiOdemeDogalDonem(x.kalem, t); if (!uygun[x.kalem + '|' + n]) m[x.id] = n; });
+      _vodCache = { ref: ref, m: m };
+    }
+    return (v && v.id && _vodCache.m[v.id]) || String((v && v.donem) || '');
+  }
+  var VERGI_AY_ADLARI = ['OCAK', 'SUBAT', 'MART', 'NISAN', 'MAYIS', 'HAZIRAN', 'TEMMUZ', 'AGUSTOS', 'EYLUL', 'EKIM', 'KASIM', 'ARALIK'];
+  var VERGI_DIS_GIDER = ['SGK / vergi', 'Vergi / harç', 'Maaş', 'Diğer'];
+  function vergiMetinNorm(s){
+    var h = { 'İ': 'I', 'Ş': 'S', 'Ğ': 'G', 'Ü': 'U', 'Ö': 'O', 'Ç': 'C', 'Â': 'A', 'Î': 'I', 'Û': 'U' };
+    return ' ' + String(s || '').toLocaleUpperCase('tr').replace(/[İŞĞÜÖÇÂÎÛ]/g, function(c){ return h[c]; }) + ' ';
+  }
+  function vergiMetinKalemleri(n){
+    if (/MUSAVIR|MUHASEBECI|MUHASEBE UCRET/.test(n)) return [];
+    // maaş / avans ödemesinde geçen "SGK işveren payı dahil" gibi sözler prim ödemesi değildir
+    if (/\bMAAS|\bUCRET|\bAVANS|\bIKRAMIYE/.test(n) && !/MUHTASAR|MUHSGK|SGK\s*PRIM|PRIM\s*(ODEME|BORC)|SGK\s*(ODEME|BORC)/.test(n)) return [];
+    var l = [], vb = /VERG|\bGIB\b|MALIYE|\bVD\b/.test(n);
+    if (/\bKDV\s*-?\s*2\b|TEVKIFAT/.test(n) || (vb && /\b4017\b/.test(n))) l.push('KDV-2 (tevkifat)');
+    else if ((/\bKDV|KATMA DEGER/.test(n) && !/KDV\s*(DAHIL|HARIC)|KDV'?\s*(LI|SIZ)\b|\+\s*KDV/.test(n) && (vb || !/FATURA|\bALIS|\bALIM|\bIADE/.test(n))) || (vb && /\b0015\b/.test(n))) l.push('KDV');
+    if (/MUHTASAR|MUHSGK|STOPAJ|GELIR VERG|DAMGA VERG/.test(n) || (vb && /\b(0003|1047|1048)\b/.test(n))) l.push('Muhtasar (gelir + damga v., stopaj)');
+    if (/\bSGK\b|SOSYAL GUVENLIK/.test(n)) l.push('SGK primleri');
+    if ((/GECICI/.test(n) && (vb || /\bKURUM/.test(n))) || (vb && /\b(0032|0033)\b/.test(n))) l.push('Geçici vergi');
+    return l;
+  }
+  // Yazıdaki dönem (ay adı, 2026/10, 10/2026, geçicide "3. dönem"); yoksa ya da ödeme ayından önce değilse ödeme tarihinden önceki dönem
+  function vergiMetinDonem(n, kalem, tarih){
+    var oa = String(tarih || '').slice(0, 7); if (!/^\d{4}-\d{2}$/.test(oa)) return '';
+    var dogal = vergiOdemeDogalDonem(kalem, oa), oy = Number(oa.slice(0, 4)), om = Number(oa.slice(5, 7)), y = 0, m = 0, r, poz = 1e9;
+    if ((r = /\b(20\d\d)\s*[\/.\-]\s*(0?[1-9]|1[0-2])\b/.exec(n))){ y = +r[1]; m = +r[2]; if (kalem === 'Geçici vergi' && /^[1-3]$/.test(r[2])) m *= 3; } // geçicide "2026/2": 2. dönem
+    else if ((r = /\b(0?[1-9]|1[0-2])\s*[\/.\-]\s*(20\d\d)\b/.exec(n))){ y = +r[2]; m = +r[1]; if (kalem === 'Geçici vergi' && /^[1-3]$/.test(r[1])) m *= 3; }
+    else {
+      VERGI_AY_ADLARI.forEach(function(a, i){ var x = n.search(new RegExp('\\b' + a)); if (x > -1 && x < poz){ poz = x; m = i + 1; } });
+      if (kalem === 'Geçici vergi' && (r = /\b([1-3])\s*\.?\s*DONEM/.exec(n))) m = +r[1] * 3;
+      var yr = /\b(20\d\d)\b/.exec(n); if (yr) y = +yr[1];
+    }
+    if (!m) return dogal;
+    if (kalem === 'Geçici vergi'){ m = Math.ceil(m / 3) * 3; if (m > 9) return dogal; }
+    if (!y){ if (m === om) return dogal; y = m < om ? oy : oy - 1; }
+    var d = y + '-' + String(m).padStart(2, '0');
+    return d >= oa ? dogal : d;
+  }
+  var _vdisCache = null;
+  function vergiDisOdemeler(){
+    var refs = [state.giderler, state.odemeler, state.tanimKayitlari, state.musteriler], c = _vdisCache;
+    if (c && refs.every(function(r, i){ return r === c.refs[i]; })) return c.l;
+    var l = [];
+    var ekle = function(metin, tarih, tl, kaynak, etiket){
+      var n = vergiMetinNorm(metin);
+      vergiMetinKalemleri(n).forEach(function(k){ var d = vergiMetinDonem(n, k, tarih); if (d) l.push({ kalem: k, donem: d, tl: tl, tarih: tarih, kaynak: kaynak, etiket: String(etiket || '') }); });
+    };
+    (state.giderler || []).forEach(function(g){
+      if (VERGI_DIS_GIDER.indexOf(g.tur) < 0 || g.odemeDurumu === 'Ödenmedi') return;
+      ekle([g.aciklama, g.belgeNo, g.cariId ? cariAdi(g.cariId) : ''].join(' '), g.tarih, belgeTL(g, 'tutar', 'belgeTutar'), 'Giderler', g.aciklama || g.tur);
+    });
+    (state.odemeler || []).forEach(function(o){ if (o.alisFaturaId) return; ekle([o.aciklama, o.belgeNo, cariAdi(o.cariId)].join(' '), o.tarih, odemeTL(o), 'Kasa & Banka › Ödemeler', o.aciklama || cariAdi(o.cariId)); });
+    var vh = []; try { vh = virgoKayitlariHam(); } catch(e){}
+    vh.forEach(function(v){ try { var x = virgoNorm(v); if (x.tip !== 'harcama' || !x.odendi) return;
+      ekle([v.aciklama, v.belgeNo, v.saticiId ? cariAdi(v.saticiId) : ''].join(' '), v.tarih, x.tl, 'Hesap Defteri', v.aciklama || v.kategori); } catch(e){} });
+    _vdisCache = { refs: refs, l: l };
+    return l;
+  }
+  function vergiDisOdemeIzi(kalem, ay){ return vergiDisOdemeler().filter(function(x){ return x.kalem === kalem && x.donem === ay; }); }
+  function vergiDisYazi(x){ return x.kaynak + ' · ' + kvTarihTR(x.tarih) + ' · ₺' + muhTutar(x.tl) + (x.etiket ? ' · "' + x.etiket.slice(0, 50) + '"' : ''); }
+  // Dönem kapandı mı: { kapali, neden: 'odeme' | 'dis' | 'yok' | 'takip' | '', t, o, dis }. t, o verilmezse hesaplanır.
+  function vergiDonemDurum(kalem, ay, t, o){
+    var bu = todayISO().slice(0, 7);
+    if (t == null) t = ay <= bu ? vergiTahakkuk(kalem, ay) : 0;
+    if (o == null) o = vergiKalemOdenen(kalem, ay);
+    var dis = vergiDisOdemeIzi(kalem, ay), r = { t: t, o: o, dis: dis, kapali: true, neden: '' };
+    if (o > 0.004) r.neden = 'odeme';
+    else if (dis.length) r.neden = 'dis';
+    else if (t < VERGI_ODENDI_TOL && ay < bu && kalem !== 'SGK primleri' && !/^Muhtasar/.test(kalem)) r.neden = 'yok';
+    else if (t < VERGI_ODENDI_TOL && ay < bu && bordroTakipOncesi(ay)) r.neden = 'takip';
+    else r.kapali = false;
+    return r;
+  }
   function vergiDonemAdi(v){ return v.kalem === 'Geçici vergi' ? (Number(String(v.donem).slice(5, 7)) / 3) + '. dönem ' + String(v.donem).slice(0, 4) : muhAyAdi(v.donem || '0000-01'); }
   // r431: stopajlı alış faturaları belge belge (₺); vergiStopaj bunların toplamı (hesap aynı)
   function vergiStopajListe(ay){
@@ -20440,7 +20540,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     for (var i = 12; i >= 1; i--){
       var ay = muhAyEkle(bu, -i);
       VERGI_KALEMLER.forEach(function(k){
-        var t = vergiTahakkuk(k.ad, ay), o = muhR2(toplamla(od.filter(function(x){ return x.kalem === k.ad && x.donem === ay; }), function(x){ return x.tutar; }));
+        var t = vergiTahakkuk(k.ad, ay), o = muhR2(toplamla(od.filter(function(x){ return x.kalem === k.ad && vergiOdemeDonem(x) === ay; }), function(x){ return x.tutar; }));
         if (t < 0.005 && o < 0.005) return;
         l.push({ kalem: k.ad, ay: ay, son: k.gun(ay), tahakkuk: t, odenen: o, kalan: muhR2(t - o) });
       });
@@ -20497,7 +20597,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       db.collection('tanimKayitlari').doc(id).delete().then(function(){ toast('Silindi'); }).catch(function(e){ toast('Silinemedi: '+dbErrMsg(e), true); });
     },
     sirala: function(a, b){ return (b.tarih||'').localeCompare(a.tarih||''); },
-    rowFn: function(v){ return { title: esc(v.kalem) + ' · ' + esc(vergiDonemAdi(v)) + ' · <b>₺' + muhTutar(v.tutar) + '</b>', sub: esc(kvTarihTR(v.tarih)) + ' · ' + esc(hesapAdi(v.hesapId)) + (v.belgeNo ? ' · ' + esc(v.belgeNo) : '') + (v.aciklama ? ' · ' + esc(v.aciklama) : '') }; }
+    rowFn: function(v){ var ed = vergiOdemeDonem(v); // r453: "Hangi ayın borcu" ödeme tarihinden sonra bitiyorsa önceki döneme sayılır
+      return { title: esc(v.kalem) + ' · ' + esc(vergiDonemAdi(v)) + ' · <b>₺' + muhTutar(v.tutar) + '</b>', sub: esc(kvTarihTR(v.tarih)) + ' · ' + esc(hesapAdi(v.hesapId)) + (v.belgeNo ? ' · ' + esc(v.belgeNo) : '') + (v.aciklama ? ' · ' + esc(v.aciklama) : '') +
+        (ed !== String(v.donem || '') ? ' · <span class="neg" title="Ödeme, seçilen dönem bitmeden yapılmış; o dönemin borcu olamaz. Kaydı açıp &quot;Hangi ayın borcu&quot;nu düzeltebilirsiniz.">ödeme tarihine göre ' + esc(vergiDonemAdi({ kalem: v.kalem, donem: ed })) + ' borcuna sayıldı</span>' : '') }; }
   };
   function vergiTabloHtml(){
     var l = vergiBorclari(), bugun = todayISO();
@@ -20629,7 +20731,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return { t: t, S: S, T: T, f: f, git: git };
   }
   function vergiDetay(kalem, ay){
-    var V = vergiDetayVeri(kalem, ay), od = vergiOdemeleri().filter(function(x){ return x.kalem === kalem && x.donem === ay; }).sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')); });
+    var V = vergiDetayVeri(kalem, ay), od = vergiOdemeleri().filter(function(x){ return x.kalem === kalem && vergiOdemeDonem(x) === ay; }).sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')); });
     var odT = muhR2(toplamla(od, function(x){ return x.tutar; })), kalan = muhR2(V.t - odT), son = vergiKalemSonGun(kalem, ay), bugun = todayISO();
     var donem = kalem === 'Geçici vergi' ? (Number(ay.slice(5, 7)) / 3) + '. dönem ' + ay.slice(0, 4) : muhAyAdi(ay), bk = beyanKey(kalem);
     var ozet = '<div class="by-ozet">' + byOzetParca('Borç', byTl(V.t)) + byOzetParca('Ödenen', byTl(odT), odT > 0.004 && kalan < 0.01 ? 'pos' : '') +
@@ -20762,8 +20864,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       });
     }
     if (sekmeIzinli('vergiodeme')){
+      var tkIsr = takvimIsaretleri();
       vergiBorclari().forEach(function(x){
-        if (aylar.indexOf(x.ay) < 0 || x.kalan < 0.5) return;
+        if (aylar.indexOf(x.ay) < 0 || x.kalan < VERGI_ODENDI_TOL) return;
+        var tkI = tkIsr[beyanKey(x.kalem) + ':' + x.ay]; if (tkI && tkI.yapildi) return; // r452: Beyan rehberi / Takvim'de "Yapıldı" denmiş (uyarılarla aynı)
+        if (vergiDonemDurum(x.kalem, x.ay, x.tahakkuk, x.odenen).kapali) return; // r453: ödeme izi var (tutarı farklı da olsa) ya da başka yerde girilmiş
         if ((x.kalem === 'SGK primleri' || /^Muhtasar/.test(x.kalem)) && bekleyenBordro[x.ay]) return; // bordro onaylanınca hazırlanır
         l.push({ id: 'vergi:' + x.kalem + ':' + x.ay, tur: 'vergi', kalem: x.kalem, ay: x.ay, x: x, son: x.son, baslik: (x.kalem === 'Geçici vergi' ? 'Geçici vergi · ' + (Number(x.ay.slice(5, 7)) / 3) + '. dönem ' + x.ay.slice(0, 4) : x.kalem + ' · ' + muhAyAdi(x.ay)),
           tutar: x.kalan, tutarAd: 'ödenecek', alt: onayVergiAlt(x) });
@@ -21387,16 +21492,37 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return rows;
   }
   // Ana sayfa uyarıları: son günü geçen ya da 7 gün içinde olan ödenmemiş vergi / SGK
+  // r452 (kullanıcı: "özette uyarılarda aslında tamamladığım şeyler var ama hâlâ görünüyor; eylül SGK, geçici vergi, ekim muhtasar, KDV"):
+  // - Beyan rehberi'nde ya da Takvim'de "Yapıldı" denmiş dönem uyarılmaz (önceden Takvim işareti bu uyarıyı kapatmıyordu, Beyan rehberi'nde düğme yoktu).
+  // - 1 ₺'den az fark ödendi sayılır (Beyan rehberi'yle aynı; kuruş yuvarlaması "Ödenmemiş ₺0,40" diye kalmasın).
+  // - Ödeme hiç yoksa ve aynı kalemde başka aya fazla ödeme girilmişse (form varsayılanı geçen ay) "o aya girilmiş olabilir" denir.
+  // r453: ödeme izi olan dönem (tutarı farklı da olsa, başka yerde girilmiş de olsa) uyarılmaz: vergiDonemDurum. r452'deki "Eksik ödeme" uyarısı
+  // kalktı; fark Beyan rehberi'nde kontrol olarak kalır.
+  var VERGI_ODENDI_TOL = 1;
   function vergiUyarilari(ekle){
-    var bugun = todayISO();
-    vergiBorclari().forEach(function(x){
-      if (x.kalan < 0.01) return;
-      var ad = x.kalem + ' · ' + (x.kalem === 'Geçici vergi' ? (Number(x.ay.slice(5, 7)) / 3) + '. dönem' : muhAyAdi(x.ay)) + ' ₺' + muhTutar(x.kalan);
+    var bugun = todayISO(), isr = takvimIsaretleri(), l = vergiBorclari();
+    l.forEach(function(x){
+      if (x.kalan < VERGI_ODENDI_TOL || x.son > tarihEkle(bugun, 7)) return;
+      var k = beyanKey(x.kalem), i = k ? isr[k + ':' + x.ay] : null; if (i && i.yapildi) return;
+      if (vergiDonemDurum(x.kalem, x.ay, x.tahakkuk, x.odenen).kapali) return; // r453
+      var donem = x.kalem === 'Geçici vergi' ? (Number(x.ay.slice(5, 7)) / 3) + '. dönem' : muhAyAdi(x.ay), ad = x.kalem + ' · ' + donem + ' ₺' + muhTutar(x.kalan);
       // r411: Beyan rehberi'ne açılır (o dönemin o kartı); sayfayı görmeyen rolde eskisi gibi Vergi & SGK Ödemeleri
-      var tab = sekmeIzinli('vergiodeme') && sekmeIzinli('beyan') && beyanKey(x.kalem) ? 'beyan' : 'vergiodeme', id = tab === 'beyan' ? beyanKey(x.kalem) + ':' + x.ay : '';
-      if (x.son < bugun) ekle('kritik', 'Ödenmemiş: ' + ad + ' (son gün ' + kvTarihTR(x.son) + ' geçti)', tab, id);
-      else if (x.son <= tarihEkle(bugun, 7)) ekle('uyari', 'Son ödeme ' + kvTarihTR(x.son) + ': ' + ad, tab, id);
+      var tab = sekmeIzinli('vergiodeme') && sekmeIzinli('beyan') && k ? 'beyan' : 'vergiodeme', id = tab === 'beyan' ? k + ':' + x.ay : '';
+      var yd = vergiBaskaDonemOdeme(x.kalem, x.ay, l), ek = yd ? ' · ' + vergiDonemAdi(yd) + ' dönemine girilen ₺' + muhTutar(yd.tutar) + ' ödeme bu aya ait olabilir' : '';
+      if (x.son < bugun) ekle('kritik', 'Ödenmemiş: ' + ad + ' (son gün ' + kvTarihTR(x.son) + ' geçti)' + ek, tab, id);
+      else ekle('uyari', 'Son ödeme ' + kvTarihTR(x.son) + ': ' + ad + ek, tab, id);
     });
+  }
+  // r452: Bu dönem için ödeme yokken aynı kalemde başka döneme girilmiş, o dönemin borcunu en az 1 ₺ aşan ödeme (yanlış "Hangi ayın borcu").
+  // borclar: vergiBorclari() (son 12 ay); 12 aydan eski dönemler bakılmaz. En yakın dönemdeki ilk ödeme döner, yoksa null.
+  function vergiBaskaDonemOdeme(kalem, ay, borclar){
+    var fazla = {}; (borclar || vergiBorclari()).forEach(function(x){ if (x.kalem === kalem && x.ay !== ay && x.kalan <= -VERGI_ODENDI_TOL) fazla[x.ay] = 1; });
+    var l = vergiOdemeleri().filter(function(v){ return v.kalem === kalem && fazla[vergiOdemeDonem(v)] && Number(v.tutar) > 0; });
+    var n = function(a){ return Number(String(a).slice(0, 4)) * 12 + Number(String(a).slice(5, 7)); }, uzak = function(v){ return Math.abs(n(vergiOdemeDonem(v)) - n(ay)); };
+    // r453: önce ödeme tarihine göre bu aya ait olan (ör. 26.11'de ödenmiş, "Eylül" seçilmiş → Ekim'in), sonra en yakın dönem
+    var dogal = function(v){ var t = String(v.tarih || '').slice(0, 7); return /^\d{4}-\d{2}$/.test(t) && vergiOdemeDogalDonem(kalem, t) === ay ? 0 : 1; };
+    l.sort(function(a, b){ return dogal(a) - dogal(b) || uzak(a) - uzak(b) || String(a.tarih || '').localeCompare(String(b.tarih || '')); });
+    return l[0] || null;
   }
 
   // ---------- r384: Takvim (r390: kendi sayfası, menüde Özet'in altında; eskiden Özet › Uyarılar'ın altındaydı) ----------
@@ -21455,7 +21581,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var key = bas + '|' + bit; if (_tkCache.m[key]) return _tkCache.m[key];
     var A = takvimAyar(), ac = A.acik, l = [], bu = gun.slice(0, 7), basAy = bas.slice(0, 7), bitAy = bit.slice(0, 7), icinde = function(t){ return t >= bas && t <= bit; };
     var ekle = function(o){ l.push(Object.assign({ tab: '', id: '', git: '', donem: '', alt: '', oto: null, vade: false, borc: false, hat: null }, o)); };
-    var od = vergiOdemeleri(), odenen = function(kalem, ay){ return muhR2(toplamla(od.filter(function(x){ return x.kalem === kalem && x.donem === ay; }), function(x){ return x.tutar; })); };
+    var od = vergiOdemeleri(), odenen = function(kalem, ay){ return muhR2(toplamla(od.filter(function(x){ return x.kalem === kalem && vergiOdemeDonem(x) === ay; }), function(x){ return x.tutar; })); };
     var tur = {}; TAKVIM_TURLER.forEach(function(t){ tur[t.k] = t; });
     // Vergi / SGK: dönem ayı p'nin son günü en geç 2 ay sonra (geçici vergi); muhasebe beratı 4 ay sonra.
     // Muhasebe modülü kapalıyken de görünür (beyannameyi müşavir verse de son gün izlenir): maliyet yetkisi olana ya da Vergi & SGK sayfasını görene.
@@ -21464,15 +21590,19 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var vergiGit = function(k){ return sekmeIzinli('beyan') ? 'beyan' : vergiSayfa ? 'vergiodeme' : (k === 'kdv' || k === 'kdv2') && maliyetGorur() ? 'ozkdv' : (k === 'muhtasar' || k === 'sgk') && sekmeIzinli('bordro') ? 'bordro' : ''; };
     var vergi = function(k, kalem, p, son){
       if (!vergiGor || !ac[k] || !icinde(son)) return;
-      var t = p <= bu ? vergiTahakkuk(kalem, p) : 0, o = odenen(kalem, p), kalan = muhR2(t - o);
-      if (k === 'kdv2' && t < 0.005 && o < 0.005) return;
-      if (son < A.baslangic && kalan < 0.01) return;
-      var oto = t > 0.004 && kalan < 0.01 ? { yapildi: true, not: 'ödendi ' + tkTl(o) } : t < 0.005 && o > 0.004 ? { yapildi: true, not: 'ödeme girildi ' + tkTl(o) } : null;
+      var t = p <= bu ? vergiTahakkuk(kalem, p) : 0, o = odenen(kalem, p), kalan = muhR2(t - o), D = vergiDonemDurum(kalem, p, t, o);
+      if (k === 'kdv2' && t < 0.005 && o < 0.005 && !D.dis.length) return;
+      if (D.neden === 'takip') return; // r453: bordro takibinden önceki ay, programda tutar yok (r434 bordro kuralı)
+      if (son < A.baslangic && kalan < 0.01 && !D.dis.length) return;
+      // r453: ödeme izi (tutarı farklı da olsa; başka yerde girilmiş de olsa) ya da ödenecek yok → kendiliğinden yapıldı (vergiDonemDurum)
+      var oto = D.neden === 'odeme' ? { yapildi: true, not: (t > 0.004 ? 'ödendi ' : 'ödeme girildi ') + tkTl(o) + (t > 0.004 && Math.abs(t - o) >= VERGI_ODENDI_TOL ? ' (programın hesabı ' + tkTl(t) + ')' : '') }
+        : D.neden === 'dis' ? { yapildi: true, not: 'ödendi: ' + esc(vergiDisYazi(D.dis[0])) }
+        : D.neden === 'yok' ? { yapildi: true, not: 'ödenecek yok, beyanname müşavirde' } : null;
       var alt = t > 0.004 ? 'ödenecek ' + tkTl(t) + (o > 0.004 && kalan >= 0.01 ? ' · ödenen ' + tkTl(o) : '') + (p >= bu ? ' · ay sürüyor' : '')
         : o > 0.004 ? '' : { kdv: 'programda ödenecek KDV yok (devreden ya da hareket yok); beyanname yine verilir', muhtasar: 'programda tutar yok (bordro / stopaj girilmedi); beyanname yine verilir',
           sgk: 'programda tutar yok (bordro girilmedi)', gecici: 'programda tutar yok (kâr yok ya da hesaplanmadı); beyanname yine verilir' }[k] || 'programda tutar yok';
       ekle({ anahtar: k + ':' + p, seri: k, tarih: son, baslik: tur[k].ad, donem: k === 'gecici' ? (Number(p.slice(5, 7)) / 3) + '. dönem ' + p.slice(0, 4) : muhAyAdi(p),
-        git: vergiGit(k), id: vergiGit(k) === 'beyan' ? k + ':' + p : '', alt: alt, oto: oto, borc: kalan >= 0.01 && vergiSayfa });
+        git: vergiGit(k), id: vergiGit(k) === 'beyan' ? k + ':' + p : '', alt: alt, oto: oto, borc: !D.kapali && kalan >= VERGI_ODENDI_TOL && vergiSayfa });
     };
     var kiraKalem = null, kdvAylar = null, fisAy = null;
     var ayda = function(r, a){ return String(r.tarih || '').slice(0, 7) === a && !virgoErpEskiMi(r); };
@@ -21721,24 +21851,52 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   var _byOnay = {};
   function byOnayDugme(id, ad){ return _byOnay[id] ? '<button type="button" class="btn small" data-onayac="' + escAttr(id) + '">' + esc(ad) + '</button>' : ''; }
   function byOtoNot(b){ return 'Bordroyu program hesapladı' + (b.onaylayan ? ', ' + esc(b.onaylayan) + ' onayladı' : '') + '. Müşavirin tahakkuku (SGK, muhtasar) gelince buradaki rakamlarla karşılaştırın; farklıysa Bordro Özeti\'nde düzeltin.'; }
-  function beyanOdenen(kalem, ay){ var l = vergiOdemeleri().filter(function(x){ return x.kalem === kalem && x.donem === ay; }); return { tutar: muhR2(toplamla(l, function(x){ return x.tutar; })), l: l }; }
+  function beyanOdenen(kalem, ay){ var l = vergiOdemeleri().filter(function(x){ return x.kalem === kalem && vergiOdemeDonem(x) === ay; }); return { tutar: muhR2(toplamla(l, function(x){ return x.tutar; })), l: l }; }
   function beyanSonGun(kalem, ay){ var k = VERGI_KALEMLER.find(function(x){ return x.ad === kalem; }); return takvimIsGunu(k ? k.gun(ay) : muhAyEkle(ay, 1) + '-28'); }
+  // r452: "Yapıldı" işareti (Takvim'deki kutuyla aynı kayıt: tanimKayitlari, tur 'takvimIsaret', anahtar kdv:2026-10, sgk:2026-09, bordro:2026-10…).
+  // Ödeme programın dışında yapıldıysa, ödenecek bir şey yoksa (devreden KDV, boş beyan, programda bordro yok) ya da ödenen tutar müşavirin
+  // tahakkukuysa (programın hesabından farklı) kart buradan kapatılır; Özet › Uyarılar'dan ve Takvim'den kalkar. Ödeme kaydıyla kendiliğinden
+  // kapanan kartta düğme çıkmaz. İşaret kaldırılınca kayıt silinmez, yapildi false olur (takvimIsaretle).
+  function byIsaret(anahtar){ var i = takvimIsaretleri()[anahtar]; return i && i.yapildi ? i : null; }
+  function byIsaretYazi(i){ return 'Yapıldı olarak işaretlendi' + (i.isaretleyen ? ' · ' + esc(i.isaretleyen) : '') + (i.isaretTarihi ? ' · ' + kvTarihTR(i.isaretTarihi) : ''); }
+  var _byIsaretBilgi = {};
+  function byIsaretDugme(anahtar, baslik, donem, son, kendiliginden){
+    var i = byIsaret(anahtar);
+    if (kendiliginden || !izinVar('ekle') || anahtar.slice(-7) >= todayISO().slice(0, 7)) return '';
+    _byIsaretBilgi[anahtar] = { baslik: baslik, donem: donem, tarih: son };
+    return i ? '<button type="button" class="btn secondary small" data-byisaret="' + escAttr(anahtar) + '|0" title="İş yeniden yapılmamış sayılır; son günü geçtiyse Özet › Uyarılar\'da görünür">Yapıldı işaretini kaldır</button>'
+      : '<button type="button" class="btn small" data-byisaret="' + escAttr(anahtar) + '|1" title="Ödeme programın hiçbir yerine (Vergi & SGK Ödemeleri, Giderler, Kasa & Banka, Hesap Defteri) girilmediyse. Özet › Uyarılar\'dan ve Takvim\'den kalkar.">✓ Yapıldı</button>';
+  }
   // Ödenen ↔ olması gereken
   function byOdemeKontrol(kalem, ay, gereken, son, onayId){
-    var o = beyanOdenen(kalem, ay), bugun = todayISO(), bu = bugun.slice(0, 7), l = [], fark = muhR2(o.tutar - gereken);
+    var o = beyanOdenen(kalem, ay), bugun = todayISO(), bu = bugun.slice(0, 7), l = [], fark = muhR2(o.tutar - gereken), i = byIsaret(beyanKey(kalem) + ':' + ay);
     var ne = o.l.map(function(x){ return kvTarihTR(x.tarih) + (x.hesapId ? ' · ' + hesapAdi(x.hesapId) : ''); }).join(', ');
+    var D = vergiDonemDurum(kalem, ay, gereken, o.tutar); // r453
     if (ay >= bu) l.push(byKontrol('bilgi', 'Dönem bitmedi: rakamlar ay sonuna kadar değişir. Beyan ve ödeme ay bitince, son gün ' + kvTarihTR(son) + '.'));
-    if (gereken < 0.005 && o.tutar < 0.005) return { l: l, odendi: false, odenen: 0 };
+    // r453: ödeme Vergi & SGK Ödemeleri'nde değil, Giderler / Kasa & Banka / Hesap Defteri'nde girilmiş ve açıklamasından tanındı
+    if (o.tutar < 0.005 && D.neden === 'dis'){
+      l.push(byKontrol('ok', '<b>Ödendi</b> · ' + D.dis.map(function(x){ return esc(vergiDisYazi(x)); }).join('; ') + (gereken > 0.004 && Math.abs(muhR2(toplamla(D.dis, function(x){ return x.tl; })) - gereken) >= 1 ? ' <span class="muted">(programın hesabı ' + byTl(gereken) + ')</span>' : '') + '.'));
+      l.push(byKontrol('bilgi', 'Ödeme Vergi & SGK Ödemeleri\'nde değil: program ödendi sayar, Özet uyarmaz. Muhasebede vergi / prim borcu (360 / 361) bu kayıtla kapanmaz, tutar ' + (D.dis[0].kaynak === 'Giderler' ? 'gider' : 'ödeme') + ' olarak yazılır.'));
+      return { l: l, odendi: true, odenen: 0, oto: true };
+    }
+    if (gereken < 0.005 && o.tutar < 0.005){
+      if (D.neden === 'takip') l.push(byKontrol('bilgi', 'Bordro takibi ' + esc(muhAyAdi(ozetBordroIlkAy())) + ' bordrosuyla başladı; bu ay için programda tutar yok, Özet ve Takvim sormaz.'));
+      if (i) l.push(byKontrol('ok', '<b>' + byIsaretYazi(i) + '</b>.'));
+      return { l: l, odendi: !!i || D.kapali, odenen: 0, oto: D.kapali };
+    }
     if (o.tutar < 0.005){
+      // r452: elle "Yapıldı" denmiş ama ödeme kaydı yok: uyarı kalkar, kart kasa / muhasebe farkını söyler
+      if (i){ l.push(byKontrol('uyari', '<b>' + byIsaretYazi(i) + '</b>, ama programda ödeme kaydı yok: kasa / banka bakiyesi ve muhasebe bu ödemeyi görmüyor. Ödemeyi müşavirin tahakkuk fişindeki tutarla Vergi & SGK Ödemeleri\'ne girin (programın hesabı ' + byTl(gereken) + ').')); return { l: l, odendi: true, odenen: 0, oto: false }; }
       var n = gunFarki(bugun, son);
       l.push(son < bugun ? byKontrol('hata', '<b>Ödenmedi:</b> son gün ' + kvTarihTR(son) + ' geçti (' + (-n) + ' gün). Gecikme zammı işler; ödeyip Vergi & SGK Ödemeleri\'ne girin.')
         : ay < bu ? byKontrol(n <= 7 ? 'uyari' : 'bilgi', 'Henüz ödenmedi: son gün <b>' + kvTarihTR(son) + '</b>' + (n === 0 ? ' (bugün)' : ' (' + n + ' gün kaldı)') + '. ' + (onayId && _byOnay[onayId] ? 'Program ödemeyi hazırladı: ödeyince aşağıdaki <b>Ödemeyi incele ve onayla</b> ile işleyin.' : 'Ödeyince Vergi & SGK Ödemeleri\'ne girin.')) : null);
-      return { l: l.filter(Boolean), odendi: false, odenen: 0 };
+      return { l: l.filter(Boolean), odendi: false, odenen: 0, oto: false };
     }
     if (Math.abs(fark) < 1) l.push(byKontrol('ok', '<b>Ödendi</b> ' + byTl(o.tutar) + ' (' + esc(ne) + '): olması gerekenle aynı.'));
-    else if (fark < 0) l.push(byKontrol('uyari', '<b>Eksik ödeme:</b> ödenen ' + byTl(o.tutar) + ', olması gereken ' + byTl(gereken) + ' (' + byTl(-fark) + ' eksik). Müşavirin tahakkuk fişi bu kadarsa programda fazladan bir kayıt olabilir; değilse kalanı ödeyin.'));
+    else if (fark < 0) l.push(i ? byKontrol('ok', '<b>Ödendi</b> ' + byTl(o.tutar) + ' (' + esc(ne) + '): programın hesabı ' + byTl(gereken) + '; ödenen tutar müşavirin tahakkuku sayıldı (' + byIsaretYazi(i) + ').')
+      : byKontrol('uyari', '<b>Eksik ödeme:</b> ödenen ' + byTl(o.tutar) + ', olması gereken ' + byTl(gereken) + ' (' + byTl(-fark) + ' eksik). Özet bunu ödendi sayar (ödenen müşavirin tahakkukudur); tahakkuk bu kadarsa programda fazladan bir kayıt olabilir ya da programın tahmini farklıdır. Değilse kalanı ödeyin.'));
     else l.push(byKontrol('uyari', '<b>Fazla ödeme:</b> ödenen ' + byTl(o.tutar) + ', olması gereken ' + byTl(gereken) + ' (' + byTl(fark) + ' fazla). Müşavirin tahakkuku bu kadarsa programa girilmemiş bir kayıt (fatura, bordro kalemi) olabilir.'));
-    return { l: l, odendi: fark > -1, odenen: o.tutar };
+    return { l: l, odendi: true, odenen: o.tutar, oto: true }; // r453: ödeme varsa dönem kapalı (fark yukarıda kontrol olarak)
   }
   // Satırlar: [ad, tutar (sayı ya da html), sınıf ('by-top' toplam, 'by-tah' tahmin, 'by-ic' girintili)]
   function byTablo(rows){
@@ -21799,13 +21957,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var ik = avansAyToplam(ay), bv = Number(b.avans) || 0;
       if (Math.abs(ik - bv) > 0.5) K.push(byKontrol('uyari', 'Bordrodaki avans kesintisi ' + byTl(bv) + ', İK & İzin › Avans\'ta girilen ' + byTl(ik) + '. Aynı olmalı.'));
     }
-    var durum = !b ? (ay < bu ? { c: todayISO() > son ? 'uyari' : 'bekliyor', y: 'Bordro bekleniyor' } : { c: 'bekliyor', y: 'Ay sürüyor' }) : byDurum(K, 0, true, son);
+    var bi = !b ? byIsaret('bordro:' + ay) : null; if (bi) K.push(byKontrol('ok', '<b>' + byIsaretYazi(bi) + '</b> (bordro programa girilmedi; Özet\'te maaş tahmini sayılır).')); // r452
+    var tkOnce = !b && bordroTakipOncesi(ay); if (tkOnce) K.push(byKontrol('bilgi', 'Bordro takibi ' + esc(muhAyAdi(ozetBordroIlkAy())) + ' bordrosuyla başladı; bu ay için bordro sorulmaz.')); // r453 (r434 kuralı)
+    var durum = !b ? (bi ? { c: 'ok', y: 'Yapıldı' } : tkOnce ? { c: 'ok', y: 'Takip öncesi' } : ay < bu ? { c: todayISO() > son ? 'uyari' : 'bekliyor', y: 'Bordro bekleniyor' } : { c: 'bekliyor', y: 'Ay sürüyor' }) : byDurum(K, 0, true, son);
     return { k: 'bordro', tek: true, baslik: 'Bordro — müşavire gidecek bilgiler', donem: muhAyAdi(ay), durum: durum, tablo: tablo, kontrol: K,
       ozet: [byOzetParca('Son gün', bySonGunYazi(son)), byOzetParca('Çalışan', kisiler.length + ' kişi'), T.mesai ? byOzetParca('Mesai', saatDk(T.mesai) + ' sa') : '', T.avans ? byOzetParca('Avans', byTl(T.avans)) : '', byOzetParca('Hak edilen net', byTl(T.hak))],
       nasil: ['Ay bitince müşavire tablodakileri iletin: çalışanlar, işe giriş / çıkış tarihleri, gelmediği günler ve nedeni (rapor, ücretsiz izin, devamsızlık; raporların kendisi), fazla mesai saatleri, verilen avanslar, varsa prim / ikramiye.',
         'Program bordroyu ayın son 3 gününden itibaren kişi kişi hesaplar ve <b>Özet › Onayınızı bekleyen işler</b>\'de sunar (bu kartta da düğmesi çıkar); onaylayınca Bordro Özeti\'ne işlenir. Müşavirin icmali farklı çıkarsa Bordro Özeti\'nde düzeltin ya da icmali kendiniz girin.',
         'Net maaşları ödeyince <b>Net maaş ödemesini onayla</b> (ya da Bordro Özeti › Maaşı öde). Maaş ödeme günü Tanımlar\'da (varsayılan ayın 5\'i).'],
-      dugme: [byOnayDugme('bordro:' + ay, 'Bordroyu incele ve onayla'), byOnayDugme('maas:' + ay, 'Net maaş ödemesini onayla'), byGit('puantaj', 'İK & İzin'), byGit('bordro', 'Bordro Özeti')] };
+      dugme: [byOnayDugme('bordro:' + ay, 'Bordroyu incele ve onayla'), byOnayDugme('maas:' + ay, 'Net maaş ödemesini onayla'), byIsaretDugme('bordro:' + ay, 'Bordro özeti girişi', muhAyAdi(ay), son, !!b || bordroTakipOncesi(ay)), byGit('puantaj', 'İK & İzin'), byGit('bordro', 'Bordro Özeti')] };
   }
   function byMuhtasarKart(ay, PT){
     var kalem = BY_KALEM.muhtasar, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), bu = todayISO().slice(0, 7);
@@ -21818,7 +21978,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     rows.push(['= Olması gereken', gereken, 'by-top']);
     if (PT.kisi) rows.push(['Personel kartlarına göre ücret vergisi <span class="muted">(tahmin)</span>', PT.vergi, 'by-tah']);
     var K = [];
-    if (PT.kisi && !b && ay < bu) K.push(byKontrol('uyari', '<b>Bordro girilmedi:</b> muhtasar programda yalnız stopaj (' + byTl(st) + '). Personel kartlarına göre ücretlerin gelir + damga vergisi ≈ ' + byTl(PT.vergi) + '; ' + (_byOnay['bordro:' + ay] ? 'Bordro kartındaki <b>Bordroyu incele ve onayla</b> ile işleyin.' : 'müşavirin bordrosu gelince Bordro Özeti\'ne girin.')));
+    if (PT.kisi && !b && ay < bu) K.push(byKontrol(byIsaret('muhtasar:' + ay) || bordroTakipOncesi(ay) || vergiDonemDurum(kalem, ay, gereken).kapali ? 'bilgi' : 'uyari', '<b>Bordro girilmedi:</b> muhtasar programda yalnız stopaj (' + byTl(st) + '). Personel kartlarına göre ücretlerin gelir + damga vergisi ≈ ' + byTl(PT.vergi) + '; ' + (_byOnay['bordro:' + ay] ? 'Bordro kartındaki <b>Bordroyu incele ve onayla</b> ile işleyin.' : 'müşavirin bordrosu gelince Bordro Özeti\'ne girin.')));
     if (b && b.otomatik) K.push(byKontrol('bilgi', byOtoNot(b)));
     else if (b && PT.vergi > 0) K.push(byFarkli(bh.vergi, PT.vergi, 15, 300) ? byKontrol('uyari', 'Bordrodaki gelir + damga vergisi ' + byTl(bh.vergi) + ', personel kartlarına göre tahmin ' + byTl(PT.vergi) + ' (%' + byYuzde(bh.vergi, PT.vergi) + ' fark). Maaşlar, kişi sayısı, prim / ikramiye ya da asgari ücret istisnası farklı olabilir; müşavire sorun.')
       : byKontrol('ok', 'Bordrodaki gelir + damga vergisi (' + byTl(bh.vergi) + ') personel kartlarından yapılan tahminle uyumlu.'));
@@ -21833,7 +21993,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         '<b>Ne zaman:</b> dönemi izleyen ayın 26\'sına kadar beyan ve ödeme (hafta sonu / tatile denk gelirse ilk iş günü).',
         '<b>Nasıl ödenir:</b> İnternet Vergi Dairesi (ivd.gib.gov.tr), internet bankacılığı "vergi ödemesi" ya da banka şubesi: vergi kimlik numarası ve tahakkuk fişiyle.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › Muhtasar satırında <b>Öde</b> (tutar, tarih, hesap).'],
-      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byVergiDugme(), byGit('bordro', 'Bordro Özeti'), byGit('alisfatura', 'Alış Faturaları')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byIsaretDugme('muhtasar:' + ay, 'Muhtasar ve prim hizmet beyannamesi', muhAyAdi(ay), son, O.oto), byVergiDugme(), byGit('bordro', 'Bordro Özeti'), byGit('alisfatura', 'Alış Faturaları')] };
   }
   function bySgkKart(ay, PT){
     var kalem = BY_KALEM.sgk, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), bu = todayISO().slice(0, 7), P = kvParam();
@@ -21845,7 +22005,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     rows.push(['= Olması gereken', gereken, 'by-top']);
     if (PT.kisi) rows.push(['Personel kartlarına göre <span class="muted">(tahmin' + (P.imalatTesvik ? ', 5 puan teşvikli' : '') + ')</span>', PT.sgk, 'by-tah']);
     var K = [];
-    if (PT.kisi && !b && ay < bu) K.push(byKontrol('uyari', '<b>Bordro girilmedi:</b> SGK primi programda görünmüyor. Personel kartlarına göre ≈ ' + byTl(PT.sgk) + '; ' + (_byOnay['bordro:' + ay] ? 'Bordro kartındaki <b>Bordroyu incele ve onayla</b> ile işleyin.' : 'müşavirin bordrosu gelince Bordro Özeti\'ne girin.')));
+    if (PT.kisi && !b && ay < bu) K.push(byKontrol(byIsaret('sgk:' + ay) || bordroTakipOncesi(ay) || vergiDonemDurum(kalem, ay, gereken).kapali ? 'bilgi' : 'uyari', '<b>Bordro girilmedi:</b> SGK primi programda görünmüyor. Personel kartlarına göre ≈ ' + byTl(PT.sgk) + '; ' + (_byOnay['bordro:' + ay] ? 'Bordro kartındaki <b>Bordroyu incele ve onayla</b> ile işleyin.' : 'müşavirin bordrosu gelince Bordro Özeti\'ne girin.')));
     if (b && b.otomatik) K.push(byKontrol('bilgi', byOtoNot(b)));
     else if (b && PT.sgk > 0) K.push(byFarkli(bh.sgk, PT.sgk, 10, 300) ? byKontrol('uyari', 'Bordrodaki SGK ' + byTl(bh.sgk) + ', personel kartlarına göre tahmin ' + byTl(PT.sgk) + ' (%' + byYuzde(bh.sgk, PT.sgk) + ' fark). Teşvik (5 puan, asgari ücret desteği) uygulanmamış, eksik gün ya da brüt ücret farklı olabilir; müşavire sorun.')
       : byKontrol('ok', 'Bordrodaki SGK primi (' + byTl(bh.sgk) + ') personel kartlarından yapılan tahminle uyumlu.'));
@@ -21860,7 +22020,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         '<b>Ödeme:</b> dönemi izleyen ayın son gününe kadar; SGK e-Ödeme ya da bankadan, işyeri sicil numarası / tahakkuk fişiyle.',
         '<b>Dikkat:</b> teşvikler için prim süresinde ödenmeli ve SGK\'ya vadesi geçmiş borç olmamalı. İşe giriş bildirgesi işe başlamadan önce, işten çıkış bildirgesi 10 gün içinde verilir.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › SGK primleri satırında <b>Öde</b>.'],
-      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byVergiDugme(), byGit('bordro', 'Bordro Özeti'), byGit('puantaj', 'İK & İzin')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byIsaretDugme('sgk:' + ay, 'SGK prim ödemesi', muhAyAdi(ay), son, O.oto), byVergiDugme(), byGit('bordro', 'Bordro Özeti'), byGit('puantaj', 'İK & İzin')] };
   }
   function byKdvKart(ay){
     var kalem = BY_KALEM.kdv, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), bu = todayISO().slice(0, 7), k = muhKdvDonem(ay), B = muhKdvBelgeleri(ay);
@@ -21885,7 +22045,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         '<b>Nasıl ödenir:</b> İnternet Vergi Dairesi (ivd.gib.gov.tr) ya da banka: vergi kimlik numarası ve tahakkuk fişiyle.',
         '<b>Kontrol:</b> müşavirin beyannamesini göndermeden önce hesaplanan ve indirilecek KDV\'yi buradaki rakamlarla karşılaştırın; KDV dökümünden belge belge bakabilirsiniz.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › KDV satırında <b>Öde</b>.'],
-      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byOnayDugme('kdvfis:' + ay, 'KDV mahsubunu onayla'), byVergiDugme(), maliyetGorur() ? byGit('ozkdv', 'KDV dökümü') : '', byGit('kdvbeyan', 'KDV Beyanı'), byGit('faturalar', 'Satış Faturaları')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byOnayDugme('kdvfis:' + ay, 'KDV mahsubunu onayla'), byIsaretDugme('kdv:' + ay, 'KDV beyannamesi', muhAyAdi(ay), son, O.oto), byVergiDugme(), maliyetGorur() ? byGit('ozkdv', 'KDV dökümü') : '', byGit('kdvbeyan', 'KDV Beyanı'), byGit('faturalar', 'Satış Faturaları')] };
   }
   function byKdv2Kart(ay){
     var kalem = BY_KALEM.kdv2, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), B = muhKdvBelgeleri(ay).kdv2;
@@ -21896,7 +22056,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       nasil: ['<b>Ne:</b> tevkifatlı alışta (ör. fason işçilik, temizlik, servis, yemek, güvenlik) satıcının KDV\'sinin bir kısmını siz sorumlu sıfatıyla beyan edip ödersiniz.',
         '<b>Ne zaman:</b> KDV-2 beyannamesi dönemi izleyen ayın 28\'ine kadar; ödeme aynı gün. Müşavir verir.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › KDV-2 satırında <b>Öde</b>.'],
-      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byVergiDugme(), byGit('alisfatura', 'Alış Faturaları')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byIsaretDugme('kdv2:' + ay, 'KDV-2 (tevkifat)', muhAyAdi(ay), son, K.oto), byVergiDugme(), byGit('alisfatura', 'Alış Faturaları')] };
   }
   function byGeciciKart(ay){
     var kalem = BY_KALEM.gecici, gereken = vergiTahakkuk(kalem, ay), son = beyanSonGun(kalem, ay), yil = ay.slice(0, 4), A = muhAyar(), oran = Number(A.kvOrani) || 0;
@@ -21909,7 +22069,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       nasil: ['<b>Ne:</b> yıl başından dönem sonuna kadarki kârın kurumlar vergisi oranıyla vergisi, önceki dönemlerde ödenen düşülerek; yıllık kurumlar vergisinden mahsup edilir.',
         '<b>Dönemler:</b> Ocak–Mart, Nisan–Haziran, Temmuz–Eylül; beyan ve ödeme dönemi izleyen ikinci ayın 17\'si (17 Mayıs, 17 Ağustos, 17 Kasım). Son çeyrek için geçici vergi yok; yıllık beyanname ertesi yılın Nisan sonuna kadar.',
         '<b>Sonra programda:</b> Vergi & SGK Ödemeleri › Geçici vergi satırında <b>Öde</b>.'],
-      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byVergiDugme(), byGit('malitablolar', 'Gelir Tablosu')] };
+      dugme: [byOnayDugme('vergi:' + kalem + ':' + ay, 'Ödemeyi incele ve onayla'), byIsaretDugme('gecici:' + ay, 'Geçici vergi', (Number(ay.slice(5, 7)) / 3) + '. dönem ' + yil, son, O.oto), byVergiDugme(), byGit('malitablolar', 'Gelir Tablosu')] };
   }
   function beyanKartlari(ay){
     _byOnay = {}; try { onayIsleri().forEach(function(x){ _byOnay[x.id] = 1; }); } catch(e){}
@@ -21931,7 +22091,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return '<div class="by-ust"><button type="button" class="btn secondary small" data-byay="-1" aria-label="Önceki ay">‹</button>' +
       '<label class="muted" style="font-size:12.5px">Dönem <select id="byAySec">' + sec.join('') + '</select></label>' +
       '<button type="button" class="btn secondary small" data-byay="1" aria-label="Sonraki ay"' + (ay >= bu ? ' disabled' : '') + '>›</button><span class="by-ust-ozet">' + ozet + '</span></div>' +
-      '<div class="helper" style="margin:0 0 12px">' + esc(muhAyAdi(ay)) + ' döneminin beyan ve ödemeleri ' + esc(muhAyAdi(muhAyEkle(ay, 1))) + ' ayında yapılır. "Olması gereken" tutarlar programdaki kayıtlardan hesaplanır (Vergi & SGK Ödemeleri\'yle aynı); kesin tutar müşavirin tahakkuk fişidir. Fark çıkarsa kontroller nedenini gösterir.</div>' +
+      '<div class="helper" style="margin:0 0 12px">' + esc(muhAyAdi(ay)) + ' döneminin beyan ve ödemeleri ' + esc(muhAyAdi(muhAyEkle(ay, 1))) + ' ayında yapılır. "Olması gereken" tutarlar programdaki kayıtlardan hesaplanır (Vergi & SGK Ödemeleri\'yle aynı); kesin tutar müşavirin tahakkuk fişidir. Fark çıkarsa kontroller nedenini gösterir. Ödemeyi ayrıca işaretlemeniz gerekmez: Vergi & SGK Ödemeleri\'ne (tutar farklı da olsa), Giderler\'e, Kasa & Banka › Ödemeler\'e ya da Hesap Defteri\'ne girilmiş ve açıklamasında ne olduğu yazıyorsa (ör. "Eylül SGK primi", "Ekim KDV", "MUHSGK") dönem kendiliğinden kapanır; ödenecek yoksa (devreden KDV) ya da ay bordro takibinden önceyse de sorulmaz. <b>✓ Yapıldı</b> yalnız ödeme programın hiçbir yerine girilmediyse gerekir.</div>' +
       l.map(byKartHtml).join('');
   }
   function renderBeyan(){
@@ -21944,7 +22104,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     host.addEventListener('click', function(e){
       var t = e.target, od = t.closest('button, a'); if (od && od.blur) od.blur();
       var a = t.closest('[data-byay]'); if (a && !a.disabled){ _byAy = muhAyEkle(_byAy, Number(a.dataset.byay)); if (_byAy > todayISO().slice(0, 7)) _byAy = todayISO().slice(0, 7); renderBeyan(); return; }
-      var g = t.closest('[data-bygit]'); if (g){ var p = g.dataset.bygit.split('|'); if (p[0] === 'ozkdv'){ ozetDetay('kdv'); return; } if (p[1]) gitKayit(p[0], p[1]); else gitSekme(p[0]); }
+      var g = t.closest('[data-bygit]'); if (g){ var p = g.dataset.bygit.split('|'); if (p[0] === 'ozkdv'){ ozetDetay('kdv'); return; } if (p[1]) gitKayit(p[0], p[1]); else gitSekme(p[0]); return; }
+      // r452: ✓ Yapıldı / işareti kaldır (Takvim'deki kutuyla aynı kayıt)
+      var bi = t.closest('[data-byisaret]'); if (bi){ var q = bi.dataset.byisaret.split('|'); bi.disabled = true; takvimIsaretle(q[0], q[1] === '1', _byIsaretBilgi[q[0]] || { baslik: q[0], donem: '', tarih: '' }); }
     });
     host.addEventListener('change', function(e){ if (e.target.id === 'byAySec' && /^\d{4}-\d{2}$/.test(e.target.value)){ _byAy = e.target.value; e.target.blur(); renderBeyan(); } });
   }
@@ -21954,9 +22116,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     setTimeout(function(){ var x = byId('beyanIcerik'); if (x) x.__sonHtml = null; renderBeyan(); }, 120);
   }
   EK_RENDER.beyan = function(){ renderBeyan(); };
-  function takvimIsaretle(anahtar, yapildi){
+  // r452: bilgi ({ baslik, donem, tarih }) Beyan rehberi'nden işaretlenirken (Takvim sayfası açılmamışsa _tkHarita boştur)
+  function takvimIsaretle(anahtar, yapildi, bilgi){
     if (!izinVar('ekle')){ toast(izinYokMesaji('ekle'), true); takvimYenile(); return; }
-    var o = _tkHarita[anahtar], veri = { yapildi: !!yapildi, isaretTarihi: todayISO(), isaretleyen: aktifKullaniciAdi() || '' };
+    var o = _tkHarita[anahtar] || bilgi, veri = { yapildi: !!yapildi, isaretTarihi: todayISO(), isaretleyen: aktifKullaniciAdi() || '' };
     var l = (state.tanimKayitlari || []).filter(function(t){ return t.tur === 'takvimIsaret' && t.anahtar === anahtar; });
     var is = l.length ? Promise.all(l.map(function(t){ return kayitGuncelle('tanimKayitlari', t.id, veri); }))
       : yapildi ? kayitEkle('tanimKayitlari', Object.assign({ tur: 'takvimIsaret', anahtar: anahtar, baslik: o ? o.baslik + (o.donem ? ' · ' + o.donem : '') : anahtar, sonGun: o ? o.tarih : '' }, veri)) : Promise.resolve();
