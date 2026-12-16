@@ -365,6 +365,8 @@
   .num { font-variant-numeric: tabular-nums; }
   .pos { color: var(--good); font-weight: 600; }
   .neg { color: var(--bad); font-weight: 600; }
+  .pt-kesinti-yazi { font-size: 12px; margin-top: 4px; color: var(--steel); line-height: 1.35; }
+  .pt-kesinti-yazi.var { color: var(--bad); font-weight: 600; }
   .tablewrap { overflow-x: auto; }
   input, select {
     font-family: 'IBM Plex Sans', system-ui, sans-serif;
@@ -2477,7 +2479,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-15-r455</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-16-r456</div>
     </div>
   </nav>
   <main>
@@ -19979,7 +19981,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     else {
       l.push(ay > bu ? 'Geldiği gün: ay henüz başlamadı' : 'Geldiği gün: ' + gyCalisilanGun(p, ay) + (ay === bu ? ' (bugüne kadar)' : ''));
       l.push('Gelmediği gün: ' + (e && e.tamGun ? e.tamGun + ' (' + eksikDetayMetni(Object.assign({}, e, { saat: 0 })) + ') · maaştan düşer' : '0'));
-      if (e && e.saat) l.push('Erken çıkış / geç gelme: ' + fmt2(e.saat) + ' sa (ücretsiz) · maaştan düşer (saat başı net maaş ÷ 225)');
+      if (e && e.saat) l.push('Erken çıkış / geç gelme: ' + saatDkYazi(e.saat) + ' (ücretsiz) · maaştan düşer (saat başı net maaş ÷ 225)');
       if (izinli) l.push('İzinli: ' + izinli + ' gün (ücretli, maaştan düşmez)');
       if (b.tam < 1) l.push('İşe giriş / çıkış ayı: 30 günün ' + fmt2(b.tam * 30) + ' günü');
     }
@@ -20934,7 +20936,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (x.iseGiris && x.iseGiris.slice(0, 7) === ay) n.push('işe giriş ' + kvTarihTR(x.iseGiris));
     if (x.istenCikis && x.istenCikis.slice(0, 7) === ay) n.push('işten çıkış ' + kvTarihTR(x.istenCikis));
     if (e && e.tamGun) n.push(e.tamGun + ' gün ' + [e.ucretsiz ? e.ucretsiz + ' ücretsiz izin' : '', e.rapor ? e.rapor + ' rapor' : '', e.devamsiz ? e.devamsiz + ' devamsız' : ''].filter(Boolean).join(', ') + ' düşüldü');
-    if (e && e.saat) n.push(fmt2(e.saat) + ' sa eksik saat düşüldü');
+    if (e && e.saat) n.push(saatDkYazi(e.saat) + ' eksik saat düşüldü');
     if (x.mesaiSaat) n.push(saatDk(x.mesaiSaat) + ' sa mesai (' + MESAI_TURLERI.filter(function(t){ return Number(x.mesaiDetay[t.k]) > 0; }).map(function(t){ return t.ad.toLocaleLowerCase('tr') + ' ' + saatDk(x.mesaiDetay[t.k]) + ' sa %' + fmt2(mesaiZam(t)); }).join(', ') + ' zamlı)');
     if (!matrahsiz) n.push('GV matrahı yıl başından ' + onayTl(x.kumOnce) + (x.kumBordro ? ' (önceki onaylı bordrolardan)' : ' (önceki aylar aynı hesapla)'));
     return n.join(' · ');
@@ -23869,15 +23871,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // ---------- Puantaj & izin ----------
   function gunlukPuantajHtml(tarih){
     var mevcut = (state.puantaj||[]).filter(function(p){ return p.tarih === tarih; });
-    return '<div class="tablewrap"><table class="edit-tablo" id="gpTablo"><thead><tr><th>Personel</th><th>Durum</th><th>Giriş</th><th>Çıkış</th><th>Kesinti (saat) '+infoIco('Giriş / çıkış saatinden kendiliğinden hesaplanır; bir şey yazmanız gerekmez. Normal mesai 08:00–18:00. İzinli (ücretli) erken çıkış gibi farklı olması gereken günde kutuya elle yazın (örn. 0); elle yazılan sayı geçer, giriş / çıkış yeniden değişince yine saatlerden hesaplanır.\n\nGeç gelme 15 dakikalık dilimlerle kesilir: 1–15 dk geç → 15 dk, 16–30 dk → 30 dk, 31–45 dk → 45 dk… (08:10 giriş = 0,25 sa; 08:20 giriş = 0,5 sa). Erken çıkış en yakın çeyrek saate yuvarlanır.\n\nHer saat aylık net maaşın 1/225\'i olarak maaştan düşer (günde en çok 7,5 saat). Yalnız "Çalıştı" günlerinde sayılır.')+'</th><th>Mesai '+infoIco('Mesai yukarıdaki Mesai bölümünden gün ve saat aralığıyla girilir; burada o günün kayıtları görünür.')+'</th><th>Not</th></tr></thead><tbody>'+
+    return '<div class="tablewrap"><table class="edit-tablo" id="gpTablo"><thead><tr><th>Personel</th><th>Durum</th><th>Giriş</th><th>Çıkış</th><th>Kesinti (sa:dk) '+infoIco('Giriş / çıkış saatini seçince kendiliğinden hesaplanır ve altında yazar (ör. Kesilecek: 2 saat 35 dk); bir şey yazmanız gerekmez. Normal mesai 08:00–18:00. Kutuda saat:dakika (2:35 = 2 saat 35 dk). İzinli (ücretli) erken çıkış gibi farklı olması gereken günde kutuya elle yazın (örn. 0 ya da 1:30); elle yazılan geçer, giriş / çıkış yeniden değişince yine saatlerden hesaplanır.\n\nGeç gelme 15 dakikalık dilimlerle kesilir: 1–15 dk geç → 15 dk, 16–30 dk → 30 dk, 31–45 dk → 45 dk… Erken çıkış dakikasıyla (17:25 çıkış = 35 dk; Aralık 2026\'dan önceki günler en yakın çeyrek saate yuvarlanmıştı).\n\nHer saat aylık net maaşın 1/225\'i olarak maaştan düşer (günde en çok 7 saat 30 dk). Yalnız "Çalıştı" günlerinde sayılır.')+'</th><th>Mesai '+infoIco('Mesai yukarıdaki Mesai bölümünden gün ve saat aralığıyla girilir; burada o günün kayıtları görünür.')+'</th><th>Not</th></tr></thead><tbody>'+
       state.personel.map(function(p){
         var k = mevcut.find(function(x){ return x.personelId === p.id; }) || {};
         var izin = (state.izinler||[]).find(function(z){ return z.personelId === p.id && z.durum === 'Onaylandı' && z.baslangic <= tarih && (z.bitis||z.baslangic) >= tarih; });
         var durum = k.durum || (izin ? 'İzinli' : 'Çalıştı');
-        return '<tr data-gp="'+p.id+'"><td>'+esc(p.ad)+(izin?' <span class="pill">izinli</span>':'')+'</td><td><select data-gpf="durum">'+['Çalıştı','İzinli','Raporlu','Devamsız','Hafta tatili'].map(function(d){ return '<option'+(d===durum?' selected':'')+'>'+d+'</option>'; }).join('')+'</select></td>'+
+        return '<tr data-gp="'+p.id+'" data-gpsaat="'+escAttr((k.giris||'08:00')+'|'+(k.cikis||'18:00'))+'"><td>'+esc(p.ad)+(izin?' <span class="pill">izinli</span>':'')+'</td><td><select data-gpf="durum">'+['Çalıştı','İzinli','Raporlu','Devamsız','Hafta tatili'].map(function(d){ return '<option'+(d===durum?' selected':'')+'>'+d+'</option>'; }).join('')+'</select></td>'+
           '<td><input type="time" data-gpf="giris" value="'+escAttr(k.giris||'08:00')+'"></td><td><input type="time" data-gpf="cikis" value="'+escAttr(k.cikis||'18:00')+'"></td>'+
-          (function(){ var elle = puantajEksikElleMi(k), gi = k.giris||'08:00', ci = k.cikis||'18:00'; // r424: saatlerden; elle yazılan geçer
-            return '<td><input type="number" step="0.25" min="0" max="7.5" data-gpf="eksikSaat" data-elle="'+(elle?'1':'')+'" value="'+escAttr(k.id ? puantajEksikEtkin(k) : puantajEksikSaatOneri(gi, ci))+'" aria-label="'+escAttr(p.ad+' kesinti saat')+'"><div class="muted" data-gpgec style="font-size:11px">'+esc(puantajKesintiYazi(gi, ci, elle))+'</div></td>'; })()+
+          (function(){ var elle = puantajEksikElleMi(k), gi = k.giris||'08:00', ci = k.cikis||'18:00', sa = k.id ? puantajEksikEtkin(k) : puantajEksikSaatOneri(gi, ci, tarih); // r424: saatlerden; elle yazılan geçer
+            return '<td class="mk-genis"><input type="text" autocomplete="off" placeholder="0:00" style="width:76px" data-gpf="eksikSaat" data-elle="'+(elle?'1':'')+'" value="'+escAttr(saatDk(sa))+'" aria-label="'+escAttr(p.ad+' kesinti saat:dakika')+'"><div class="pt-kesinti-yazi'+(sa > 0 ? ' var' : '')+'" data-gpgec>'+esc(puantajKesintiYazi(gi, ci, elle, tarih, sa))+'</div></td>'; })()+
           '<td style="white-space:nowrap">'+(function(){ var ml = (mesaiKayitHarita()[tarih.slice(0, 7)+'|'+p.id] || []).filter(function(m){ return m.tarih === tarih; });
             return ml.length ? ml.map(function(m){ return (mesaiAralik(m) ? esc(m.bas+'–'+m.bit)+' <span class="muted">(' : '<span class="muted">saat girilmemiş (')+saatDk(mesaiSaati(m))+' sa)</span>'; }).join('<br>') : (Number(k.fazlaMesai) && !k.mesaiAktarildi ? '<span class="muted" title="Eski usulle sayı olarak girilmiş">'+saatDk(k.fazlaMesai)+' sa</span>' : '<span class="muted">-</span>'); })()+'</td><td><input type="text" data-gpf="not_" value="'+escAttr(k.not_||'')+'"></td></tr>';
       }).join('')+'</tbody></table></div>';
@@ -23940,9 +23942,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return (_eksikCache.h[ck] = h);
   }
   var EKSIK_GUNLUK_SAAT = 7.5; // 225 saat ÷ 30 gün
-  function eksikDetayMetni(e){ if (!e) return ''; return [e.ucretsiz ? e.ucretsiz + ' gün ücretsiz izin' : '', e.rapor ? e.rapor + ' gün rapor' : '', e.devamsiz ? e.devamsiz + ' gün devamsız' : '', e.saat ? fmt2(e.saat) + ' sa erken çıkış / geç gelme' : ''].filter(Boolean).join(', '); }
-  // Kısa yazı: "2 gün", "3 sa", "2 gün + 3 sa"; düşülen yoksa ''
-  function eksikKisaYazi(e){ if (!e) return ''; return [e.tamGun ? e.tamGun + ' gün' : '', e.saat ? fmt2(e.saat) + ' sa' : ''].filter(Boolean).join(' + '); }
+  function eksikDetayMetni(e){ if (!e) return ''; return [e.ucretsiz ? e.ucretsiz + ' gün ücretsiz izin' : '', e.rapor ? e.rapor + ' gün rapor' : '', e.devamsiz ? e.devamsiz + ' gün devamsız' : '', e.saat ? saatDkYazi(e.saat) + ' erken çıkış / geç gelme' : ''].filter(Boolean).join(', '); }
+  // Kısa yazı: "2 gün", "2 saat 35 dk", "2 gün + 45 dk"; düşülen yoksa ''
+  function eksikKisaYazi(e){ if (!e) return ''; return [e.tamGun ? e.tamGun + ' gün' : '', e.saat ? saatDkYazi(e.saat) : ''].filter(Boolean).join(' + '); }
   // Günlük puantaj öneri: normal mesai 08:00–18:00; geç gelinen ve erken çıkılan saat (en çok 7,5). Yalnız öneri, kutuda değiştirilir.
   // Gece / 2. vardiya (giriş 12:00 ve sonrası ya da çıkış girişten önce) için öneri yapılmaz.
   // r423 (kullanıcı isteği: "geç gelince 0-15 dk'da 15 dk, 15-30 arasında 30 dk kesinti"): geç gelme 15 dakikalık dilimlere yukarı yuvarlanır —
@@ -23955,17 +23957,28 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (g == null || g >= 720 || (c != null && c <= g)) return 0;
     return Math.max(0, g - 480);
   }
-  function puantajEksikSaatOneri(giris, cikis){
+  // r456 (kullanıcı: "giriş çıkış seçince altta kesilecek saat görünsün, saat dakika hesabından kesinti yazsın, 2 saat 35 dk gibi"):
+  // 2026-12-01'den itibaren eksik saat dakikasıyla hesaplanır: geç gelme yine 15 dk'lık dilimlerle, erken çıkış dakikası dakikasına;
+  // toplam artık en yakın çeyrek saate yuvarlanmaz (17:25 çıkış → 1 saat 35 dk). Önceki günler r424 kuralıyla (kapanmış ayların maaşı değişmesin).
+  var PUANTAJ_DAKIKA_BAS = '2026-12-01';
+  function puantajEksikDk(giris, cikis){ // kesilecek dakika (yuvarlamasız)
     var g = puantajSaatDk(giris), c = puantajSaatDk(cikis), t = 0;
     if ((g != null && g >= 720) || (g != null && c != null && c <= g)) return 0;
     t += gecGelmeKesintiDk(puantajGecDk(giris, cikis));
     if (c != null && c < 1080) t += 1080 - c;
-    return Math.min(EKSIK_GUNLUK_SAAT, Math.round(t / 60 * 4) / 4);
+    return t;
   }
+  function puantajEksikSaatOneri(giris, cikis, tarih){
+    var t = puantajEksikDk(giris, cikis);
+    if (tarih && String(tarih).slice(0, 10) < PUANTAJ_DAKIKA_BAS) return Math.min(EKSIK_GUNLUK_SAAT, Math.round(t / 60 * 4) / 4); // r424: çeyrek saate
+    return Math.min(EKSIK_GUNLUK_SAAT, t / 60);
+  }
+  // Saat → "2 saat 35 dk", "45 dk", "3 saat" (kesinti yazıları)
+  function saatDkYazi(h){ var dk = Math.round(Math.max(0, Number(h) || 0) * 60), sa = Math.floor(dk / 60), d = dk % 60; return !dk ? '0 dk' : [sa ? sa + ' saat' : '', d ? d + ' dk' : ''].filter(Boolean).join(' '); }
   // Günlük ayrıntı / tek kayıt formu: "08:10 giriş → 10 dk geç · 15 dk kesinti" yazısı
   function gecGelmeYazi(giris, cikis){
     var d = puantajGecDk(giris, cikis); if (!d) return '';
-    return d + ' dk geç · ' + gecGelmeKesintiDk(d) + ' dk kesinti';
+    return saatDkYazi(d / 60) + ' geç gelme → ' + saatDkYazi(gecGelmeKesintiDk(d) / 60);
   }
   // r424 (kullanıcı isteği: "giriş çıkış saatini ekledim, oradan kendi hesaplasın"): maaştan düşen eksik saat kayıtlı sayıdan değil,
   // giriş / çıkış saatinden hesaplanır. Yalnız kutuya elle farklı bir sayı yazılan günde (eksikElle) o sayı geçer — örn. izinli
@@ -23982,22 +23995,28 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (!x) return false;
     if (x.eksikElle != null) return !!x.eksikElle;
     var s = Number(x.eksikSaat) || 0;
-    return s > 0 && Math.abs(s - puantajEksikSaatOneri(x.giris, x.cikis)) > 0.001 && Math.abs(s - puantajEksikSaatOneriEski(x.giris, x.cikis)) > 0.001;
+    return s > 0 && Math.abs(s - puantajEksikSaatOneri(x.giris, x.cikis, x.tarih)) > 0.001 && Math.abs(s - puantajEksikSaatOneri(x.giris, x.cikis, '2000-01-01')) > 0.001 &&
+      Math.abs(s - puantajEksikSaatOneriEski(x.giris, x.cikis)) > 0.001;
   }
-  function puantajEksikEtkin(x){ return puantajEksikElleMi(x) ? (Number(x.eksikSaat) || 0) : puantajEksikSaatOneri(x.giris, x.cikis); }
-  // Kaydederken: elle (kutuya yazıldı ve saatlerden çıkandan farklı) değilse eksik saat saatlerden yazılır
+  function puantajEksikEtkin(x){ return puantajEksikElleMi(x) ? (Number(x.eksikSaat) || 0) : puantajEksikSaatOneri(x.giris, x.cikis, x.tarih); }
+  // Kaydederken: elle (kutuya yazıldı ve saatlerden çıkandan farklı) değilse eksik saat saatlerden yazılır.
+  // r456: kutuda saat:dakika ("2:35") de olabilir.
   function puantajEksikAyarla(v, elle){
-    var oneri = puantajEksikSaatOneri(v.giris, v.cikis), sa = Number(v.eksikSaat) || 0;
+    var oneri = puantajEksikSaatOneri(v.giris, v.cikis, v.tarih), sa = Math.max(0, typeof v.eksikSaat === 'number' ? v.eksikSaat : saatDkOku(v.eksikSaat));
     v.eksikElle = !!elle && Math.abs(sa - oneri) > 0.001;
     v.eksikSaat = v.eksikElle ? sa : oneri;
     return v;
   }
-  // Kutunun altındaki yazı: "10 dk geç · 15 dk kesinti", "20 dk erken çıkış", elle yazıldıysa "elle yazıldı"
-  function puantajKesintiYazi(giris, cikis, elle){
-    if (elle) return 'elle yazıldı (saatlerden ' + fmt2(puantajEksikSaatOneri(giris, cikis)) + ' sa çıkıyor)';
+  // Kutunun altındaki yazı (r456): "Kesilecek: 2 saat 35 dk · 10 dk geç gelme → 15 dk · 2 saat 20 dk erken çıkış";
+  // elle yazıldıysa "Kesilecek: 1 saat (elle yazıldı; saatlerden 2 saat 35 dk çıkıyor)"
+  function puantajKesintiYazi(giris, cikis, elle, tarih, elleSaat){
+    var oneri = puantajEksikSaatOneri(giris, cikis, tarih);
+    if (elle) return 'Kesilecek: ' + saatDkYazi(elleSaat) + ' (elle yazıldı; saatlerden ' + saatDkYazi(oneri) + ' çıkıyor)';
+    if (!(oneri > 0)) return 'Kesinti yok';
     var c = puantajSaatDk(cikis), g = puantajSaatDk(giris), l = [gecGelmeYazi(giris, cikis)];
-    if (c != null && c < 1080 && !(g != null && (g >= 720 || c <= g))) l.push((1080 - c) + ' dk erken çıkış');
-    return l.filter(Boolean).join(' · ');
+    if (c != null && c < 1080 && !(g != null && (g >= 720 || c <= g))) l.push(saatDkYazi((1080 - c) / 60) + ' erken çıkış');
+    if (oneri >= EKSIK_GUNLUK_SAAT && puantajEksikDk(giris, cikis) > EKSIK_GUNLUK_SAAT * 60) l.push('günde en çok 7 saat 30 dk');
+    return 'Kesilecek: ' + saatDkYazi(oneri) + (l.filter(Boolean).length ? ' · ' + l.filter(Boolean).join(' · ') : '');
   }
   function yillikIzinDurumu(p, tarih){
     tarih = tarih || todayISO();
@@ -24063,27 +24082,44 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
   };
   var _ptFormElle = null; // r424: tek kayıt formunda kesinti kutusuna elle yazıldı mı
+  var _ptFormIlkElle = false; // r456: düzenlenen kaydın kesintisi elle mi (degerler → formAcildi)
   var PUANTAJ_TANIM = {
     key: 'puantajl', collection: 'puantaj', state: 'puantaj', kova: true, listeBaslik: 'Puantaj kayıtları', yeniEtiket: '+ Tek kayıt',
     fields: function(){ return [ {key:'tarih', label:'Tarih', type:'date'}, {key:'personelId', label:'Personel', type:'select', options: personelSecenek, required:true}, {key:'durum', label:'Durum', type:'select', options:['Çalıştı','İzinli','Raporlu','Devamsız','Hafta tatili']},
-      {key:'giris', label:'Giriş', type:'time'}, {key:'cikis', label:'Çıkış', type:'time'}, {key:'eksikSaat', label:'Kesinti (saat) — giriş / çıkıştan', type:'number', hint:'Giriş / çıkış saatinden kendiliğinden hesaplanır, yazmanız gerekmez. Geç gelme 15 dk\'lık dilimlerle (1–15 dk → 15 dk, 16–30 dk → 30 dk). Her saat aylık net maaşın 1/225\'i olarak düşer. İzinli (ücretli) erken çıkış gibi farklı olması gereken günde elle yazın (örn. 0).'}, {key:'not_', label:'Not', type:'text'} ]; }, // r401: mesai İK & İzin › Mesai'den gün ve saatle
-    defaults: function(){ return { tarih: todayISO(), personelId:'', durum:'Çalıştı', giris:'08:00', cikis:'18:00', eksikSaat:0, not_:'' }; },
-    // r423 / r424: kesinti giriş / çıkıştan; kutuya elle farklı yazılırsa o geçer (Günlük ayrıntı'daki gibi)
-    degerler: function(item){ return Object.assign({}, item, { eksikSaat: puantajEksikEtkin(item) }); },
+      {key:'giris', label:'Giriş', type:'time'}, {key:'cikis', label:'Çıkış', type:'time'}, {key:'eksikSaat', label:'Kesinti (saat:dakika) — giriş / çıkıştan', type:'text', placeholder:'0:00', hint:'Giriş / çıkış saatini seçince kendiliğinden hesaplanır ve altında yazar (ör. 2 saat 35 dk); yazmanız gerekmez. Geç gelme 15 dk\'lık dilimlerle (1–15 dk → 15 dk, 16–30 dk → 30 dk), erken çıkış dakikasıyla. Her saat aylık net maaşın 1/225\'i olarak düşer. İzinli (ücretli) erken çıkış gibi farklı olması gereken günde elle yazın: 2:35 ya da 0.'}, {key:'not_', label:'Not', type:'text'} ]; }, // r401: mesai İK & İzin › Mesai'den gün ve saatle
+    defaults: function(){ return { tarih: todayISO(), personelId:'', durum:'Çalıştı', giris:'08:00', cikis:'18:00', eksikSaat:'0:00', not_:'' }; },
+    // r423 / r424: kesinti giriş / çıkıştan; kutuya elle farklı yazılırsa o geçer (Günlük ayrıntı'daki gibi). r456: kutu saat:dakika
+    degerler: function(item){ _ptFormIlkElle = puantajEksikElleMi(item); return Object.assign({}, item, { eksikSaat: saatDk(puantajEksikEtkin(item)) }); },
+    // r456: telefonda saat seçici "change" göndermeyebiliyordu, kutu güncellenmiyordu: input / change / blur'da, değer gerçekten değiştiyse
+    // yeniden hesaplanır. Kutunun altında "Kesilecek: 2 saat 35 dk · …" yazar.
     formAcildi: function(fe){
-      _ptFormElle = null;
+      _ptFormElle = null; var ilkElle = !!_ptFormIlkElle; _ptFormIlkElle = false;
       var l = PUANTAJ_TANIM.fields(), alan = function(k){ return fe.querySelector('[data-ffkey="'+l.findIndex(function(f){ return f.key === k; })+'"]'); };
-      var gi = alan('giris'), ci = alan('cikis'), es = alan('eksikSaat');
+      var ta = alan('tarih'), du = alan('durum'), gi = alan('giris'), ci = alan('cikis'), es = alan('eksikSaat');
       if (!gi || !ci || !es) return;
-      var guncelle = function(){ es.value = puantajEksikSaatOneri(gi.value, ci.value); _ptFormElle = false; };
-      gi.addEventListener('change', guncelle); ci.addEventListener('change', guncelle);
-      es.addEventListener('input', function(){ _ptFormElle = true; });
+      var yazi = document.createElement('div'); yazi.className = 'pt-kesinti-yazi'; yazi.setAttribute('aria-live', 'polite'); es.parentNode.appendChild(yazi);
+      var elleMi = function(){ return _ptFormElle === null ? ilkElle : _ptFormElle; };
+      var yaz = function(){
+        if (du && du.value !== 'Çalıştı'){ yazi.textContent = 'Kesinti yok: yalnız "Çalıştı" günlerinde sayılır'; yazi.classList.remove('var'); return; }
+        var sa = elleMi() ? saatDkOku(es.value) : puantajEksikSaatOneri(gi.value, ci.value, ta ? ta.value : '');
+        yazi.textContent = puantajKesintiYazi(gi.value, ci.value, elleMi(), ta ? ta.value : '', sa); yazi.classList.toggle('var', sa > 0);
+      };
+      var sonSaat = gi.value + '|' + ci.value, sonTarih = ta ? ta.value : '';
+      var kontrol = function(){
+        var sv = gi.value + '|' + ci.value, t = ta ? ta.value : '';
+        if (sv !== sonSaat || (t !== sonTarih && !elleMi())){ es.value = saatDk(puantajEksikSaatOneri(gi.value, ci.value, t)); _ptFormElle = false; }
+        sonSaat = sv; sonTarih = t; yaz();
+      };
+      [gi, ci, ta].forEach(function(el){ if (el) ['input', 'change', 'blur'].forEach(function(ev){ el.addEventListener(ev, kontrol); }); });
+      if (du) du.addEventListener('change', yaz);
+      es.addEventListener('input', function(){ _ptFormElle = true; yaz(); });
+      yaz();
     },
     hazirla: function(v, item){
       // _ptFormElle: true kutuya yazıldı, false saat değişti (kutu saatlerden), null dokunulmadı (kaydın önceki hâli)
       return puantajEksikAyarla(v, _ptFormElle === null ? !!(item && puantajEksikElleMi(item)) : _ptFormElle);
     },
-    rowFn: function(p){ return { title: esc(p.tarih)+' · '+esc(personelAdi(p.personelId))+' · '+esc(p.durum), sub: (p.durum==='Çalıştı'?esc(p.giris||'')+'–'+esc(p.cikis||''):'')+(p.durum==='Çalıştı'&&puantajEksikEtkin(p)>0?' · <span class="neg">−'+fmt2(puantajEksikEtkin(p))+' sa kesinti</span>':'')+(Number(p.fazlaMesai)?' · FM '+saatDk(p.fazlaMesai)+' sa':'')+(p.not_?' · '+esc(p.not_):'') }; }
+    rowFn: function(p){ return { title: esc(p.tarih)+' · '+esc(personelAdi(p.personelId))+' · '+esc(p.durum), sub: (p.durum==='Çalıştı'?esc(p.giris||'')+'–'+esc(p.cikis||''):'')+(p.durum==='Çalıştı'&&puantajEksikEtkin(p)>0?' · <span class="neg">−'+saatDkYazi(puantajEksikEtkin(p))+' kesinti</span>':'')+(Number(p.fazlaMesai)?' · FM '+saatDk(p.fazlaMesai)+' sa':'')+(p.not_?' · '+esc(p.not_):'') }; }
   };
   // r319: Puantaj yalnız gelinmeyen günlerle girilir. Kaydı olmayan iş günü çalışıldı sayılır (personelEksikHarita da böyle hesaplar).
   // Takvim kutusu Devamsız → Raporlu → İzinli → boş döner; metin kutusu Devamsız günleri yazar. İş günü dışı ve kadro dışı günler seçilemez.
@@ -24785,6 +24821,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
     return html;
   }
+  // r456: Günlük ayrıntı satırı. kutu: kesinti kutusuna yazıldı (saatlerden farklıysa elle); değilse giriş / çıkış değiştiyse kutu saatlerden.
+  function gpSatirGuncelle(tr, kutu){
+    var es = tr.querySelector('[data-gpf="eksikSaat"]'), gy = tr.querySelector('[data-gpgec]');
+    var gi = tr.querySelector('[data-gpf="giris"]').value, ci = tr.querySelector('[data-gpf="cikis"]').value, oneri = puantajEksikSaatOneri(gi, ci, _puantajTarih);
+    if (kutu){ if (es) es.dataset.elle = Math.abs(saatDkOku(es.value) - oneri) > 0.001 ? '1' : ''; }
+    else { var sv = gi + '|' + ci; if (tr.dataset.gpsaat === sv) return; tr.dataset.gpsaat = sv; if (es){ es.value = saatDk(oneri); es.dataset.elle = ''; } }
+    var elle = !!(es && es.dataset.elle === '1'), sa = elle ? saatDkOku(es.value) : oneri;
+    if (gy){ gy.textContent = puantajKesintiYazi(gi, ci, elle, _puantajTarih, sa); gy.classList.toggle('var', sa > 0); }
+  }
   EK_RENDER.puantaj = function(){
     var host = byId('puantajIcerik'); if (!host) return;
     if (!_puantajTarih) _puantajTarih = todayISO();
@@ -24849,22 +24894,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         if (!e.target.matches) return;
         if (e.target.matches('[data-gymetin]')) gyMetinKaydet(e.target);
         else if (e.target.matches('[data-gyzam]')) gyZamKaydet(e.target);
-        else if (e.target.matches('#gpTablo [data-gpf="giris"], #gpTablo [data-gpf="cikis"]')){
-          // r350: giriş / çıkış değişince eksik saat önerisi (kaydetmez; Kaydet ile yazılır)
-          var tr = e.target.closest('[data-gp]'), es = tr && tr.querySelector('[data-gpf="eksikSaat"]'), gy = tr && tr.querySelector('[data-gpgec]');
-          var gi = tr && tr.querySelector('[data-gpf="giris"]').value, ci = tr && tr.querySelector('[data-gpf="cikis"]').value;
-          if (es){ es.value = puantajEksikSaatOneri(gi, ci); es.dataset.elle = ''; }
-          if (gy) gy.textContent = puantajKesintiYazi(gi, ci, false); // r423 / r424
-        }
-        else if (e.target.matches('#gpTablo [data-gpf="eksikSaat"]')){
-          // r424: kutuya elle yazıldı; saatlerden çıkanla aynıysa yine otomatik sayılır
-          var tr2 = e.target.closest('[data-gp]'), gy2 = tr2 && tr2.querySelector('[data-gpgec]');
-          var gi2 = tr2.querySelector('[data-gpf="giris"]').value, ci2 = tr2.querySelector('[data-gpf="cikis"]').value;
-          var elle2 = Math.abs((Number(e.target.value) || 0) - puantajEksikSaatOneri(gi2, ci2)) > 0.001;
-          e.target.dataset.elle = elle2 ? '1' : '';
-          if (gy2) gy2.textContent = puantajKesintiYazi(gi2, ci2, elle2);
-        }
       });
+      // r350 / r424 / r456: Günlük ayrıntı — giriş / çıkış değişince kesinti saatlerden (kaydetmez; Kaydet ile yazılır), kutuya yazılınca elle.
+      // Telefonda saat seçici yalnız input ya da yalnız blur gönderebiliyor: üçü de dinlenir, saat gerçekten değiştiyse hesaplanır.
+      ['input', 'change', 'focusout'].forEach(function(ev){ host.addEventListener(ev, function(e){
+        var t = e.target; if (!t.matches || !t.matches('#gpTablo [data-gpf="giris"], #gpTablo [data-gpf="cikis"], #gpTablo [data-gpf="eksikSaat"]')) return;
+        var tr = t.closest('[data-gp]'); if (tr) gpSatirGuncelle(tr, t.dataset.gpf === 'eksikSaat');
+      }); });
       byId('gpTarih').addEventListener('change', function(){ _puantajTarih = this.value || todayISO(); byId('gpIcerik').__sonHtml = null; EK_RENDER.puantaj(); });
       byId('gpAy').addEventListener('change', function(){ if (this.value) byId('gyAy').value = this.value; byId('gpOzet').__sonHtml = null; EK_RENDER.puantaj(); });
       byId('gpKaydet').addEventListener('click', function(){
@@ -33560,7 +33596,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var GIRIS = 'input:not([type=hidden]), select, textarea';
     function hucreler(t){
       var bas = [], thr = t.tHead && t.tHead.rows.length ? t.tHead.rows[t.tHead.rows.length - 1] : null;
-      if (thr) Array.prototype.forEach.call(thr.cells, function(th){ var ad = (th.textContent || '').replace(/\s+/g, ' ').trim(); for (var c = 0; c < (th.colSpan || 1); c++) bas.push(ad); });
+      // r456: başlıktaki "!" açıklama balonunun metni etikete karışmasın (telefonda kutunun üstünde uzun yazı çıkıyordu)
+      if (thr) Array.prototype.forEach.call(thr.cells, function(th){ var k = th.cloneNode(true); Array.prototype.forEach.call(k.querySelectorAll('.info-ico'), function(n){ n.remove(); }); var ad = (k.textContent || '').replace(/\s+/g, ' ').trim(); for (var c = 0; c < (th.colSpan || 1); c++) bas.push(ad); });
       Array.prototype.forEach.call(t.tBodies, function(tb){ Array.prototype.forEach.call(tb.rows, function(tr){
         if (tr.__mk) return; tr.__mk = 1;
         if (tr.cells.length === 1){ tr.classList.add('mk-tek'); return; }
