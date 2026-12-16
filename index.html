@@ -2479,7 +2479,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-16-r456</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-16-r457</div>
     </div>
   </nav>
   <main>
@@ -23991,9 +23991,19 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (c != null && c < 1080) t += 1080 - c;
     return Math.min(EKSIK_GUNLUK_SAAT, Math.round(t / 60 * 4) / 4);
   }
+  // r457: r456'dan önce kutu ondalık saatti; "2 saat 35 dk" için 2.35 yazılınca 2 saat 21 dk kaydediliyordu ve elle yazılmış sayılıp
+  // giriş / çıkıştan çıkanın önüne geçiyordu. Sayı saat.dakika okununca (2.35 → 2 saat 35 dk) giriş / çıkıştan çıkanla aynıysa elle sayılmaz.
+  // ,25 ve ,50 ondalık çeyrek saat de olabileceğinden (2,5 = 2 saat 30 dk) bu okumaya girmez. Yalnız 2026-12-01 ve sonrası.
+  function puantajSaatNoktaDkAyni(x){
+    if (!x.tarih || String(x.tarih).slice(0, 10) < PUANTAJ_DAKIKA_BAS) return false; // kapanmış aylar değişmesin
+    var s = Number(x.eksikSaat) || 0, sa = Math.floor(s + 1e-9), dk = Math.round((s - sa) * 100);
+    if (!(dk > 0) || dk >= 60 || dk === 25 || dk === 50 || Math.abs(s - (sa + dk / 100)) > 1e-6) return false;
+    return Math.abs(sa + dk / 60 - puantajEksikSaatOneri(x.giris, x.cikis, x.tarih)) < 0.001;
+  }
   function puantajEksikElleMi(x){
     if (!x) return false;
-    if (x.eksikElle != null) return !!x.eksikElle;
+    if (x.eksikElle != null) return !!x.eksikElle && !puantajSaatNoktaDkAyni(x);
+    if (puantajSaatNoktaDkAyni(x)) return false;
     var s = Number(x.eksikSaat) || 0;
     return s > 0 && Math.abs(s - puantajEksikSaatOneri(x.giris, x.cikis, x.tarih)) > 0.001 && Math.abs(s - puantajEksikSaatOneri(x.giris, x.cikis, '2000-01-01')) > 0.001 &&
       Math.abs(s - puantajEksikSaatOneriEski(x.giris, x.cikis)) > 0.001;
@@ -24011,7 +24021,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // elle yazıldıysa "Kesilecek: 1 saat (elle yazıldı; saatlerden 2 saat 35 dk çıkıyor)"
   function puantajKesintiYazi(giris, cikis, elle, tarih, elleSaat){
     var oneri = puantajEksikSaatOneri(giris, cikis, tarih);
-    if (elle) return 'Kesilecek: ' + saatDkYazi(elleSaat) + ' (elle yazıldı; saatlerden ' + saatDkYazi(oneri) + ' çıkıyor)';
+    if (elle) return 'Kesilecek: ' + saatDkYazi(elleSaat) + ' (elle yazıldı; saatlerden ' + saatDkYazi(oneri) + ' çıkıyor — kutuyu boşaltırsanız o geçer)';
     if (!(oneri > 0)) return 'Kesinti yok';
     var c = puantajSaatDk(cikis), g = puantajSaatDk(giris), l = [gecGelmeYazi(giris, cikis)];
     if (c != null && c < 1080 && !(g != null && (g >= 720 || c <= g))) l.push(saatDkYazi((1080 - c) / 60) + ' erken çıkış');
@@ -24105,14 +24115,19 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         yazi.textContent = puantajKesintiYazi(gi.value, ci.value, elleMi(), ta ? ta.value : '', sa); yazi.classList.toggle('var', sa > 0);
       };
       var sonSaat = gi.value + '|' + ci.value, sonTarih = ta ? ta.value : '';
-      var kontrol = function(){
+      var kontrol = function(izle){
         var sv = gi.value + '|' + ci.value, t = ta ? ta.value : '';
+        if (izle && sv === sonSaat && t === sonTarih) return;
         if (sv !== sonSaat || (t !== sonTarih && !elleMi())){ es.value = saatDk(puantajEksikSaatOneri(gi.value, ci.value, t)); _ptFormElle = false; }
         sonSaat = sv; sonTarih = t; yaz();
       };
-      [gi, ci, ta].forEach(function(el){ if (el) ['input', 'change', 'blur'].forEach(function(ev){ el.addEventListener(ev, kontrol); }); });
+      [gi, ci, ta].forEach(function(el){ if (el) ['input', 'change', 'blur'].forEach(function(ev){ el.addEventListener(ev, function(){ kontrol(); }); }); });
+      // r457: bazı telefon saat seçicileri seçim bitene kadar hiç olay göndermiyor: form açıkken saatler yarım saniyede bir kontrol edilir
+      var ov = byId('formOverlay'), izleId = setInterval(function(){ if (!gi.isConnected || !ov || !ov.classList.contains('open')){ clearInterval(izleId); return; } kontrol(true); }, 500);
       if (du) du.addEventListener('change', yaz);
-      es.addEventListener('input', function(){ _ptFormElle = true; yaz(); });
+      // r457: kutu boşaltılınca yine saatlerden hesaplanır (önceden 0 elle yazılmış sayılıyordu)
+      es.addEventListener('input', function(){ _ptFormElle = es.value.trim() !== ''; yaz(); });
+      es.addEventListener('blur', function(){ if (!es.value.trim()){ es.value = saatDk(puantajEksikSaatOneri(gi.value, ci.value, ta ? ta.value : '')); _ptFormElle = false; yaz(); } });
       yaz();
     },
     hazirla: function(v, item){
@@ -24825,7 +24840,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function gpSatirGuncelle(tr, kutu){
     var es = tr.querySelector('[data-gpf="eksikSaat"]'), gy = tr.querySelector('[data-gpgec]');
     var gi = tr.querySelector('[data-gpf="giris"]').value, ci = tr.querySelector('[data-gpf="cikis"]').value, oneri = puantajEksikSaatOneri(gi, ci, _puantajTarih);
-    if (kutu){ if (es) es.dataset.elle = Math.abs(saatDkOku(es.value) - oneri) > 0.001 ? '1' : ''; }
+    // r457: kutu boşsa saatlerden (önceden 0 elle yazılmış sayılıyordu); kutudan çıkınca saatlerden çıkan değer yazılır
+    if (kutu === 'bitti' && es && !es.value.trim()) es.value = saatDk(oneri);
+    if (kutu){ if (es) es.dataset.elle = es.value.trim() && Math.abs(saatDkOku(es.value) - oneri) > 0.001 ? '1' : ''; }
     else { var sv = gi + '|' + ci; if (tr.dataset.gpsaat === sv) return; tr.dataset.gpsaat = sv; if (es){ es.value = saatDk(oneri); es.dataset.elle = ''; } }
     var elle = !!(es && es.dataset.elle === '1'), sa = elle ? saatDkOku(es.value) : oneri;
     if (gy){ gy.textContent = puantajKesintiYazi(gi, ci, elle, _puantajTarih, sa); gy.classList.toggle('var', sa > 0); }
@@ -24899,8 +24916,16 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       // Telefonda saat seçici yalnız input ya da yalnız blur gönderebiliyor: üçü de dinlenir, saat gerçekten değiştiyse hesaplanır.
       ['input', 'change', 'focusout'].forEach(function(ev){ host.addEventListener(ev, function(e){
         var t = e.target; if (!t.matches || !t.matches('#gpTablo [data-gpf="giris"], #gpTablo [data-gpf="cikis"], #gpTablo [data-gpf="eksikSaat"]')) return;
-        var tr = t.closest('[data-gp]'); if (tr) gpSatirGuncelle(tr, t.dataset.gpf === 'eksikSaat');
+        var tr = t.closest('[data-gp]'); if (tr) gpSatirGuncelle(tr, t.dataset.gpf === 'eksikSaat' ? (ev === 'focusout' ? 'bitti' : true) : false);
       }); });
+      // r457: bazı telefon saat seçicileri seçim bitene kadar olay göndermiyor: saat kutusu odaktayken satır yarım saniyede bir kontrol edilir
+      var gpIzleId = null;
+      host.addEventListener('focusin', function(e){
+        var t = e.target; if (!t.matches || !t.matches('#gpTablo [data-gpf="giris"], #gpTablo [data-gpf="cikis"]')) return;
+        var tr = t.closest('[data-gp]'); if (!tr) return;
+        clearInterval(gpIzleId);
+        gpIzleId = setInterval(function(){ if (!tr.isConnected){ clearInterval(gpIzleId); return; } gpSatirGuncelle(tr, false); if (document.activeElement !== t) clearInterval(gpIzleId); }, 500);
+      });
       byId('gpTarih').addEventListener('change', function(){ _puantajTarih = this.value || todayISO(); byId('gpIcerik').__sonHtml = null; EK_RENDER.puantaj(); });
       byId('gpAy').addEventListener('change', function(){ if (this.value) byId('gyAy').value = this.value; byId('gpOzet').__sonHtml = null; EK_RENDER.puantaj(); });
       byId('gpKaydet').addEventListener('click', function(){
@@ -33586,6 +33611,28 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var w = _ozSarici[p[0]]; if (w){ var nb = w.querySelector('[data-oztasi="' + p.join('|') + '"]'); if (nb && !nb.disabled) nb.focus({ preventScroll: true }); try { w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch(er){} }
   });
   document.addEventListener('change', function(e){ if (e.target && e.target.id === 'ozetDonemSec'){ _ozetDonem = e.target.value === thisMonthKey() ? '' : e.target.value; renderOzet(); } }); // r275
+  // r457: yeni sürüm bildirimi. Telefona kurulan uygulama kapatılmadan açık kaldığından yayınlanan düzeltme görünmüyordu ("hâlâ çalışmıyor").
+  // Sayfa öne gelince ve 10 dakikada bir yayındaki program dosyasının sürümüne bakılır; daha yeniyse altta "Yenile" düğmeli bildirim çıkar.
+  var _surumBakis = 0, _surumBildirilen = 0;
+  function surumNo(t){ var m = /id="surumYazi"[^>]*>\s*sürüm:\s*[0-9-]*r(\d+)/.exec(t || ''); return m ? Number(m[1]) : 0; }
+  function yeniSurumBak(zorla){
+    if (!window.fetch || (!zorla && (document.hidden || Date.now() - _surumBakis < 120000))) return Promise.resolve(0);
+    _surumBakis = Date.now();
+    var su = byId('surumYazi'), m = su && /r(\d+)\s*$/.exec(su.textContent), simdi = m ? Number(m[1]) : 0;
+    if (!simdi) return Promise.resolve(0);
+    return fetch(location.pathname, { cache: 'no-store', credentials: 'same-origin' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+      var yeni = surumNo(t);
+      if (yeni > simdi && yeni !== _surumBildirilen){
+        _surumBildirilen = yeni;
+        toast('Yeni sürüm yayınlandı (r' + yeni + '; bu ekranda r' + simdi + ' açık). Kaydedilmemiş işiniz yoksa yenileyin.', false, { eylem: 'Yenile', fn: function(){ location.reload(); }, sure: 864e5 });
+      }
+      return yeni;
+    }).catch(function(){ return 0; });
+  }
+  if (location.protocol === 'https:' && !yerelAdres()){
+    setTimeout(yeniSurumBak, 20000); setInterval(yeniSurumBak, 600000);
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) yeniSurumBak(); });
+  }
   init();
 // ===== r371: Mobil uyum — kalem tabloları telefonda / dokunmatik tablette kart; açılır formun altında toplam; uygulama olarak kurulum =====
   // Tablo başlığındaki adlar hücrelere etiket olarak yazılır (data-lbl); kart düzeni CSS'te (767 px ve altı, dokunmatik 768–1100 px).

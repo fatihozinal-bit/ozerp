@@ -19,8 +19,12 @@ self.addEventListener('fetch', function(e){
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // Supabase, yazı tipleri, CDN: tarayıcı kendisi alır
+  // r457: program dosyası tarayıcının HTTP önbelleğinden (GitHub Pages 10 dk) değil, sunucuya sorularak alınır; yayınlanan sürüm hemen açılır
+  var ag = null;
+  if (req.mode === 'navigate' || /\.html$/.test(url.pathname) || url.pathname.slice(-1) === '/'){ try { ag = fetch(req, { cache: 'no-cache' }); } catch(x){ ag = null; } }
+  if (!ag) ag = fetch(req);
   e.respondWith(
-    fetch(req).then(function(cevap){
+    ag.then(function(cevap){
       if (cevap && cevap.ok && (req.mode === 'navigate' || /\.(html|png|webmanifest|json)$/.test(url.pathname) || url.pathname.slice(-1) === '/')){
         var kopya = cevap.clone();
         caches.open(ONBELLEK).then(function(c){ c.put(req.mode === 'navigate' ? './index.html' : req, kopya); });
