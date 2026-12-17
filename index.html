@@ -957,6 +957,18 @@
   .oz-detay .oz-geri { margin: -2px 0 8px; font-size: 12.5px; }
   .oz-detay .oz-formul { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin: 0 0 8px; font-size: 13.5px; line-height: 1.65; }
   .oz-detay .oz-kaynak { font-size: 12.5px; margin: 0 0 10px; }
+  /* r460: hesaplanan her rakam tıklanınca kaynak sayfası açılır (data-kaynak): ince noktalı alt çizgi, üzerine gelince belirginleşir */
+  [data-kaynak] { cursor: pointer; }
+  .num[data-kaynak], b[data-kaynak], span[data-kaynak], .value[data-kaynak], td[data-kaynak] { text-decoration: underline dotted color-mix(in srgb, var(--ink-soft) 45%, transparent); text-underline-offset: 3px; }
+  [data-kaynak]:hover { text-decoration: underline dotted var(--accent) !important; text-underline-offset: 3px; color: var(--accent-ink, var(--ink)); }
+  tr[data-kaynak]:hover > td, .oz-detay tr[data-kaynak]:hover td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .oz-detay tr[data-kaynak] > td:first-child::after { content: ' ›'; color: var(--ink-soft); }
+  .card .sub .oz-kirilim[data-kaynak]:hover span { text-decoration: underline; color: var(--ink); }
+  .card .sub .oz-kirilim[data-kaynak] { text-decoration: none; }
+  tfoot td.num, tr.tbl-toplam > td.num { cursor: pointer; }
+  tfoot td.num:hover, tr.tbl-toplam > td.num:hover { text-decoration: underline dotted var(--accent); text-underline-offset: 3px; }
+  .oz-detay .oz-kaynak-ozet { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  .oz-detay .oz-kaynak-ozet > span { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 2px 10px; font-size: 12px; }
   .oz-detay-nasil > summary { cursor: pointer; color: var(--ink-soft); user-select: none; }
   .oz-detay-nasil > div { margin-top: 6px; line-height: 1.65; color: var(--ink); }
   .oz-detay-alt { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
@@ -5928,15 +5940,17 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (!sekmeIzinli('kasabanka')) return null;
     var k = ozetKasa(), tY = function(v){ return (v < -0.004 ? '−₺' : '₺') + fmt(Math.abs(v)); };
     if (!k.l.length) return { label: 'Kasa & banka', value: '—', cls: 'yetki-maliyet', detay: 'kasa', sub: 'hesap tanımlı değil<br>Kasa &amp; Banka › + Hesap' };
-    var sat = Object.keys(k.tur).map(function(t){ return '<div class="oz-kirilim"><span>' + esc(t) + '</span><b>' + tY(k.tur[t]) + '</b></div>'; });
-    if (k.kartVar && Math.abs(k.kart) > 0.5) sat.push('<div class="oz-kirilim"><span>Kredi kartı</span><b>' + tY(k.kart) + '</b></div>');
+    // r460: her satır kendi kaynak sayfasını açar (hesap hesap bakiye → hesabın hareketleri)
+    var gE = k.simdi ? '' : '@' + k.gun, kz = function(a){ return ' data-kaynak="' + escAttr(a) + '" title="Nereden geldi, nasıl hesaplandı? Tıklayın"'; };
+    var sat = Object.keys(k.tur).map(function(t){ return '<div class="oz-kirilim"' + kz('k:kasatur:' + t + gE) + '><span>' + esc(t) + '</span><b>' + tY(k.tur[t]) + '</b></div>'; });
+    if (k.kartVar && Math.abs(k.kart) > 0.5) sat.push('<div class="oz-kirilim"' + kz('k:kasatur:Kredi kartı' + gE) + '><span>Kredi kartı</span><b>' + tY(k.kart) + '</b></div>');
     // r430: bankadaki paranın içinde duran, geçmiş ayların ödenmemiş vergi / SGK borcu (ör. Kasım maaşının muhtasarı ve SGK'sı Aralık'ta ödenir)
     if (k.simdi && (sekmeIzinli('vergiodeme') || maliyetGorur())) try {
       var vb = vergiBorclari().filter(function(x){ return x.kalan >= 0.01; });
       if (vb.length){
         var vt = toplamla(vb, function(x){ return x.kalan; }), ilk = vb.map(function(x){ return x.son; }).sort()[0];
         var vbIp = 'Bu para kasada / bankada duruyor ama devlete borç; Vergi & SGK Ödemeleri\'nde ödeme girilince düşer. ' + vb.map(function(x){ return x.kalem + ' · ' + vergiDonemAdi({ kalem: x.kalem, donem: x.ay }) + ': ₺' + muhTutar(x.kalan) + ' (son gün ' + kvTarihTR(x.son) + ')'; }).join(' · ');
-        sat.push('<div class="oz-kirilim" title="' + escAttr(vbIp) + '"><span>Ödenecek vergi / SGK · ' + (ilk < todayISO() ? '<span class="neg">son gün geçti</span>' : 'son ' + kvTarihTR(ilk).slice(0, 5)) + '</span><b>₺' + fmt(vt) + '</b></div>');
+        sat.push('<div class="oz-kirilim" data-kaynak="k:vergiborc" title="' + escAttr(vbIp + ' — Tıklayın: nasıl hesaplandı') + '"><span>Ödenecek vergi / SGK · ' + (ilk < todayISO() ? '<span class="neg">son gün geçti</span>' : 'son ' + kvTarihTR(ilk).slice(0, 5)) + '</span><b>₺' + fmt(vt) + '</b></div>');
       }
     } catch(e){}
     // r448: 13 haftalık nakit satırı (en düşük hafta / 13 hafta sonra) Özet'ten kaldırıldı
@@ -5955,12 +5969,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       hesapHareketleri(x.h.id).filter(function(m){ return ks.simdi || String(m.tarih || '') <= ks.gun; }).forEach(function(m){
         var k = m.tur || 'Diğer'; if (k === 'Virman') k = m.tutar >= 0 ? 'Virman (giren)' : 'Virman (çıkan)';
         var r = g[k] = g[k] || { n: 0, t: 0 }; r.n++; r.t += Number(m.tutar) || 0; });
-      var bas = ['<b>' + esc(x.h.ad) + '</b> <span class="muted">' + esc(x.tur) + ' · ' + esc(pb) + (x.kart ? ' · nakde katılmaz' : '') + '</span>', '', '']; bas.cls = 'oz-bolum'; sat.push(bas);
-      sat.push(['Açılış bakiyesi', '', pbFmt(Number(x.h.acilis) || 0, pb)]);
+      var hk = 'k:hesap:' + x.h.id + (ks.simdi ? '' : '@' + ks.gun); // r460: satırlar hesabın / hareket türünün kaynak sayfasını açar
+      var bas = ['<b>' + esc(x.h.ad) + '</b> <span class="muted">' + esc(x.tur) + ' · ' + esc(pb) + (x.kart ? ' · nakde katılmaz' : '') + '</span>', '', '']; bas.cls = 'oz-bolum'; bas.ac = hk; sat.push(bas);
+      var ac0 = ['Açılış bakiyesi', '', pbFmt(Number(x.h.acilis) || 0, pb)]; ac0.ac = hk; sat.push(ac0);
       var sira = function(k){ var i = KASA_TUR_SIRA.indexOf(k.replace(/ \((giren|çıkan)\)$/, '')); return i < 0 ? 99 : i; };
       Object.keys(g).sort(function(a, b){ return (g[b].t >= 0) - (g[a].t >= 0) || sira(a) - sira(b) || a.localeCompare(b, 'tr'); }).forEach(function(k){
-        sat.push([(g[k].t >= 0 ? '+ ' : '− ') + esc(k), fmt(g[k].n), '<span class="' + (g[k].t < 0 ? 'neg' : 'pos') + '">' + pbFmt(g[k].t, pb) + '</span>']); });
-      var son = ['= Bakiye', '', '<b>' + pbFmt(x.bakiye, pb) + '</b>']; son.cls = 'oz-ara'; sat.push(son);
+        var r = [(g[k].t >= 0 ? '+ ' : '− ') + esc(k), fmt(g[k].n), '<span class="' + (g[k].t < 0 ? 'neg' : 'pos') + '">' + pbFmt(g[k].t, pb) + '</span>']; r.ac = 'k:hesaptur:' + x.h.id + '|' + k + (ks.simdi ? '' : '@' + ks.gun); sat.push(r); });
+      var son = ['= Bakiye', '', '<b>' + pbFmt(x.bakiye, pb) + '</b>']; son.cls = 'oz-ara'; son.ac = hk; sat.push(son);
     });
     return ozetDetayTablo(['Hesaba giren / çıkan', 'Adet', 'Tutar'], sat);
   }
@@ -5980,17 +5995,19 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var gdO = gd.filter(function(g){ return g.odemeDurumu === 'Ödendi' || g.odeyenOrtak; }), gdB = gd.filter(function(g){ return !(g.odemeDurumu === 'Ödendi' || g.odeyenOrtak); });
     var od = (state.odemeler || []).filter(function(o){ return ic(o.tarih); }).map(function(o){ return Object.assign({ tl: odemeTL(o) }, o); }), odT = toplamla(od, function(o){ return o.tl; });
     var gdBT = toplamla(gdB, function(g){ return g.tl; }), bolum = function(t){ var r = ['<b>' + t + '</b>', '', '', '']; r.cls = 'oz-bolum'; return r; }, ara = function(r){ r.cls = 'oz-ara'; return r; };
+    // r460: her satır belge belge listesini (k:kbf:…) açar
+    var gE = gun === todayISO() ? '' : '@' + gun, ac = function(r, kod){ if (r) r.ac = 'k:kbf:' + kod + gE; return r; };
     var sat = [bolum('Satış: kesilen fatura → tahsilat'),
-      ['Kesilen satış faturaları <span class="muted">(KDV dahil)</span>', fmt(sf.length), tlEur(sfT), '']];
-    if (si.length) sat.push(['− Satış iadeleri', fmt(si.length), tlEur(-siT), '']);
-    sat.push(['− Tahsil edilen', fmt(th.length), tlEur(-thT), th.length ? 'girdiği yer: ' + nereye(th, hedef) : ''],
-      ara(['= Henüz tahsil edilmemiş', '', '<b>' + tlEur(sfT - siT - thT) + '</b>', sfT - siT - thT < -0.5 ? '<span class="neg">tahsilat faturadan fazla: faturası girilmemiş / silinmiş tahsilat ya da avans</span>' : '']),
+      ac(['Kesilen satış faturaları <span class="muted">(KDV dahil)</span>', fmt(sf.length), tlEur(sfT), ''], 'sf')];
+    if (si.length) sat.push(ac(['− Satış iadeleri', fmt(si.length), tlEur(-siT), ''], 'si'));
+    sat.push(ac(['− Tahsil edilen', fmt(th.length), tlEur(-thT), th.length ? 'girdiği yer: ' + nereye(th, hedef) : ''], 'th'),
+      ac(ara(['= Henüz tahsil edilmemiş', '', '<b>' + tlEur(sfT - siT - thT) + '</b>', sfT - siT - thT < -0.5 ? '<span class="neg">tahsilat faturadan fazla: faturası girilmemiş / silinmiş tahsilat ya da avans</span>' : '']), 'tahsilbek'),
       bolum('Alış ve gider: belge → ödeme'),
-      ['Alış faturaları <span class="muted">(KDV dahil)</span>', fmt(af.length), tlEur(afT), ''],
-      gdO.length ? ['Giderler — ödendi olarak girilen <span class="muted">(KDV dahil)</span>', fmt(gdO.length), tlEur(toplamla(gdO, function(g){ return g.tl; })), 'çıktığı yer: ' + nereye(gdO, function(g){ return g.odeyenOrtak ? 'ortak cebinden' : g.hesapId ? (hT[g.hesapId] || 'silinmiş hesap') : 'hesap seçilmemiş'; })] : null,
-      gdB.length ? ['Giderler — ödenmedi <span class="muted">(cariye borç)</span>', fmt(gdB.length), tlEur(gdBT), ''] : null,
-      ['− Ödemeler <span class="muted">(alış faturası / cari borcu için)</span>', fmt(od.length), tlEur(-odT), od.length ? 'çıktığı yer: ' + nereye(od, hedef) : ''],
-      ara(['= Henüz ödenmemiş <span class="muted">(alış faturası + ödenmemiş gider − ödeme)</span>', '', '<b>' + tlEur(afT + gdBT - odT) + '</b>', afT + gdBT - odT < -0.5 ? '<span class="neg">ödeme belgeden fazla: alış faturası girilmemiş ödeme ya da avans</span>' : '']));
+      ac(['Alış faturaları <span class="muted">(KDV dahil)</span>', fmt(af.length), tlEur(afT), ''], 'af'),
+      ac(gdO.length ? ['Giderler — ödendi olarak girilen <span class="muted">(KDV dahil)</span>', fmt(gdO.length), tlEur(toplamla(gdO, function(g){ return g.tl; })), 'çıktığı yer: ' + nereye(gdO, function(g){ return g.odeyenOrtak ? 'ortak cebinden' : g.hesapId ? (hT[g.hesapId] || 'silinmiş hesap') : 'hesap seçilmemiş'; })] : null, 'gdO'),
+      ac(gdB.length ? ['Giderler — ödenmedi <span class="muted">(cariye borç)</span>', fmt(gdB.length), tlEur(gdBT), ''] : null, 'gdB'),
+      ac(['− Ödemeler <span class="muted">(alış faturası / cari borcu için)</span>', fmt(od.length), tlEur(-odT), od.length ? 'çıktığı yer: ' + nereye(od, hedef) : ''], 'od'),
+      ac(ara(['= Henüz ödenmemiş <span class="muted">(alış faturası + ödenmemiş gider − ödeme)</span>', '', '<b>' + tlEur(afT + gdBT - odT) + '</b>', afT + gdBT - odT < -0.5 ? '<span class="neg">ödeme belgeden fazla: alış faturası girilmemiş ödeme ya da avans</span>' : '']), 'odemebek'));
     return ozetDetayTablo(['Belge', 'Adet', 'Tutar (₺)', 'Para nereye girdi / nereden çıktı'], sat.filter(Boolean));
   }
   function ozetKasaKontroller(ks){
@@ -16659,7 +16676,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     fields: [ {key:'ad', label:'Hesap adı', type:'text', required:true}, {key:'hesapTuru', label:'Tür', type:'select', options:['Kasa','Banka','Kredi kartı','POS']}, {key:'banka', label:'Banka', type:'text'}, {key:'iban', label:'IBAN', type:'text'}, {key:'paraBirimi', label:'Hesabın para birimi', type:'select', options: function(){ return PB_LISTE; }}, {key:'acilis', label:'Açılış bakiyesi (hesabın para biriminde)', type:'number', para:false, eksi:true} ],
     defaults: { tur:'hesap', ad:'', hesapTuru:'Banka', banka:'', iban:'', paraBirimi:'TRY', acilis:0 },
     sirala: function(a,b){ return (a.ad||'').localeCompare(b.ad||'', 'tr'); },
-    rowFn: function(h){ var b = hesapBakiye(h), pb = h.paraBirimi || 'EUR'; return { title: esc(h.ad)+' <span class="pill">'+esc(h.hesapTuru||'')+' · '+pb+'</span> · <b class="'+(b<0?'neg':'')+'">'+pbFmt(b, pb)+'</b>'+(pb !== 'EUR' ? ' <span class="muted">≈ '+euro(hesapBakiyeEur(h))+'</span>' : ''), sub: [h.banka, h.iban].filter(Boolean).map(esc).join(' · ')+' · '+hesapHareketleri(h.id).length+' hareket'+kasaEksiHtml(h) }; },
+    rowFn: function(h){ var b = hesapBakiye(h), pb = h.paraBirimi || 'EUR', kz = kAttr('k:hesap:' + h.id); // r460: bakiye tıklanınca açılış + hareket hareket hesabı
+      return { title: esc(h.ad)+' <span class="pill">'+esc(h.hesapTuru||'')+' · '+pb+'</span> · <b class="'+(b<0?'neg':'')+'"'+kz+'>'+pbFmt(b, pb)+'</b>'+(pb !== 'EUR' ? ' <span class="muted"'+kz+'>≈ '+euro(hesapBakiyeEur(h))+'</span>' : ''), sub: [h.banka, h.iban].filter(Boolean).map(esc).join(' · ')+' · <span'+kz+'>'+hesapHareketleri(h.id).length+' hareket</span>'+kasaEksiHtml(h) }; },
     ekAksiyon: function(h){ return (h.hesapTuru === 'Banka' ? '<button class="btn small" data-hesapekstre="'+h.id+'" title="Bankadan indirilen ekstreyi (Excel / CSV) aktar">Ekstre aktar</button>' : '')+'<button class="btn secondary small" data-hesaphar="'+h.id+'">Hareketler</button>'; },
     sonra: function(host){ host.querySelectorAll('[data-hesapekstre]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){ ekstrePenceresi(b.dataset.hesapekstre); }); });
       // r397: "Hareketler" aşağıdaki Hesap hareketleri tablosunu o hesaba süzer
@@ -16675,7 +16693,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var l = [];
     (tek ? [tek] : hl).forEach(function(h){ hesapHareketleri(h.id).forEach(function(x){ l.push(Object.assign({ h: h }, x)); }); });
     l.sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')); });
-    if (tek){ var bk = Number(tek.acilis) || 0; l.forEach(function(x){ bk += Number(x.tutar) || 0; x.bakiye = bk; }); }
+    if (tek){ var bk = Number(tek.acilis) || 0; l.forEach(function(x, i){ bk += Number(x.tutar) || 0; x.bakiye = bk; x.sira = i + 1; }); } // r460: sira = kaynak sayfasında ilk n hareket
     return { tek: tek, l: l.reverse() };
   }
   function hhHtml(){
@@ -16683,11 +16701,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var r = hhHareketler(), tek = r.tek, l = r.l, goster = l.slice(0, HH.limit), duz = izinVar('duzenle');
     var secici = '<select id="hhHesap" title="Hesap"><option value="">Tüm hesaplar (' + hl.length + ')</option>' +
       hl.slice().sort(function(a, b){ return String(a.ad || '').localeCompare(String(b.ad || ''), 'tr'); }).map(function(h){ return '<option value="' + h.id + '"' + (h.id === HH.hesap ? ' selected' : '') + '>' + esc(h.ad) + ' (' + esc(h.hesapTuru || '') + ' · ' + (h.paraBirimi || 'EUR') + ')</option>'; }).join('') + '</select>';
-    var ozet = tek ? ' <span class="muted">açılış</span> <b>' + pbFmt(tek.acilis, tek.paraBirimi || 'EUR') + '</b> · <span class="muted">bakiye</span> <b>' + pbFmt(hesapBakiye(tek), tek.paraBirimi || 'EUR') + '</b>' : '';
+    var ozet = tek ? ' <span class="muted">açılış</span> <b>' + pbFmt(tek.acilis, tek.paraBirimi || 'EUR') + '</b> · <span class="muted">bakiye</span> <b' + kAttr('k:hesap:' + tek.id) + '>' + pbFmt(hesapBakiye(tek), tek.paraBirimi || 'EUR') + '</b>' : '';
     var satir = function(x){
       var pb = x.h.paraBirimi || 'EUR', git = x.tab && x.id ? x.tab + '|' + x.id : '';
       return '<tr' + (git ? ' class="ck-satir" data-hhgit="' + escAttr(git) + '" title="Kaydı aç"' : '') + '><td>' + kvTarihTR(x.tarih) + '</td>' + (tek ? '' : '<td>' + esc(x.h.ad) + '</td>') + '<td>' + esc(x.tur || '') + '</td><td>' + esc(x.aciklama || '') + '</td>' +
-        '<td class="num ' + (x.tutar < 0 ? 'neg' : 'pos') + '">' + pbFmt(x.tutar, pb) + '</td>' + (tek ? '<td class="num">' + pbFmt(x.bakiye, pb) + '</td>' : '') +
+        '<td class="num ' + (x.tutar < 0 ? 'neg' : 'pos') + '">' + pbFmt(x.tutar, pb) + '</td>' + (tek ? '<td class="num"' + kAttr('k:hesap:' + tek.id + '|' + x.sira, 'Bu satıra kadar bakiye: nasıl hesaplandı? Tıklayın') + '>' + pbFmt(x.bakiye, pb) + '</td>' : '') +
         '<td>' + (git && duz ? '<button type="button" class="btn secondary small" data-hhduz="' + escAttr(git) + '">Düzenle</button>' : '') + '</td></tr>';
     };
     return '<div class="block" id="hhBlok"><div class="block-head"><h3>Hesap hareketleri ' + infoIco('Kasa, banka, kredi kartı ve POS hesaplarına giren / çıkan her şey: tahsilat, ödeme, ödenmiş gider, virman, çek tahsili / ödemesi, maaş, vergi / SGK, kredi. Satıra tıklayınca kayıt açılır; Düzenle kaydın kendi düzenleme ekranını açar (hareket o kayıttan gelir, kaydı düzeltince hareket de düzelir).') + '</h3>' +
@@ -16782,10 +16800,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var P = V.P, b = P[V.bugunI], ilkP = P[0], gecmis = P.slice(0, V.bugunI + 1), f = function(v){ return pbFmt(v, V.pb); };
       var enAz = gecmis.reduce(function(m, p){ return p.v < m.v ? p : m; }, gecmis[0]), enCok = gecmis.reduce(function(m, p){ return p.v > m.v ? p : m; }, gecmis[0]), fark = b.v - ilkP.v;
       var donemAd = V.veriBas ? 'İlk hareketten (' + kvTarihTR(tarihEkle(V.veriBas, 1)) + ') beri' : V.donem[2] ? 'Son ' + V.donem[1] + 'da' : 'Başından beri';
-      var ozet = '<div class="oz-nakit-ozet kbg-ozet"><span>Bugün <b class="' + (b.v < -0.004 ? 'neg' : '') + '">' + f(b.v) + '</b></span>' +
-        '<span>' + esc(donemAd) + ' <b class="' + (fark > 0.004 ? 'pos' : fark < -0.004 ? 'neg' : '') + '">' + (fark > 0.004 ? '+' : '') + f(fark) + '</b></span>' +
-        '<span>En düşük <b class="' + (enAz.v < -0.004 ? 'neg' : '') + '">' + f(enAz.v) + '</b> <span class="muted">(' + kvTarihTR(enAz.g) + ')</span></span>' +
-        '<span>En yüksek <b>' + f(enCok.v) + '</b> <span class="muted">(' + kvTarihTR(enCok.g) + ')</span></span></div>';
+      // r460: rakamlar tıklanınca o günün bakiyesinin kaynağı (hesap: açılış + hareketler; toplam: hesap hesap) ya da dönemdeki değişimin dökümü
+      var kgB = function(g){ return kAttr(V.tek ? 'k:hesap:' + V.tek.id + '@' + g : 'k:kasatur:@' + g); };
+      var ozet = '<div class="oz-nakit-ozet kbg-ozet"><span>Bugün <b class="' + (b.v < -0.004 ? 'neg' : '') + '"' + kgB(b.g) + '>' + f(b.v) + '</b></span>' +
+        '<span>' + esc(donemAd) + ' <b class="' + (fark > 0.004 ? 'pos' : fark < -0.004 ? 'neg' : '') + '"' + kAttr('k:kbgfark:' + (V.tek ? V.tek.id : '') + '|' + ilkP.g + '|' + b.g) + '>' + (fark > 0.004 ? '+' : '') + f(fark) + '</b></span>' +
+        '<span>En düşük <b class="' + (enAz.v < -0.004 ? 'neg' : '') + '"' + kgB(enAz.g) + '>' + f(enAz.v) + '</b> <span class="muted">(' + kvTarihTR(enAz.g) + ')</span></span>' +
+        '<span>En yüksek <b' + kgB(enCok.g) + '>' + f(enCok.v) + '</b> <span class="muted">(' + kvTarihTR(enCok.g) + ')</span></span></div>';
       var notlar = [];
       if (V.ileri) notlar.push('Bugünden sonra ' + V.ileri + ' ileri tarihli hareket var; kesik çizgi onlarla oluşacak bakiye.');
       if (!V.tek && V.dahil.some(function(h){ return (h.paraBirimi || 'EUR') !== 'TRY'; })) notlar.push('Döviz hesaplar her günün kuruyla ₺\'ye çevrildi; kur değişimi de çizgiyi oynatır.');
@@ -17102,8 +17122,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var tak = k.taksitler||[], od = tak.filter(function(t){ return t.odendi; }).length, sonraki = tak.find(function(t){ return !t.odendi; });
       var gecikmis = sonraki && sonraki.tarih < todayISO();
       return { title: esc(k.ad)+' · <b>₺'+muhTutar(k.anapara)+'</b>'+(leasingMi(k) ? ' <span class="pill">leasing</span>' : '')+(krediUzunMu(k) ? ' <span class="pill">uzun vadeli</span>' : ' <span class="pill">kısa vadeli</span>'),
-        sub: esc(kvTarihTR(k.tarih))+' · '+esc(hesapAdi(k.hesapId))+' · '+od+'/'+tak.length+' taksit ödendi · kalan anapara <b>₺'+muhTutar(krediKalan(k))+'</b>'+
-          (sonraki ? ' · sıradaki: <span class="'+(gecikmis ? 'neg' : '')+'">'+kvTarihTR(sonraki.tarih)+' ₺'+muhTutar(krediTaksitToplam(sonraki))+(gecikmis ? ' (gecikti)' : '')+'</span>' : ' · <span class="pos">kapandı</span>') }; },
+        sub: esc(kvTarihTR(k.tarih))+' · '+esc(hesapAdi(k.hesapId))+' · '+od+'/'+tak.length+' taksit ödendi · kalan anapara <b'+kAttr('k:kredi:'+k.id)+'>₺'+muhTutar(krediKalan(k))+'</b>'+ // r460
+          (sonraki ? ' · sıradaki: <span class="'+(gecikmis ? 'neg' : '')+'"'+kAttr('k:kredi:'+k.id+'|'+sonraki.no)+'>'+kvTarihTR(sonraki.tarih)+' ₺'+muhTutar(krediTaksitToplam(sonraki))+(gecikmis ? ' (gecikti)' : '')+'</span>' : ' · <span class="pos">kapandı</span>') }; },
     ekAksiyon: function(k){ return '<button class="btn small" data-kreditaksit="'+k.id+'">Taksit planı</button>'; },
     sonra: function(host){ host.querySelectorAll('[data-kreditaksit]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){ krediPlanPenceresi(b.dataset.kreditaksit); }); }); }
   };
@@ -26255,9 +26275,324 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         git: 'stok', gitAd: 'Stok Kartları', git2: 'kapasiteplan', git2Ad: 'Aylık Kapasite' };
     }
     if (!d) return null;
-    d.t = 'Ay sonu tahmini › ' + d.t; d.h = '<div class="oz-geri"><a href="#" data-ozdetayac="tahmin">← Ay sonu tahmini</a></div>' + d.h;
+    d.t = 'Ay sonu tahmini › ' + d.t; d.ust = 'tahmin'; d.ustAd = 'Ay sonu tahmini'; // r460: geri bağlantısı ozetDetay'da (önceki sayfa ya da ana hesap)
     return d;
   }
+  // ===================== r460: Kaynak sayfaları — hesaplanan her rakam tıklanınca nereden geldiği ve nasıl hesaplandığı =====================
+  // Kullanıcı isteği: "kasa ve bankaya tıkladığımda alt alta değerler geliyor, orada hangisine tıklarsan onun nereden geldiği, nasıl hesaplandığı
+  // görünsün. Bunu sadece kasa ve bankada değil tüm ERP'de istiyorum: hesaplanan, gösterilen her yere tıklanınca nereden geldi, nasıl hesaplandı gösterilsin."
+  // Anahtar 'k:<tür>:<değişken>' (ör. k:hesap:<hesapId>, k:kasatur:Banka@2026-11-30) Özet ayrıntı penceresinde açılır (ozetDetay): üstte rakamlarla
+  // formül (oz-formul), verinin geldiği ekran (oz-kaynak), belge belge tablo (belge bağlantısı kaydı açar; satır başka bir hesaplanan rakamsa o rakamın
+  // sayfası açılır, "← önceki sayfa" geri döner), altta "Nasıl hesaplanır?". Rakamlar ekrandakiyle aynı fonksiyonlardan gelir.
+  // Sayfalarda data-kaynak="k:…" taşıyan her öğe (kart satırı, bakiye, toplam, tablo hücresi) tıklanınca açılır; sağ tık menüsünde "Nasıl hesaplandı?".
+  // Kendi sayfası olmayan tablo toplamları (tfoot / tbl-toplam satırı) tıklanınca tablodaki satırlardan "toplamı oluşturan satırlar" sayfası çıkar.
+  var KAYNAK = {}, _kaynakDom = {}, _kaynakDomN = 0;
+  function kaynakSayfa(k){
+    var i = k.indexOf(':', 2), tip = i < 0 ? k.slice(2) : k.slice(2, i), arg = i < 0 ? '' : k.slice(i + 1);
+    return KAYNAK[tip] ? KAYNAK[tip](arg) : null;
+  }
+  function kAttr(k, ip){ return ' data-kaynak="' + escAttr(k) + '" title="' + escAttr(ip || 'Nereden geldi, nasıl hesaplandı? Tıklayın') + '"'; }
+  function kSar(k, html, etiket){ return '<' + (etiket || 'span') + kAttr(k) + '>' + html + '</' + (etiket || 'span') + '>'; }
+  var KY = {
+    tY: function(v){ return ozTlY(v); },
+    b: function(s){ return '<b>' + s + '</b>'; },
+    mt: function(x){ return ' <span class="muted">' + x + '</span>'; },
+    pn: function(v, s){ return '<span class="' + (v < -0.004 ? 'neg' : v > 0.004 ? 'pos' : '') + '">' + s + '</span>'; },
+    formul: function(x){ return '<div class="oz-formul">' + x + '</div>'; },
+    kaynak: function(x){ return '<div class="oz-kaynak"><span class="muted">Kaynak:</span> ' + x + '</div>'; },
+    h4: function(t){ return '<h4 class="oz-alt-baslik">' + t + '</h4>'; },
+    bag: function(git, ad){ return git ? '<a href="#' + escAttr(git) + '">' + esc(ad) + '</a>' : esc(ad); },
+    git: function(k, v){ return '<a href="#" data-ozdetayac="' + escAttr(k) + '">' + v + ' ›</a>'; },
+    ac: function(r, k){ if (k) r.ac = k; return r; },
+    ara: function(r){ r.cls = 'oz-ara'; return r; },
+    bol: function(t, n){ var r = ['<b>' + t + '</b>']; for (var i = 1; i < n; i++) r.push(''); r.cls = 'oz-bolum'; return r; },
+    tr: function(t){ return esc(kvTarihTR(t)); },
+    tSira: function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')); },
+    kur: function(v){ return Number(v || 0).toLocaleString('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }); },
+    ozet: function(l){ l = l.filter(Boolean); return l.length ? '<div class="oz-kaynak-ozet">' + l.map(function(x){ return '<span>' + x + '</span>'; }).join('') + '</div>' : ''; }
+  };
+  // ---- Kendi sayfası olmayan tablo toplamı: tablodaki satırlar (aynı sütun) ----
+  function kaynakDomToplam(td){
+    var tablo = td.closest('table'); if (!tablo) return null;
+    var kolon = function(c){ var n = 0; for (var x = c.parentNode.firstElementChild; x && x !== c; x = x.nextElementSibling) n += x.colSpan || 1; return n; };
+    var hucre = function(r, col){ var n = 0; for (var x = r.firstElementChild; x; x = x.nextElementSibling){ if (n === col) return x; n += x.colSpan || 1; if (n > col) return null; } return null; };
+    var yazi = function(el){ return el ? String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
+    var col = kolon(td), bas = tablo.tHead && tablo.tHead.rows.length ? hucre(tablo.tHead.rows[tablo.tHead.rows.length - 1], col) : null;
+    var basAd = yazi(bas) || 'Tutar', toplamAd = yazi(td.parentNode.firstElementChild) || 'Toplam', deger = yazi(td);
+    var panel = td.closest('[id^="panel-"]'), tab = panel ? panel.id.slice(6) : '';
+    var satirlar = [];
+    Array.prototype.forEach.call(tablo.tBodies, function(tb){ Array.prototype.forEach.call(tb.rows, function(r){
+      if (r.classList.contains('tbl-toplam') || r.style.display === 'none' || r.hidden) return;
+      var h = hucre(r, col), v = yazi(h); if (!v || !/\d/.test(v)) return;
+      var ad = [], n = 0; for (var x = r.firstElementChild; x && n < col && ad.length < 2; x = x.nextElementSibling){ n += x.colSpan || 1; var t = yazi(x); if (t && !/^(Düzenle|Sil|Aç)$/.test(t)) ad.push(t.length > 70 ? t.slice(0, 68) + '…' : t); }
+      var git = r.dataset.git ? r.dataset.git.replace('|', '/') : r.dataset.hhgit ? r.dataset.hhgit.replace('|', '/') : r.dataset.rid && tab ? tab + '/' + r.dataset.rid : '';
+      if (!git){ var a = r.querySelector('a[href^="#"]'); if (a && a.getAttribute('href').indexOf('/') > 0) git = a.getAttribute('href').slice(1); }
+      var kel = h && (h.dataset.kaynak ? h : h.querySelector('[data-kaynak]')) || (r.dataset.kaynak ? r : null), kk = kel ? kel.dataset.kaynak : '';
+      var row = [git ? KY.bag(git, ad.join(' · ') || '—') : esc(ad.join(' · ') || '—'), esc(v)]; if (kk) row.ac = kk; satirlar.push(row);
+    }); });
+    if (!satirlar.length) return null;
+    var ust = panel ? yazi(panel.querySelector('.pagehead h1')) : '', blok = td.closest('.block'), blokAd = blok ? yazi(blok.querySelector('.block-head h3')) : '';
+    return { t: [ust, blokAd].filter(Boolean).join(' › ') + (ust || blokAd ? ' › ' : '') + toplamAd + ' · ' + basAd,
+      h: KY.formul(satirlar.length + ' satırın "' + esc(basAd) + '" sütunu toplanır = <b>' + esc(deger) + '</b>') +
+        KY.kaynak((ust ? esc(ust) : 'Bu tablo') + (blokAd ? ' › ' + esc(blokAd) : '') + ' (ekrandaki süzgeç ve aramayla görünen satırlar)') +
+        ozetDetayTablo(['Satır', basAd], satirlar, [toplamAd, esc(deger)]),
+      f: 'Bu toplam, tabloda görünen satırların aynı sütunundaki rakamların toplamıdır (para birimleri ayrı toplanır). Satırdaki belgeye tıklayınca kayıt açılır; satırın kendi hesabı varsa satıra tıklayınca o hesap açılır.',
+      git: tab, gitAd: ust || '' };
+  }
+  KAYNAK.dom = function(n){ return _kaynakDom[n] || null; };
+  // Tıklama (yakalama evresinde: satırın kendi tıklaması — kart açma, düzenleme — çalışmaz); içindeki bağlantı / düğme kendi işini yapar
+  document.addEventListener('click', function(e){
+    if (!e.target.closest || e.button) return;
+    var el = e.target.closest('[data-kaynak]'), k = '';
+    if (el){
+      var ic = e.target.closest('a[href], button, input, select, textarea, label, [data-ozdetayac], [data-cariekstre]');
+      if (ic && ic !== el && el.contains(ic)) return;
+      k = el.dataset.kaynak;
+    } else {
+      var td = e.target.closest('tfoot td.num, tr.tbl-toplam > td.num');
+      if (!td || td.closest('.oz-detay') || !/\d/.test(td.textContent) || e.target.closest('a[href], button, input, select')) return;
+      var d = null; try { d = kaynakDomToplam(td); } catch(er){ renderHatasi('Toplamın kaynağı', er); }
+      if (!d) return;
+      var n = ++_kaynakDomN; _kaynakDom[n] = d; k = 'k:dom:' + n;
+    }
+    if (!k) return;
+    e.preventDefault(); e.stopPropagation();
+    kaynakAc(k);
+  }, true);
+  // Pencere dışından ya da başka bir pencereden: açık ayrıntı penceresindeyse geçiş (geri yığını), değilse yeni pencere
+  function kaynakAc(k){
+    var ov = byId('formOverlay'), acik = ov && ov.classList.contains('open'), bizim = acik && _ozKapat && byId('formFields') && byId('formFields').querySelector('.oz-detay');
+    if (bizim){ kaynakGec(k); return; }
+    if (acik){ var ib = byId('formIptal'); if (ib) ib.click(); if (ov.classList.contains('open')) return; }
+    ozetDetay(k);
+  }
+
+  // ===================== r460: Kasa & banka kaynak sayfaları =====================
+  var KASA_TUR_EKRAN = { 'Tahsilat': ['carihesap', 'Cari Hesap › Tahsilatlar'], 'Çek': ['ceksenet', 'Çek / Senet'], 'Senet': ['ceksenet', 'Çek / Senet'], 'Gümrük KDV': ['alisfatura', 'Alış Faturaları › gümrük KDV\'si'],
+    'Ödeme': ['kasabanka', 'Kasa & Banka › Ödemeler'], 'Gider': ['giderler', 'Giderler › ödendi girilenler'], 'Virman': ['kasabanka', 'Kasa & Banka › Virmanlar'], 'Maaş': ['bordro', 'Bordro Özeti › maaş ödemesi'],
+    'Avans': ['puantaj', 'İK & İzin › Avans'], 'Vergi / SGK': ['vergiodeme', 'Vergi & SGK Ödemeleri'], 'Kredi': ['kasabanka', 'Kasa & Banka › Krediler › kullanım'], 'Kredi taksidi': ['kasabanka', 'Kasa & Banka › Krediler › taksit planı'],
+    'Leasing': ['kasabanka', 'Kasa & Banka › Krediler › leasing'] };
+  function kaynakHesapBul(id){ return hesaplar().find(function(x){ return x.id === id; }) || null; }
+  // Hesabın hareketleri eskiden yeniye (Hesap hareketleri tablosuyla aynı sıra); gun verilirse o günün akşamına kadar
+  function kaynakHesapHareket(h, gun){
+    return hesapHareketleri(h.id).slice().sort(KY.tSira).filter(function(x){ return !gun || String(x.tarih || '') <= gun; });
+  }
+  // Özet › Kasa & banka ile aynı hesap (gun boşsa şu an, değilse o günün akşamı; ₺ karşılığı o günün kuruyla)
+  function kaynakKasaHesaplar(gun){
+    var sira = { Kasa: 0, Banka: 1, POS: 2, 'Kredi kartı': 3 }, kg = gun || todayISO();
+    return hesaplar().map(function(h){
+      var pb = h.paraBirimi || 'EUR', b = gun ? (Number(h.acilis) || 0) + toplamla(kaynakHesapHareket(h, gun), function(x){ return x.tutar; }) : hesapBakiye(h);
+      var kur = pb === 'TRY' ? 1 : pbKur(pb, kg) || 0;
+      return { h: h, pb: pb, tur: h.hesapTuru || 'Banka', bakiye: muhR2(b), kur: kur, tl: muhR2(b * kur), kurYok: !kur, kart: h.hesapTuru === 'Kredi kartı' };
+    }).sort(function(a, b){ return ((sira[a.tur] != null ? sira[a.tur] : 9) - (sira[b.tur] != null ? sira[b.tur] : 9)) || String(a.h.ad || '').localeCompare(String(b.h.ad || ''), 'tr'); });
+  }
+  function kaynakGunAyir(arg){ var m = /^(.*?)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(arg || ''); return { a: m[1], gun: m[2] || '' }; }
+  function kaynakGunEk(gun){ return gun ? '@' + gun : ''; }
+  // Bir hesap: açılış + her hareket (belgesiyle) = bakiye; dövizliyse × kur = ₺. arg: hesapId[@gün][|n] (n: ilk n hareket — tablodaki yürüyen bakiye)
+  KAYNAK.hesap = function(arg){
+    var m = /^([^@|]+)(?:@(\d{4}-\d{2}-\d{2}))?(?:\|(\d+))?$/.exec(arg || ''); if (!m) return null;
+    var h = kaynakHesapBul(m[1]); if (!h) return null;
+    var gun = m[2] || '', n = m[3] ? Number(m[3]) : 0, pb = h.paraBirimi || 'EUR', P = function(v){ return pbFmt(v, pb); };
+    var tum = kaynakHesapHareket(h, gun), l = n ? tum.slice(0, n) : tum;
+    var acilis = Number(h.acilis) || 0, bk = acilis, gir = 0, cik = 0, tur = {}, turSira = [];
+    var sat = [[KY.mt('—'), 'Açılış bakiyesi', KY.mt('hesap kartında girilen (hesabın açıldığı gün bankadaki / kasadaki para)'), '', P(acilis)]];
+    l.forEach(function(x){
+      var t = Number(x.tutar) || 0; bk += t; if (t >= 0) gir += t; else cik -= t;
+      var tk = x.tur || 'Diğer'; if (!tur[tk]){ tur[tk] = { n: 0, gir: 0, cik: 0 }; turSira.push(tk); } tur[tk].n++; if (t >= 0) tur[tk].gir += t; else tur[tk].cik -= t;
+      sat.push([KY.tr(x.tarih), esc(x.tur || ''), x.tab && x.id ? KY.bag(x.tab + '/' + x.id, x.aciklama || x.tur || 'Kayıt') : esc(x.aciklama || ''), KY.pn(t, P(t)), P(bk)]);
+    });
+    var kg = gun || todayISO(), kur = pb === 'TRY' ? 1 : pbKur(pb, kg) || 0;
+    var f = 'Açılış ' + P(acilis) + ' + giren ' + P(gir) + ' − çıkan ' + P(cik) + ' = <b>' + P(bk) + '</b>';
+    if (pb !== 'TRY') f += '<br>' + P(bk) + ' × ' + (kur ? KY.kur(kur) + ' (' + pb + ' TCMB döviz satış, ' + esc(kvTarihTR(kg)) + ')' : '<span class="neg">kur yok</span>') + ' = <b>' + KY.tY(bk * kur) + '</b>';
+    var turSat = turSira.map(function(tk){ var x = tur[tk], ek = KASA_TUR_EKRAN[tk];
+      return KY.ac([esc(tk) + (ek ? KY.mt('· ' + esc(ek[1])) : ''), fmt(x.n), x.gir > 0.004 ? KY.pn(1, P(x.gir)) : '', x.cik > 0.004 ? KY.pn(-1, P(-x.cik)) : ''], 'k:hesaptur:' + h.id + '|' + tk + kaynakGunEk(gun)); });
+    var bas = n ? n + '. harekete kadar' : gun ? kvTarihTR(gun) + ' akşamı' : 'şu an';
+    return { t: esc(h.ad) + ' · bakiye ' + bas,
+      h: KY.formul(f) + KY.kaynak('Kasa &amp; Banka › Hesaplar (' + esc(h.ad) + ' · ' + esc(h.hesapTuru || '') + ' · ' + esc(pb) + (h.banka ? ' · ' + esc(h.banka) : '') + '): açılış bakiyesi; hareketler aşağıdaki ekranlardan, hesap seçilerek girilen kayıtlar') +
+        (turSat.length ? KY.h4('Harekete göre' + KY.mt('(satıra tıklayınca o türün kayıtları)')) + ozetDetayTablo(['Hareket', 'Adet', 'Giren', 'Çıkan'], turSat, ['Toplam', fmt(l.length), P(gir), P(-cik)]) : '') +
+        KY.h4('Hareket hareket' + KY.mt('(eskiden yeniye; belgeye tıklayınca kayıt açılır)')) + ozetDetayTablo(['Tarih', 'İşlem', 'Belge / açıklama', 'Tutar', 'Bakiye'], sat, ['= Bakiye', '', '', '', '<b>' + P(bk) + '</b>']),
+      f: 'Hesabın bakiyesi = hesap kartındaki açılış bakiyesi + bu hesaba girilen bütün hareketler. Hareketler ayrı bir yerde tutulmaz: tahsilat (Cari Hesap), ödeme, "ödendi" gider, virman, çek / senet tahsili ya da ödemesi, ' +
+        'maaş, avans, vergi / SGK ödemesi, kredi kullanımı ve taksidi, gümrük KDV\'si kendi kaydında "kasa / banka" olarak bu hesap seçildiği için buraya gelir. Kaydı düzeltince bakiye de düzelir.<br>' +
+        'Belge hesabın para biriminden farklıysa belge günü kuruyla çevrilir (virmanda kaynak hesabın tutarı, hedefe o günün kuruyla). ' + (pb !== 'TRY' ? 'Dövizli hesabın ₺ karşılığı ' + (gun ? 'o günün' : 'bugünün') + ' TCMB kuruyla.' : ''),
+      git: 'kasabanka', gitAd: 'Kasa & Banka' };
+  };
+  // Bir hesaptaki bir hareket türü (ör. Banka · Tahsilat): kayıt kayıt
+  KAYNAK.hesaptur = function(arg){
+    var g = kaynakGunAyir(arg), p = g.a.split('|'), h = kaynakHesapBul(p[0]), tk = p.slice(1).join('|'); if (!h) return null;
+    var pb = h.paraBirimi || 'EUR', P = function(v){ return pbFmt(v, pb); }, vy = /^Virman \((giren|çıkan)\)$/.exec(tk), tur0 = vy ? 'Virman' : tk;
+    var l = kaynakHesapHareket(h, g.gun).filter(function(x){ return (x.tur || 'Diğer') === tur0 && (!vy || (vy[1] === 'giren' ? x.tutar >= 0 : x.tutar < 0)); });
+    var top = toplamla(l, function(x){ return x.tutar; }), ek = KASA_TUR_EKRAN[tur0];
+    return { t: esc(h.ad) + ' › ' + esc(tk),
+      h: KY.formul(l.length + ' kayıt toplanır = <b>' + P(top) + '</b>') + KY.kaynak((ek ? esc(ek[1]) + ' — ' : '') + 'kasa / banka olarak ' + esc(h.ad) + ' seçilen kayıtlar') +
+        ozetDetayTablo(['Tarih', 'Belge / açıklama', 'Tutar'], l.map(function(x){ return [KY.tr(x.tarih), x.tab && x.id ? KY.bag(x.tab + '/' + x.id, x.aciklama || tk) : esc(x.aciklama || ''), KY.pn(x.tutar, P(x.tutar))]; }), ['Toplam', fmt(l.length) + ' kayıt', '<b>' + P(top) + '</b>']),
+      f: 'Bu türdeki her kayıt, kendi ekranında kasa / banka olarak bu hesap seçildiği için hesaba girer. Tutar hesabın para biriminde: belge farklı para birimindeyse belge günü kuruyla çevrilir. Belgeye tıklayınca kayıt açılır.',
+      git: ek ? ek[0] : 'kasabanka', gitAd: ek ? ek[1].split(' › ')[0] : 'Kasa & Banka', git2: ek && ek[0] !== 'kasabanka' ? 'kasabanka' : '', git2Ad: 'Kasa & Banka' };
+  };
+  // Hesap türü (Kasa / Banka / POS / Kredi kartı) ya da nakit (tür boş: kasa + banka + POS): hesap hesap ₺ karşılığı
+  KAYNAK.kasatur = function(arg){
+    var g = kaynakGunAyir(arg), tur = g.a, L = kaynakKasaHesaplar(g.gun), nakitMi = !tur;
+    var l = L.filter(function(x){ return nakitMi ? !x.kart : x.tur === tur; }); if (!l.length) return null;
+    var top = toplamla(l, function(x){ return x.tl; }), ne = g.gun ? kvTarihTR(g.gun) + ' akşamı' : 'şu an';
+    var sat = l.map(function(x){ return KY.ac([esc(x.h.ad) + (x.h.banka ? KY.mt(esc(x.h.banka)) : ''), esc(x.tur), pbFmt(x.bakiye, x.pb), x.pb === 'TRY' ? KY.mt('—') : x.kurYok ? '<span class="neg">kur yok</span>' : KY.kur(x.kur), KY.tY(x.tl)], 'k:hesap:' + x.h.id + kaynakGunEk(g.gun)); });
+    var turlar = {}; l.forEach(function(x){ turlar[x.tur] = (turlar[x.tur] || 0) + x.tl; });
+    var f = (l.length > 1 ? l.map(function(x){ return esc(x.h.ad) + ' ' + KY.tY(x.tl); }).join(' + ') + ' = ' : '') + '<b>' + KY.tY(top) + '</b>';
+    if (nakitMi && Object.keys(turlar).length > 1) f += '<br>' + KY.mt(Object.keys(turlar).map(function(t){ return esc(t) + ' ' + KY.tY(turlar[t]); }).join(' + '));
+    return { t: (nakitMi ? 'Nakit (kasa + banka + POS)' : esc(tur)) + ' · ' + ne,
+      h: KY.formul(f) + KY.kaynak('Kasa &amp; Banka › Hesaplar' + (nakitMi ? ' (kredi kartı hariç)' : ' (türü ' + esc(tur) + ' olan hesaplar)')) +
+        ozetDetayTablo(['Hesap', 'Tür', 'Bakiye', 'Kur', '₺ karşılığı'], sat, ['Toplam', '', '', '', '<b>' + KY.tY(top) + '</b>']) +
+        '<div class="muted" style="font-size:12px;margin-top:4px">Hesaba tıklayınca açılış bakiyesi ve hareket hareket bakiye açılır.</div>',
+      f: 'Her hesabın bakiyesi (açılış + hareketler) hesabın kendi para biriminde; ₺ karşılığı ' + (g.gun ? 'o günün' : 'bugünün') + ' TCMB döviz satış kuruyla. ' +
+        (tur === 'Kredi kartı' ? 'Kredi kartı borcu nakde katılmaz (eksi bakiye borçtur).' : 'Nakit = kasa + banka + POS; kredi kartı borcu nakde katılmaz.'),
+      git: 'kasabanka', gitAd: 'Kasa & Banka' };
+  };
+  // Bankadaki paranın içinde duran ödenecek vergi / SGK (geçmiş ayların tahakkuku − ödenen)
+  KAYNAK.vergiborc = function(){
+    var vb = vergiBorclari().filter(function(x){ return x.kalan >= 0.01; }); if (!vb.length) return null;
+    var top = toplamla(vb, function(x){ return x.kalan; }), bugun = todayISO();
+    return { t: 'Ödenecek vergi / SGK',
+      h: KY.formul(vb.map(function(x){ return esc(x.kalem.split(' (')[0]) + ' ' + KY.tY(x.kalan); }).join(' + ') + ' = <b>' + KY.tY(top) + '</b>') +
+        KY.kaynak('Vergi &amp; SGK Ödemeleri (olması gereken − yapılan ödeme); olması gereken KDV Beyanı, Bordro Özeti ve muhasebe kayıtlarından') +
+        ozetDetayTablo(['Kalem', 'Dönem', 'Olması gereken', 'Ödenen', 'Kalan', 'Son gün'], vb.map(function(x){
+          return KY.ac([esc(x.kalem), esc(vergiDonemAdi({ kalem: x.kalem, donem: x.ay })), KY.tY(x.tahakkuk), x.odenen > 0.004 ? KY.tY(x.odenen) : KY.mt('—'), '<b>' + KY.tY(x.kalan) + '</b>', '<span class="' + (x.son < bugun ? 'neg' : '') + '">' + KY.tr(x.son) + '</span>'], 'k:vergikalem:' + x.kalem + '|' + x.ay); }),
+          ['Toplam', '', '', '', '<b>' + KY.tY(top) + '</b>', '']),
+      f: 'Bu para bugün kasada / bankada duruyor ama devlete borç. Olması gereken: KDV, KDV Beyanı\'ndaki ödenecek KDV; muhtasar, bordrodaki gelir ve damga vergisi + alış faturalarındaki stopaj; SGK, bordrodaki işçi + işveren primi; geçici vergi, üç aylık gelir tablosundaki kâr × kurumlar vergisi oranı. ' +
+        'Vergi &amp; SGK Ödemeleri\'nde (ya da Giderler / Kasa &amp; Banka\'da açıklamasından tanınan) ödeme girilince düşer. Satıra tıklayınca o kalemin hesabı açılır.',
+      git: 'vergiodeme', gitAd: 'Vergi & SGK Ödemeleri' };
+  };
+  // Vergi / SGK kalemi: Vergi & SGK Ödemeleri'ndeki "nasıl hesaplandı" dökümüyle aynı (vergiDetayVeri) + yapılan ödemeler
+  KAYNAK.vergikalem = function(arg){
+    var i = arg.lastIndexOf('|'), kalem = arg.slice(0, i), ay = arg.slice(i + 1);
+    if (!VERGI_KALEMLER.some(function(k){ return k.ad === kalem; }) || !/^\d{4}-\d{2}$/.test(ay)) return null;
+    var V = vergiDetayVeri(kalem, ay), od = vergiOdemeleri().filter(function(x){ return x.kalem === kalem && vergiOdemeDonem(x) === ay; }).sort(KY.tSira);
+    var odT = muhR2(toplamla(od, function(x){ return x.tutar; })), kalan = muhR2(V.t - odT), son = vergiKalemSonGun(kalem, ay), bugun = todayISO();
+    if (kalem === 'KDV') V.S.forEach(function(r){ if (!r.cls) r.ac = 'k:kdvay:' + ay; });
+    var tab = function(o){ return KY.h4(o.b) + ozetDetayTablo(o.bas, o.s, o.top) + (o.not || ''); };
+    var odHtml = od.length ? ozetDetayTablo(['Tarih', 'Ödendiği hesap', 'Tahakkuk / dekont no', 'Tutar'], od.map(function(x){ return [KY.bag('vergiodeme/' + x.id, kvTarihTR(x.tarih)), esc(x.hesapId ? hesapAdi(x.hesapId) : '—'), esc(x.belgeNo || '—'), byTl(Number(x.tutar) || 0)]; }), ['Ödenen', '', '', '<b>' + byTl(odT) + '</b>'])
+      : '<div class="helper">Bu döneme ödeme girilmedi' + (kalan >= 0.01 && son < bugun ? ': <span class="neg">son gün geçti</span>' : '') + '.</div>';
+    var g = V.git || [];
+    return { t: esc(kalem) + ' · ' + esc(vergiDonemAdi({ kalem: kalem, donem: ay })),
+      h: KY.formul('Olması gereken ' + byTl(V.t) + ' − ödenen ' + byTl(odT) + ' = ' + (Math.abs(kalan) < 0.01 ? '<b>kalan yok</b>' : kalan > 0 ? 'kalan <b>' + byTl(kalan) + '</b>' : '<b>' + byTl(-kalan) + ' fazla ödendi</b>') + KY.mt('(son gün ' + esc(kvTarihTR(son)) + ')')) +
+        KY.h4('Nasıl hesaplandı') + ozetDetayTablo(['Kalem', 'Nereden geldi', 'Tutar'], V.S, null) + V.T.map(tab).join('') +
+        KY.h4('Ödemeler') + odHtml + KY.h4('Son ödeme günü') + '<div class="oz-kaynak">' + vdSonGunYazi(kalem, ay) + '</div>',
+      f: V.f + '<br>Ödeme Vergi &amp; SGK Ödemeleri\'nde dönemi seçilerek girilir; Giderler / Kasa &amp; Banka\'ya girilen ödeme açıklamasından tanınır.',
+      git: 'vergiodeme', gitAd: 'Vergi & SGK Ödemeleri', git2: g[0] ? g[0][0] : '', git2Ad: g[0] ? g[0][1] : '' };
+  };
+  // Kasa & Banka › Bakiye grafiği: dönem başından bugüne değişim = aradaki hareketler (+ dövizli hesapta kur değişimi)
+  KAYNAK.kbgfark = function(arg){
+    var p = (arg || '').split('|'), id = p[0], bas = p[1], son = p[2]; if (!/^\d{4}-\d{2}-\d{2}$/.test(bas || '') || !/^\d{4}-\d{2}-\d{2}$/.test(son || '')) return null;
+    var tek = id ? kaynakHesapBul(id) : null; if (id && !tek) return null;
+    var hl = tek ? [tek] : kaynakKasaHesaplar('').filter(function(x){ return !x.kart; }).map(function(x){ return x.h; });
+    var pb = tek ? (tek.paraBirimi || 'EUR') : 'TRY', P = function(v){ return pbFmt(v, pb); };
+    var kurF = function(h, g){ return tek || (h.paraBirimi || 'EUR') === 'TRY' ? 1 : pbKur(h.paraBirimi || 'EUR', g) || 0; };
+    var bak = function(g){ return toplamla(hl, function(h){ return ((Number(h.acilis) || 0) + toplamla(kaynakHesapHareket(h, g), function(x){ return x.tutar; })) * kurF(h, g); }); };
+    var v0 = bak(bas), v1 = bak(son), tur = {}, sira = [], ls = [];
+    hl.forEach(function(h){ kaynakHesapHareket(h, son).filter(function(x){ return String(x.tarih || '') > bas; }).forEach(function(x){
+      var t = (Number(x.tutar) || 0) * kurF(h, x.tarih), k = x.tur || 'Diğer'; if (!(k in tur)){ tur[k] = { n: 0, t: 0 }; sira.push(k); } tur[k].n++; tur[k].t += t; ls.push({ h: h, x: x, t: t }); }); });
+    ls.sort(function(a, b){ return KY.tSira(a.x, b.x); });
+    var har = toplamla(ls, function(x){ return x.t; }), kurEtki = v1 - v0 - har, gE = function(g){ return tek ? 'k:hesap:' + tek.id + '@' + g : 'k:kasatur:@' + g; };
+    var sat = [KY.ac([kvTarihTR(bas) + ' akşamı bakiye', '', P(v0)], gE(bas))];
+    sira.sort(function(a, b){ return tur[b].t - tur[a].t; }).forEach(function(k){ sat.push([(tur[k].t >= 0 ? '+ ' : '− ') + esc(k), fmt(tur[k].n), KY.pn(tur[k].t, P(tur[k].t))]); });
+    if (Math.abs(kurEtki) > 0.5) sat.push(['± Kur değişimi' + KY.mt('(dövizli hesabın ₺ karşılığı kurla değişti)'), '', KY.pn(kurEtki, P(kurEtki))]);
+    var son0 = KY.ac(['= ' + kvTarihTR(son) + ' akşamı bakiye', '', '<b>' + P(v1) + '</b>'], gE(son));
+    return { t: (tek ? esc(tek.ad) : 'Kasa + banka') + ' · ' + kvTarihTR(bas) + ' → ' + kvTarihTR(son) + ' değişim',
+      h: KY.formul(kvTarihTR(son) + ' akşamı ' + P(v1) + ' − ' + kvTarihTR(bas) + ' akşamı ' + P(v0) + ' = <b>' + (v1 - v0 > 0.004 ? '+' : '') + P(v1 - v0) + '</b>') +
+        KY.kaynak('Kasa &amp; Banka › Hesaplar ve hesap hareketleri' + (tek ? ' (' + esc(tek.ad) + ')' : ' (kasa, banka, POS; kredi kartı hariç)')) +
+        ozetDetayTablo(['Kalem', 'Adet', 'Tutar'], sat, son0) +
+        KY.h4('Aradaki hareketler' + KY.mt('(' + ls.length + ')')) + ozetDetayTablo(['Tarih', 'Hesap', 'Belge / açıklama', 'Tutar'], ls.map(function(o){ return [KY.tr(o.x.tarih), esc(o.h.ad), o.x.tab && o.x.id ? KY.bag(o.x.tab + '/' + o.x.id, o.x.aciklama || o.x.tur) : esc(o.x.aciklama || ''), KY.pn(o.t, P(o.t))]; })),
+      f: 'Dönem başındaki gün akşamının bakiyesinden bugünkü bakiyeye: aradaki her hareket (tahsilat, ödeme, gider, virman…) eklenir. ' + (tek ? '' : 'Dövizli hesap her günün kuruyla ₺\'ye çevrilir; kur değişimi de toplamı oynatır (ayrı satır). ') + 'Virman hesaplar arası olduğu için toplamda giren ve çıkan birbirini götürür.',
+      git: 'kasabanka', gitAd: 'Kasa & Banka' };
+  };
+  // Kredi / leasing: anapara − ödenen taksitlerin anaparası = kalan; taksit taksit (anapara + faiz + BSMV / KDV). arg: krediId[|taksitNo]
+  KAYNAK.kredi = function(arg){
+    var p = (arg || '').split('|'), k = krediler().find(function(x){ return x.id === p[0]; }); if (!k) return null;
+    var tak = k.taksitler || [], lea = leasingMi(k), ekAd = lea ? 'KDV' : 'BSMV', ekK = lea ? 'kdv' : 'bsmv', r = (Number(k.faizAylik) || 0), bs = lea ? 0 : (Number(k.bsmvOrani) || 0);
+    var ana = Number(k.anapara) || 0, odAna = muhR2(toplamla(tak.filter(function(t){ return t.odendi; }), function(t){ return t.anapara; })), kalan = krediKalan(k);
+    var satir = function(t){ return [String(t.no), KY.tr(t.tarih), byTl(Number(t.anapara) || 0), byTl(Number(t.faiz) || 0), byTl(Number(t[ekK]) || 0), '<b>' + byTl(krediTaksitToplam(t)) + '</b>',
+      t.odendi ? '<span class="pos">ödendi</span>' + KY.mt(esc(kvTarihTR(t.odemeTarihi || t.tarih)) + ' · ' + esc(hesapAdi(t.odemeHesapId || k.hesapId))) : (t.tarih < todayISO() ? '<span class="neg">gecikti</span>' : KY.mt('bekliyor'))]; };
+    var plan = ozetDetayTablo(['No', 'Tarih', 'Anapara', 'Faiz', ekAd, 'Taksit', 'Durum'], tak.map(function(t){ var rr = satir(t); if (String(t.no) === p[1]) rr.cls = 'oz-ara'; return rr; }),
+      ['Toplam', '', byTl(toplamla(tak, function(t){ return t.anapara; })), byTl(toplamla(tak, function(t){ return t.faiz; })), byTl(toplamla(tak, function(t){ return t[ekK]; })), byTl(toplamla(tak, krediTaksitToplam)), '']);
+    if (p[1]){
+      var t = tak.find(function(x){ return String(x.no) === p[1]; }); if (!t) return null;
+      var i = tak.indexOf(t), oncekiKalan = muhR2(ana - toplamla(tak.slice(0, i), function(x){ return x.anapara; }));
+      return { t: esc(k.ad) + ' · ' + t.no + '. ' + (lea ? 'kira' : 'taksit'),
+        h: KY.formul('Anapara ' + byTl(Number(t.anapara) || 0) + ' + faiz ' + byTl(Number(t.faiz) || 0) + ' + ' + ekAd + ' ' + byTl(Number(t[ekK]) || 0) + ' = <b>' + byTl(krediTaksitToplam(t)) + '</b>' +
+          (r ? '<br>' + KY.mt('Faiz ≈ kalan anapara ' + byTl(oncekiKalan) + ' × aylık %' + fmt2(r) + ' = ' + byTl(oncekiKalan * r / 100) + (lea ? '' : ' · BSMV = faiz × %' + fmt2(bs)) + (lea ? ' · KDV = kira × %' + fmt2(leasingKdvOrani(k)) : '')) : '')) +
+          KY.kaynak('Kasa &amp; Banka › Banka kredileri ve leasing › ' + esc(k.ad) + ' › Taksit planı' + (t.odendi ? '; ödendi işaretlendiği için ' + esc(hesapAdi(t.odemeHesapId || k.hesapId)) + ' hesabından düştü' : '')) + plan,
+        f: 'Taksit planı kredinin anapara, aylık faiz, vade ve ödeme şeklinden hesaplanır (eşit taksit / eşit anapara / vade sonunda tek ödeme); bankanın planıyla aynı olsun diye "Taksit planı" penceresinden elle düzeltilebilir. ' + (lea ? 'Leasing kirasının KDV\'si indirilecek KDV\'ye gider.' : 'Faiz ve BSMV gider (780), anapara borcu azaltır.'),
+        git: 'kasabanka', gitAd: 'Kasa & Banka' };
+    }
+    return { t: esc(k.ad) + ' · kalan anapara',
+      h: KY.formul((lea ? 'Varlık bedeli ' : 'Anapara ') + byTl(ana) + ' − ödenen taksitlerin anaparası ' + byTl(odAna) + ' = <b>' + byTl(kalan) + '</b>' + KY.mt('(' + tak.filter(function(t){ return t.odendi; }).length + '/' + tak.length + ' taksit ödendi)')) +
+        KY.kaynak('Kasa &amp; Banka › Banka kredileri ve leasing › ' + esc(k.ad) + ' (' + esc(k.krediTuru || '') + ', ' + esc(kvTarihTR(k.tarih)) + ', ' + esc(hesapAdi(k.hesapId)) + ')') + plan,
+      f: 'Kalan anapara = kredinin anaparası − "ödendi" işaretlenen taksitlerin anapara kısmı. Faiz ve ' + ekAd + ' borcu azaltmaz (faiz giderdir). ' + (lea ? '' : 'Kredi kullanımında anapara − masraf banka hesabına girer.'),
+      git: 'kasabanka', gitAd: 'Kasa & Banka' };
+  };
+  // Özet › Kasa & banka › Faturalarla karşılaştırma satırları (gün akşamına kadar; ₺, KDV dahil)
+  KAYNAK.kbf = function(arg){
+    var g = kaynakGunAyir(arg), kod = g.a, gun = g.gun || todayISO(), ic = function(t){ return !!t && String(t) <= gun; }, hT = {};
+    hesaplar().forEach(function(h){ hT[h.id] = h.ad; });
+    var hedef = function(r){ return cekYontemi(r.yontem) ? 'çek / senet' : r.odeyenOrtak ? esc(r.odeyenOrtak) + ' (ortak cebinden)' : r.hesapId ? esc(hT[r.hesapId] || 'silinmiş hesap') : '<span class="neg">hesap seçilmemiş</span>'; };
+    var sf = (state.faturalar || []).filter(function(f){ return f.durum === 'Kesildi' && ic(f.tarih); }).sort(KY.tSira);
+    var si = (state.satisIadeleri || []).filter(function(i){ return Number(i.genelToplam) > 0 && ic(i.tarih); }).sort(KY.tSira);
+    var th = (state.tahsilatlar || []).filter(function(t){ return ic(t.tarih); }).sort(KY.tSira);
+    var af = (state.alisFaturalari || []).filter(function(f){ return f.durum !== 'İptal' && Number(f.genelToplam) > 0 && ic(f.tarih); }).sort(KY.tSira);
+    var gd = (state.giderler || []).filter(function(x){ return ic(x.tarih); }).sort(KY.tSira), odd = function(x){ return x.odemeDurumu === 'Ödendi' || x.odeyenOrtak; };
+    var od = (state.odemeler || []).filter(function(o){ return ic(o.tarih); }).sort(KY.tSira);
+    var siTL = function(i){ return muhR2(Number(i.genelToplam) * muhKur(i.tarih, i.kur)); }, afTL = function(f){ return belgeTL(f, 'genelToplam', 'genelToplam'); };
+    var sfT = toplamla(sf, sfFaturaGenelTL), siT = toplamla(si, siTL), thT = toplamla(th, odemeTL), afT = toplamla(af, afTL), gdB = gd.filter(function(x){ return !odd(x); }), gdO = gd.filter(odd);
+    var gdBT = toplamla(gdB, kasaGiderTL), gdOT = toplamla(gdO, kasaGiderTL), odT = toplamla(od, odemeTL), sonEk = kaynakGunEk(g.gun);
+    var ne = g.gun ? kvTarihTR(g.gun) + ' akşamına kadar' : 'bugüne kadar';
+    var liste = function(l, tl, bel, kim, ek){ return l.map(function(x){ return [KY.tr(x.tarih) + ' ' + bel(x), esc(kim(x) || ''), KY.tY(tl(x))].concat(ek ? [ek(x)] : []); }); };
+    var D = {
+      sf: { t: 'Kesilen satış faturaları (KDV dahil)', top: sfT, h: ozetDetayTablo(['Fatura', 'Müşteri', 'KDV dahil ₺'], liste(sf, sfFaturaGenelTL, function(f){ return KY.bag('faturalar/' + f.id, f.resmiFaturaNo || f.faturaNo || 'Fatura'); }, function(f){ return musteriAdiById(f.musteriId); }), ['Toplam · ' + sf.length + ' fatura', '', '<b>' + KY.tY(sfT) + '</b>']),
+        k: 'Satış Faturaları (durumu Kesildi)', f: 'Durumu "Kesildi" olan satış faturalarının genel toplamı (KDV dahil; tevkifatlı faturada müşterinin ödeyeceği tutar), fatura günü kuruyla ₺. Taslak ve iptal girmez.', git: 'faturalar', gitAd: 'Satış Faturaları' },
+      si: { t: 'Satış iadeleri', top: siT, h: ozetDetayTablo(['İade', 'Cari', 'KDV dahil ₺'], liste(si, siTL, function(i){ return KY.bag('satisiade/' + i.id, 'İade ' + (i.no || i.belgeNo || '')); }, function(i){ return cariAdi(i.cariId || i.musteriId); }), ['Toplam', '', '<b>' + KY.tY(siT) + '</b>']),
+        k: 'Satış İadeleri', f: 'Satış iadelerinin genel toplamı (KDV dahil), belge günü kuruyla ₺.', git: 'satisiade', gitAd: 'Satış İadeleri' },
+      th: { t: 'Tahsil edilen', top: thT, h: ozetDetayTablo(['Tahsilat', 'Müşteri', 'Tutar ₺', 'Para nereye girdi'], liste(th, odemeTL, function(t){ return KY.bag('carihesap/' + t.id, (t.yontem || 'Tahsilat') + (t.belgeNo ? ' ' + t.belgeNo : '')); }, function(t){ return musteriAdiById(t.musteriId); }, hedef), ['Toplam · ' + th.length + ' tahsilat', '', '<b>' + KY.tY(thT) + '</b>', '']),
+        k: 'Cari Hesap › Tahsilatlar', f: 'Bütün tahsilatlar, tahsilat günü kuruyla ₺. "Para nereye girdi": tahsilatta seçilen kasa / banka hesabı (çek / senetle tahsilat önce portföye girer).', git: 'carihesap', gitAd: 'Cari Hesap' },
+      af: { t: 'Alış faturaları (KDV dahil)', top: afT, h: ozetDetayTablo(['Fatura', 'Tedarikçi', 'KDV dahil ₺'], liste(af, afTL, function(f){ return KY.bag('alisfatura/' + f.id, f.faturaNo || 'Alış faturası'); }, function(f){ return cariAdi(f.tedarikciId); }), ['Toplam · ' + af.length + ' fatura', '', '<b>' + KY.tY(afT) + '</b>']),
+        k: 'Alış Faturaları (iptal hariç)', f: 'İptal edilmemiş alış faturalarının genel toplamı (KDV dahil), fatura günü kuruyla ₺.', git: 'alisfatura', gitAd: 'Alış Faturaları' },
+      gdO: { t: 'Giderler — ödendi olarak girilen', top: gdOT, h: ozetDetayTablo(['Gider', 'Açıklama', 'KDV dahil ₺', 'Para nereden çıktı'], liste(gdO, kasaGiderTL, function(x){ return KY.bag('giderler/' + x.id, x.tur || 'Gider'); }, function(x){ return x.aciklama; }, hedef), ['Toplam', '', '<b>' + KY.tY(gdOT) + '</b>', '']),
+        k: 'Giderler (ödeme durumu Ödendi ya da ortak ödedi)', f: 'Giderler\'de "Ödendi" girilen ya da bir ortağın cebinden ödediği giderler, KDV dahil ₺. Ödendiyse seçilen kasa / banka hesabından düşer.', git: 'giderler', gitAd: 'Giderler' },
+      gdB: { t: 'Giderler — ödenmedi (cariye borç)', top: gdBT, h: ozetDetayTablo(['Gider', 'Açıklama', 'KDV dahil ₺'], liste(gdB, kasaGiderTL, function(x){ return KY.bag('giderler/' + x.id, x.tur || 'Gider'); }, function(x){ return x.aciklama; }), ['Toplam', '', '<b>' + KY.tY(gdBT) + '</b>']),
+        k: 'Giderler (ödeme durumu Ödendi değil)', f: 'Ödenmedi olarak girilen giderler: cariye borçtur, ödeme girilince kapanır.', git: 'giderler', gitAd: 'Giderler' },
+      od: { t: 'Ödemeler (alış faturası / cari borcu için)', top: odT, h: ozetDetayTablo(['Ödeme', 'Cari', 'Tutar ₺', 'Para nereden çıktı'], liste(od, odemeTL, function(o){ return KY.bag('kasabanka/' + o.id, (o.yontem || 'Ödeme') + (o.belgeNo ? ' ' + o.belgeNo : '')); }, function(o){ return cariAdi(o.cariId); }, hedef), ['Toplam · ' + od.length + ' ödeme', '', '<b>' + KY.tY(odT) + '</b>', '']),
+        k: 'Kasa &amp; Banka › Ödemeler', f: 'Tedarikçiye / cariye yapılan ödemeler, ödeme günü kuruyla ₺. "Para nereden çıktı": ödemede seçilen kasa / banka hesabı.', git: 'kasabanka', gitAd: 'Kasa & Banka' }
+    };
+    if (kod === 'tahsilbek'){
+      var tb = sfT - siT - thT;
+      return { t: 'Henüz tahsil edilmemiş · ' + ne,
+        h: KY.formul('Kesilen satış faturaları ' + KY.tY(sfT) + (siT ? ' − iade ' + KY.tY(siT) : '') + ' − tahsil edilen ' + KY.tY(thT) + ' = <b>' + KY.tY(tb) + '</b>') + KY.kaynak('Satış Faturaları, Satış İadeleri, Cari Hesap › Tahsilatlar') +
+          ozetDetayTablo(['Kalem', 'Adet', 'Tutar ₺'], [KY.ac(['Kesilen satış faturaları', fmt(sf.length), KY.tY(sfT)], 'k:kbf:sf' + sonEk), si.length ? KY.ac(['− Satış iadeleri', fmt(si.length), KY.tY(-siT)], 'k:kbf:si' + sonEk) : null, KY.ac(['− Tahsil edilen', fmt(th.length), KY.tY(-thT)], 'k:kbf:th' + sonEk)].filter(Boolean), ['= Henüz tahsil edilmemiş', '', '<b>' + KY.tY(tb) + '</b>']),
+        f: 'Kesilen faturaların (KDV dahil) tahsil edilmemiş kısmı. Eksiyse tahsilat faturadan fazladır: faturası girilmemiş / silinmiş tahsilat ya da avans. Müşteri müşteri açık fatura Cari Hesap\'ta.', git: 'carihesap', gitAd: 'Cari Hesap' };
+    }
+    if (kod === 'odemebek'){
+      var ob = afT + gdBT - odT;
+      return { t: 'Henüz ödenmemiş · ' + ne,
+        h: KY.formul('Alış faturaları ' + KY.tY(afT) + ' + ödenmemiş gider ' + KY.tY(gdBT) + ' − ödemeler ' + KY.tY(odT) + ' = <b>' + KY.tY(ob) + '</b>') + KY.kaynak('Alış Faturaları, Giderler, Kasa &amp; Banka › Ödemeler') +
+          ozetDetayTablo(['Kalem', 'Adet', 'Tutar ₺'], [KY.ac(['Alış faturaları', fmt(af.length), KY.tY(afT)], 'k:kbf:af' + sonEk), KY.ac(['+ Giderler — ödenmedi', fmt(gdB.length), KY.tY(gdBT)], 'k:kbf:gdB' + sonEk), KY.ac(['− Ödemeler', fmt(od.length), KY.tY(-odT)], 'k:kbf:od' + sonEk)], ['= Henüz ödenmemiş', '', '<b>' + KY.tY(ob) + '</b>']),
+        f: 'Alış faturaları ve ödenmemiş giderlerin (KDV dahil) ödenmemiş kısmı. Eksiyse ödeme belgeden fazladır: alış faturası girilmemiş ödeme ya da avans.', git: 'alisfatura', gitAd: 'Alış Faturaları' };
+    }
+    var x = D[kod]; if (!x) return null;
+    return { t: x.t + ' · ' + ne, h: KY.formul('Belge belge toplanır = <b>' + KY.tY(x.top) + '</b>') + KY.kaynak(x.k) + x.h, f: x.f + ' Belgeye tıklayınca kayıt açılır.', git: x.git, gitAd: x.gitAd };
+  };
+  // Bir ayın KDV'si (KDV Beyanı ile aynı hesap): satış KDV − alış KDV − önceki aydan devreden = ödenecek / sonraki aya devreden; belge belge
+  KAYNAK.kdvay = function(ay){
+    if (!/^\d{4}-\d{2}$/.test(ay || '')) return null;
+    var K = muhKdvDonem(ay), B = []; try { B = muhKdvBelgeleri(ay).liste || []; } catch(e){ renderHatasi('KDV belgeleri', e); }
+    var sat = function(yon, top0, ad){
+      var l = B.filter(function(x){ return x.yon === yon; }), r = l.map(function(x){ return [KY.tr(x.tarih) + ' ' + (x.git ? KY.bag(x.git, x.tur + (x.no ? ' ' + x.no : '')) : esc(x.tur + (x.no ? ' ' + x.no : ''))) + KY.mt(esc(x.cari || '')) + (x.not ? KY.mt(esc(x.not)) : ''), KY.tY(x.matrah), '%' + fmt(x.oran), KY.tY(x.kdv)]; });
+      var bt = toplamla(l, function(x){ return x.kdv; }); if (Math.abs(top0 - bt) > 1) r.push(['Diğer muhasebe fişleri' + KY.mt('(elle girilen ' + (yon === 'S' ? '391' : '191') + ' satırları, tevkifat düzeltmesi)'), '', '', KY.tY(top0 - bt)]);
+      return ozetDetayTablo(['Belge', 'Matrah', 'Oran', 'KDV'], r, ['= ' + ad, '', '', '<b>' + KY.tY(top0) + '</b>']); };
+    var son = K.odenecek > 0.004 ? 'ödenecek <b>' + KY.tY(K.odenecek) + '</b>' : 'sonraki aya devreden <b>' + KY.tY(K.sonrakiDevreden) + '</b>';
+    return { t: 'KDV · ' + esc(muhAyAdi(ay)),
+      h: KY.formul('Satış KDV ' + KY.tY(K.H) + ' − alış KDV ' + KY.tY(K.I) + (K.devreden > 0.004 ? ' − önceki aydan devreden ' + KY.tY(K.devreden) : '') + ' = ' + son) +
+        KY.kaynak('KDV Beyanı (muhasebe fişleri: 391 hesaplanan KDV, 191 indirilecek KDV)' + (K.devreden > 0.004 ? '; devreden ' + KY.git('k:kdvay:' + KV_MODEL.ayEkle(ay, -1), esc(muhAyAdi(KV_MODEL.ayEkle(ay, -1))) + ' KDV\'si') : '')) +
+        KY.h4('Satış KDV' + KY.mt('(müşteriden alınan · hesaplanan)')) + sat('S', K.H, 'Satış KDV') +
+        KY.h4('Alış KDV' + KY.mt('(tedarikçiye ödenen · indirilecek)')) + sat('I', K.I, 'Alış KDV'),
+      f: 'Satış faturalarındaki KDV (tevkifatlıda müşteriden alınan kısım) hesaplanan, alış faturası / gider / gümrük KDV\'si / satış iadesi indirilecek KDV\'dir. Fark artıysa ertesi ayın 28\'ine kadar devlete ödenir; eksiyse sonraki aya devreder ve sonraki ayların satış KDV\'sinden düşülür. Belgeye tıklayınca kayıt açılır.',
+      git: 'kdvbeyan', gitAd: 'KDV Beyanı', git2: 'alisfatura', git2Ad: 'Alış Faturaları' };
+  };
   function ozetDetayTablo(bas, satirlar, toplam){
     var duz = function(c){ return String(c == null ? '' : c).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim(); };
     var num = bas.map(function(b, i){
@@ -26274,7 +26609,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       (toplam ? '<tr class="oz-detay-top"'+(toplam.ac ? ' data-ozdetayac="'+escAttr(toplam.ac)+'"' : '')+'>'+toplam.map(function(c, i){ return td('<b>'+c+'</b>', i, 'td'); }).join('')+'</tr>' : '')+'</tbody></table></div>';
   }
   function eurTl(v){ return (v < 0 ? '−€' : '€')+fmt(Math.abs(v))+(tl(v) ? ' <span class="muted">(₺'+fmt(tl(v))+')</span>' : ''); }
-  function ozetDetay(k){
+  // r460: pencere içinde bir sayfadan ötekine geçilince önceki sayfalar yığında tutulur ("← önceki sayfa"); dışarıdan açılınca yığın boşalır
+  var _ozYigin = [], _ozSimdi = null, _ozKapat = null, _ozTik = null;
+  function ozetDetay(k, icten){
+    if (!icten) _ozYigin = [];
     if (k === 'eurborc'){ virgoEurBorcDetay(); return; } // r370
     if (k === 'sevk'){ sevkFaturaGoster(); return; } // r381
     if (k === 'faturalar'){ gitSekme('faturalar'); return; } // r390: Kesilen fatura kartı Satış Faturaları'nı açar
@@ -26501,6 +26839,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         git: 'kapasiteplan', gitAd: 'Aylık Kapasite' };
     } else if (k.indexOf('tahmin-') === 0){ // r445: ay sonu tahmininin kaynak sayfaları
       d = ozetTahminSayfa(k); if (!d){ toast('Bu kalem artık yok.', true); return; }
+    } else if (k.indexOf('k:') === 0){ // r460: hesaplanan rakamların kaynak sayfaları (KAYNAK)
+      try { d = kaynakSayfa(k); } catch(e){ renderHatasi('Kaynak sayfası (' + k + ')', e); d = null; }
+      if (!d){ toast('Bu rakamın kaynağı bulunamadı (kayıt silinmiş olabilir).', true); return; }
     } else if (k === 'ciro'){
       var lc = ozetUrunleri().map(ozetUrunKatki).filter(function(x){ return x.adet; });
       d = { t: ozetDonemAd() + ' · üretim karşılığı', f: 'Her ürün için <b>bu dönem üretilen adet × birim fiyat</b> (Üretim Kayıtları, son operasyon); maliyet düşülmez.<br>Birim fiyat <b>stok kartından</b>: fason ücret ₺, yoksa fason ücret € × bugünkü kur, o da yoksa satış fiyatı € × kur. Hesap Defteri fiyat listesi kullanılmaz.' + (lc.some(function(x){ return ozetUrunFiyat(x.u).yok; }) ? '<div class="helper neg" style="margin-top:6px">Fiyatı olmayan ürün var (karşılık 0 sayıldı). Stok kartına fason ücret girin' + (virgoUrunler().some(function(v){ return v.stokId && Number(v.fiyat) > 0; }) ? ' ya da Hesap Defteri\'ndeki fiyatları bir kez stok kartlarına yazın: <button type="button" class="btn small" data-ozfiyatyaz="1">Hesap Defteri fiyatlarını stok kartlarına yaz</button>' : '') + '.</div>' : ''),
@@ -26535,7 +26876,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         git: 'stok', gitAd: 'Stok Kartları' };
     } else if (k === 'kasa'){ // r384
       var ks = ozetKasa(), notlar = [], kontrol = ks.l.length ? ozetKasaKontroller(ks) : [], sorun = kontrol.filter(function(c){ return !c.ok; }).length;
-      var satK = ks.l.map(function(x){ return [esc(x.h.ad) + (x.h.banka ? ' <span class="muted">' + esc(x.h.banka) + '</span>' : ''), esc(x.tur) + (x.kart ? ' <span class="muted">(nakde katılmaz)</span>' : ''), pbFmt(x.bakiye, x.pb), x.kurYok ? '<span class="neg">kur yok</span>' : tlEur(x.tl)]; });
+      var gEk = ks.simdi ? '' : '@' + ks.gun; // r460: hesap satırı hesabın açılış + hareket hareket bakiyesini açar
+      var satK = ks.l.map(function(x){ var r = [esc(x.h.ad) + (x.h.banka ? ' <span class="muted">' + esc(x.h.banka) + '</span>' : ''), esc(x.tur) + (x.kart ? ' <span class="muted">(nakde katılmaz)</span>' : ''), pbFmt(x.bakiye, x.pb), x.kurYok ? '<span class="neg">kur yok</span>' : tlEur(x.tl)]; r.ac = 'k:hesap:' + x.h.id + gEk; return r; });
+      var nakitTop = ['Nakit (kasa + banka + POS)', '', '', tlEur(ks.nakit)]; nakitTop.ac = 'k:kasatur:' + gEk;
       if (sekmeIzinli('virgo')) try { var vt = virgoToplam(); if (Math.abs(vt.elde.tl) > 0.5) notlar.push('Hesap Defteri\'nde Virgo\'nun verip henüz harcanmayan para (elimizdeki Virgo parası) <b>' + virgoTl(vt.elde.tl) + '</b>; bir kasa / banka hesabına girilmediyse yukarıdaki toplamda yoktur.'); } catch(e){}
       d = { t: 'Kasa & banka · ' + (ks.simdi ? 'şu an' : kvTarihTR(ks.gun) + ' akşamı'),
         f: '<b>Kasa &amp; Banka › Hesaplar</b>\'daki her hesabın açılış bakiyesi + hareketleri (tahsilat, ödeme, ödenmiş gider, virman, maaş, vergi / SGK ödemesi, kredi, çek tahsili / ödemesi). ' +
@@ -26544,8 +26887,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           '<br>Ortakların kendi cebinden ödediği tutarlar şirket hesabından çıkmadığı için burada görünmez (Hesap Defteri › Ortaklar).<br>' +
           '<b>Kontrol</b>: kayıtlar tek tek taranır — kasa / bankaya girmemiş tahsilat, hangi hesaptan çıktığı seçilmemiş ödeme ya da "ödendi" gider, silinmiş / iptal faturaya bağlı tahsilat / ödeme, aynı gün aynı kişiye aynı tutarda iki kayıt (gider hem "ödendi" hem ödeme ya da hem gider hem alış faturası girilmişse para iki kez düşülür), ileri tarihli hareket, para birimi seçilmemiş hesap ve kasanın eksiye düştüğü gün.<br>' +
           '<b>Faturalarla karşılaştırma</b>: kesilen satış faturaları (KDV dahil; tevkifatlıda ödenecek tutar) − iade − tahsilat = henüz tahsil edilmemiş; alış faturaları + ödenmemiş giderler − ödemeler = henüz ödenmemiş. Tutarlar belge günü kuruyla ₺; dövizli belgede kur farkı kadar sapma olabilir. Tahsilatın / ödemenin para nereye girdiği / nereden çıktığı yanında yazar.',
-        h: ks.l.length ? ozetDetayTablo(['Hesap', 'Tür', 'Bakiye', '₺ karşılığı'], satK, ['Nakit (kasa + banka + POS)', '', '', tlEur(ks.nakit)]) +
-            (ks.kartVar ? '<div class="muted" style="font-size:11.5px;margin-top:6px">Kredi kartı borcu: ' + tlEur(ks.kart) + '</div>' : '') +
+        h: ks.l.length ? ozetDetayTablo(['Hesap', 'Tür', 'Bakiye', '₺ karşılığı'], satK, nakitTop) +
+            '<div class="muted" style="font-size:12px;margin:4px 0 0">Satıra tıklayınca o rakamın nereden geldiği ve nasıl hesaplandığı açılır.</div>' +
+            (ks.kartVar ? '<div class="muted" style="font-size:11.5px;margin-top:6px">Kredi kartı borcu: ' + kSar('k:kasatur:Kredi kartı' + gEk, tlEur(ks.kart)) + '</div>' : '') +
             '<h4 class="oz-alt-baslik">Kontrol ' + (sorun ? '<span class="neg">· ' + sorun + ' konuya bakın</span>' : '<span class="pos">· sorun bulunmadı</span>') + ' <span class="muted">(bugün itibarıyla, bütün kayıtlar)</span></h4>' +
             '<div class="oz-kontrol">' + kontrol.map(function(c){ return '<div class="' + (c.ok ? 'ok' : 'sorun') + '"><span>' + (c.ok ? '✓' : '⚠') + '</span><div>' + c.t + '</div></div>'; }).join('') + '</div>' +
             (notlar.length ? '<div class="helper" style="margin-top:8px">' + notlar.join('<br>') + '</div>' : '') +
@@ -26580,19 +26924,34 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
     if (!d) return;
     var bt = function(tab, ad){ return tab && sekmeIzinli(tab) ? '<button class="btn secondary small" data-detaygit="'+tab+'">'+ad+' →</button>' : ''; };
+    // r460: geri bağlantısı: pencerede önceki sayfa varsa ona, yoksa sayfanın ana hesabına (ay sonu tahmini kalemleri → Ay sonu tahmini)
+    var onceki = _ozYigin.length ? _ozYigin[_ozYigin.length - 1] : null;
+    var geri = onceki ? '<div class="oz-geri"><a href="#" data-ozgeri="1">← ' + esc(onceki.t) + '</a></div>' : d.ust ? '<div class="oz-geri"><a href="#" data-ozdetayac="' + escAttr(d.ust) + '">← ' + esc(d.ustAd || '') + '</a></div>' : '';
+    _ozSimdi = { k: k, t: d.t }; var kapatBu = null;
     // r360: geniş pencere (r361: içeriğe göre, ekranın %96'sına kadar); önce tablo, hesap açıklaması altta kapalı "Nasıl hesaplanır?"
-    modalAc({ title: d.t, kaydetYok: true, genislik: 'tam', html: '<div class="oz-detay">'+d.h+'<details class="oz-detay-nasil"><summary>Nasıl hesaplanır?</summary><div>'+d.f+'</div></details><div class="oz-detay-alt">'+bt(d.git, d.gitAd)+(d.git2 ? bt(d.git2, d.git2Ad) : '')+'</div></div>',
-      onOpen: function(el, kapat){ el.querySelectorAll('[data-detaygit]').forEach(function(b){ b.addEventListener('click', function(){ kapat(); gitSekme(b.dataset.detaygit); }); });
+    modalAc({ title: d.t, kaydetYok: true, genislik: 'tam', html: '<div class="oz-detay" data-ozanahtar="' + escAttr(k) + '">'+geri+d.h+(d.f ? '<details class="oz-detay-nasil"' + (d.nasilAcik ? ' open' : '') + '><summary>Nasıl hesaplanır?</summary><div>'+d.f+'</div></details>' : '')+'<div class="oz-detay-alt">'+bt(d.git, d.gitAd)+(d.git2 ? bt(d.git2, d.git2Ad) : '')+'</div></div>',
+      onClose: function(){ if (_ozKapat === kapatBu) _ozKapat = null; if (_ozTik && _ozTik.el){ _ozTik.el.removeEventListener('click', _ozTik); _ozTik = null; } },
+      onOpen: function(el, kapat){ kapatBu = kapat; _ozKapat = kapat; el.querySelectorAll('[data-detaygit]').forEach(function(b){ b.addEventListener('click', function(){ kapat(); gitSekme(b.dataset.detaygit); }); });
         // r347: penceredeki bağlantılar: başka bir Özet ayrıntısı (kazanç → gider / karşılık) ya da belge (#giderler/ID); önce pencere kapanır, yoksa belge pencerenin arkasında açılıyordu
-        el.addEventListener('click', function(e){
+        // r460: pencere gövdesi (#formFields) her açılışta aynı öğe: önceki açılışın dinleyicisi kaldırılır (yoksa bir tık iki kez işleniyordu)
+        if (_ozTik && _ozTik.el) _ozTik.el.removeEventListener('click', _ozTik);
+        _ozTik = function(e){
+          var g = e.target.closest('[data-ozgeri]'); if (g){ e.preventDefault(); var o = _ozYigin.pop(); kapat(); if (o) setTimeout(function(){ ozetDetay(o.k, true); }, 0); return; } // r460
           var a = e.target.closest('[data-ozdetayac]'), ab = e.target.closest('a[href^="#"]');
           if (a && ab && ab !== a && a.contains(ab) && ab.getAttribute('href').length > 1) a = null; // r445: tıklanır satırdaki belge bağlantısı belgeyi açar
-          if (a){ e.preventDefault(); kapat(); setTimeout(function(){ ozetDetay(a.dataset.ozdetayac); }, 0); return; }
+          if (a){ e.preventDefault(); kaynakGec(a.dataset.ozdetayac); return; }
           var ce = e.target.closest('[data-cariekstre]'); if (ce){ e.preventDefault(); e.stopPropagation(); kapat(); cariEkstreAc(ce.dataset.cariekstre); return; } // r438: müşterinin ekstresi
           var h = e.target.closest('a[href^="#"]'); if (h && h.getAttribute('href').length > 1){ e.preventDefault(); var hedef = h.getAttribute('href'); kapat(); location.hash = hedef; }
-        }); } });
+        }; _ozTik.el = el; el.addEventListener('click', _ozTik); } });
   }
   document.addEventListener('click', function(e){ var c = e.target.closest && e.target.closest('[data-ozetdetay]'); if (c) ozetDetay(c.dataset.ozetdetay); });
+  // r460: açık ayrıntı penceresinden başka bir sayfaya geç (şimdiki sayfa yığına girer, "← geri" ona döner)
+  function kaynakGec(k){
+    var acik = _ozKapat && byId('formOverlay') && byId('formOverlay').classList.contains('open');
+    if (acik && _ozSimdi) _ozYigin.push(_ozSimdi);
+    if (acik) _ozKapat();
+    setTimeout(function(){ ozetDetay(k, !!acik); }, 0);
+  }
   // r437 (B2): 13 haftalık nakit güvenlik eşiği (config.nakitEsik; boş = otomatik)
   document.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('#ozNakitEsikKaydet'); if (!b) return;
