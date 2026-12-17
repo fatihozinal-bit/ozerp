@@ -3,7 +3,7 @@
 Program, gerçek veriye hiç dokunmadan örnek bir fason atölyenin 13 aylık kayıtlarıyla açılır. Saat 08.12.2026 10:00'da (İstanbul) sabittir.
 Test dört şeye bakar:
 
-1. **Hesaplar değişti mi?** `olcumler.js`'deki her ölçüm (Özet kartları, ay sonu tahmini, kasa, KDV, vergi borçları, gelir tablosu,
+1. **Hesaplar değişti mi?** `olcumler.js`'deki her ölçüm (Özet kartları, dönem şeridi ve çalışma günü, ay sonu tahmini, kasa, KDV, vergi borçları, gelir tablosu,
    açık alacaklar, stok, kredi…) program içinde hesaplanır ve `beklenen.json` ile karşılaştırılır.
 2. **Bir ekran bozuldu mu?** Menüdeki bütün sekmeler sırayla açılır. Sayfa hatası, konsol hatası ya da ekrandaki hata kaydı varsa test başarısız olur.
 3. **Tıklama ve sağ tık çalışıyor mu?** Satış faturasına tıklayınca kart açılır (önizleme açılmaz), sağ tık menüsündeki "Önizle" önizlemeyi,

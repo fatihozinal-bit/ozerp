@@ -192,7 +192,7 @@
   #ozetTrendGrafik svg { max-width: 100% !important; max-height: 150px; }
   /* r304: üstte dönem şeridi (bugün, dün, bu hafta, geçen hafta, bu ay, geçen ay) ve günlük / haftalık ürün bazlı trend */
   .ozet-serit { margin-bottom: 10px; }
-  .ozet-serit .block-body { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; padding: 0; }
+  .ozet-serit .block-body { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; padding: 0; } /* r460: 7. hücre çalışma günü */
   .ozet-serit .os-h { padding: 7px 12px; border-left: 1px solid var(--line); min-width: 0; }
   .ozet-serit .os-h:first-child { border-left: none; }
   .ozet-serit .os-l { font-size: 11px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -201,6 +201,12 @@
   .ozet-serit .os-h.bos .os-v { color: var(--ink-soft); font-weight: 400; }
   @media (max-width: 980px) { .ozet-serit .block-body { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ozet-serit .os-h:nth-child(4) { border-left: none; } .ozet-serit .os-h:nth-child(n+4) { border-top: 1px solid var(--line); } }
   @media (max-width: 520px) { .ozet-serit .block-body { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ozet-serit .os-h:nth-child(odd) { border-left: none; } .ozet-serit .os-h:nth-child(4) { border-left: 1px solid var(--line); } .ozet-serit .os-h:nth-child(n+3) { border-top: 1px solid var(--line); } }
+  /* r460: şeridin hücresine tıklayınca gün gün üretim penceresi; çalışma günü hücresi dar ekranda satırın tamamı */
+  .ozet-serit .os-h[data-ozetdetay] { cursor: pointer; transition: background .12s; }
+  .ozet-serit .os-h[data-ozetdetay]:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .ozet-serit .os-h[data-ozetdetay]:hover .os-l { color: var(--ink); text-decoration: underline; }
+  .ozet-serit .os-gun .os-uyari { color: #8A5F00; }
+  @media (max-width: 980px) { .ozet-serit .os-h.os-gun { grid-column: 1 / -1; border-left: none; } }
   .ozet-trend-svg { width: 100%; height: auto; display: block; }
   #ozetTrend2Grafik svg { max-width: 100% !important; max-height: 170px; }
   .oz-lejant { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--ink-soft); margin-top: 4px; }
@@ -950,6 +956,12 @@
     .oz-n13 .oz-n13-dusuk { display: block; font-size: 11px; }
   }
   .oz-detay-nasil { margin-top: 12px; font-size: 12.5px; }
+  /* r460: dönem şeridi penceresi (gün gün üretim): çalışılmayan gün soluk, iş günü olup kayıt girilmeyen gün uyarı renginde */
+  .oz-detay tr.oz-soluk td { color: var(--ink-soft); }
+  .oz-serit-grafik { max-width: 620px; margin: 2px 0 10px; }
+  .oz-detay .nds-izgara.oz-serit-izgara { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .oz-detay .nds-hucre .muted { font-size: 11.5px; line-height: 1.4; }
+  .oz-detay .oz-gun-gez { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: -2px 0 8px; font-size: 12.5px; }
   /* r445: ay sonu tahmini kaynak sayfaları: tıklanır satır, formül kutusu, kaynak satırı, geri bağlantısı */
   .oz-detay tr[data-ozdetayac], .oz-detay [data-ozdetayac] { cursor: pointer; }
   .oz-detay tr[data-ozdetayac]:hover td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
@@ -2479,7 +2491,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-16-r459</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-17-r460</div>
     </div>
   </nav>
   <main>
@@ -5650,7 +5662,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (!k.virgo){ var u = urunBul(k.urunId); f = u ? ozetUrunFiyat(u).fiyat : 0; }
     return (onbellek[anahtar] = f);
   }
-  // Kova kova toplam: anahtarFn(gün) → kova anahtarı; dönüş { anahtar: { adet, tl, urun: { ad: adet } } }
+  // Kova kova toplam: anahtarFn(gün) → kova anahtarı; dönüş { anahtar: { adet, tl, urun: { ad: adet }, urunTl: { ad: ₺ } } } (r460: urunTl)
   function ozetUretimKovala(anahtarFn, basGun, bitGun){
     var out = {}, fb = {};
     ozetUretimHam().forEach(function(k){
@@ -5658,15 +5670,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var ad = uretimUrunAdi(k).replace(/^\S+ · /, ''), fiyat = ozetKayitFiyatTl(k, fb);
       ozetGunPaylari(k).forEach(function(p){
         if ((basGun && p.gun < basGun) || (bitGun && p.gun > bitGun)) return;
-        var a = anahtarFn(p.gun), o = out[a] || (out[a] = { adet: 0, tl: 0, urun: {} }), v = adet * p.oran;
-        o.adet += v; o.tl += v * fiyat; o.urun[ad] = (o.urun[ad] || 0) + v;
+        var a = anahtarFn(p.gun), o = out[a] || (out[a] = { adet: 0, tl: 0, urun: {}, urunTl: {} }), v = adet * p.oran;
+        o.adet += v; o.tl += v * fiyat; o.urun[ad] = (o.urun[ad] || 0) + v; o.urunTl[ad] = (o.urunTl[ad] || 0) + v * fiyat;
       });
     });
     return out;
   }
   var OZ_RENK = ['#3E566E', '#E08A3C', '#4A90C8', '#5FA05A', '#9B6BC2', '#C25B56', '#8A8F96'];
   // Üst üste çubuk grafik: kovalar [{ etiket, alt, veri: { adet, tl, urun }, soluk }]; ürünler en çok üretilenden, ilk 6 + Diğer
-  function ozetYiginSvg(kovalar, baslik, tahmin){
+  function ozetYiginSvg(kovalar, baslik, tahmin, altYok){
     var topU = {}; kovalar.forEach(function(k){ var u = (k.veri || {}).urun || {}; Object.keys(u).forEach(function(ad){ topU[ad] = (topU[ad] || 0) + u[ad]; }); });
     var adlar = Object.keys(topU).filter(function(a){ return topU[a] > 0.0001; }).sort(function(a, b){ return topU[b] - topU[a]; });
     var ana = adlar.slice(0, 6), digerVar = adlar.length > 6, seri = ana.concat(digerVar ? ['Diğer'] : []);
@@ -5682,7 +5694,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var yaziX = (x + barW / 2).toFixed(1), kucuk = n > 10 ? 9 : 10;
       return '<g><title>' + esc(ipucu) + '</title><rect x="' + (padL + i * adim).toFixed(1) + '" y="0" width="' + adim.toFixed(1) + '" height="' + H + '" fill="transparent"></rect>' + rects +
         '<text x="' + yaziX + '" y="' + (H - 6) + '" font-size="' + kucuk + '" text-anchor="middle"' + fnt + ' fill="var(--ink-soft)"' + (k.soluk ? ' opacity="0.6"' : '') + '>' + esc(k.etiket) + '</text>' +
-        (v.adet >= 0.5 ? '<text x="' + yaziX + '" y="' + (yAlt - hTop - 4).toFixed(1) + '" font-size="' + kucuk + '" text-anchor="middle"' + fnt + ' fill="var(--ink)">' + fmt(Math.round(v.adet)) + '</text>' : '') + '</g>';
+        (v.adet >= 0.5 && n <= 20 ? '<text x="' + yaziX + '" y="' + (yAlt - hTop - 4).toFixed(1) + '" font-size="' + kucuk + '" text-anchor="middle"' + fnt + ' fill="var(--ink)">' + fmt(Math.round(v.adet)) + '</text>' : '') + '</g>'; // r460: 20'den çok çubukta (ay gün gün) sayılar birbirine girer: ipucunda ve tabloda
     }).join('');
     if (tahmin) g += ozTahminCubuklar(tahmin, kovalar.length, padL, adim, barW, H, padB, maxV, function(v){ return fmt(Math.round(v)); }, ' adet'); // r439 (B4)
     var lej = seri.length > 1 ? '<div class="oz-lejant">' + seri.map(function(ad, si){ return '<span><i style="background:' + renk(si) + '"></i>' + esc(ad) + '</span>'; }).join('') + '</div>' : '';
@@ -5690,7 +5702,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     // r441: ortalama tamamlanmış kovalardan (bu ay / bu hafta / bugün eksik: ortalamayı düşürüyordu); çalışılmayan boş gün de girmez
     var suruyorK = kovalar.filter(function(k){ return k.suruyor; })[0], ortK = kovalar.filter(function(k){ return !k.suruyor && (!k.soluk || ((k.veri || {}).adet || 0) > 0); });
     var alt = '<div class="muted" style="font-size:11px;margin-top:3px">' + esc(baslik) + ': <b>' + fmt(Math.round(topAdet)) + ' adet</b>' + (topTl > 0.5 ? '<span class="yetki-maliyet"> · ₺' + fmt(topTl) + '</span>' : '') + ' · ortalama ' + fmt(Math.round(ortK.reduce(function(a, k){ return a + ((k.veri || {}).adet || 0); }, 0) / Math.max(1, ortK.length))) + ' adet' + (suruyorK ? ' <span title="Sürmekte olan dönem (açık renk) eksik olduğu için ortalamaya girmez">(' + esc(suruyorK.suruyor) + ' hariç)</span>' : '') + (tahmin ? ' · ' + ozTahminNot(tahmin) : '') + '</div>';
-    return '<svg class="ozet-trend-svg" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>' + lej + alt;
+    return '<svg class="ozet-trend-svg" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>' + lej + (altYok ? '' : alt);
   }
   var OZ_GUN_KISA = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
   function renderOzetTrendGrafik(){
@@ -5724,23 +5736,206 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
   }
   // r304: Özet üstündeki dönem şeridi: bugün, dün, bu hafta, geçen hafta, bu ay, geçen ay — adet ve ₺ karşılığı (dönem seçiminden bağımsız, bugüne göre)
+  // r460 (kullanıcı isteği: "hafta, geçen hafta, ay tıkladığımda gün gün ne adet üretildi, ne kadarlık üretildi görünsün; kaç gün çalıştığını
+  // anlayayım; bir yerde toplam çalışma günü, kalan çalışma günü vs olsun"): hücreye tıklayınca gün gün üretim penceresi (ozetDetaySerit);
+  // 7. hücre bu ayın çalışma günü: kalan iş günü (bugün dahil), ayın toplam iş günü ve üretim girilen gün.
+  // Dönemler tek yerde: şerit ve pencere aynı günleri kullanır. son: sürmekte olan dönemin bitişi (kalan iş günü için)
+  function ozetSeritDonemler(){
+    var b = todayISO(), dun = tarihEkle(b, -1), hb = ozetHaftaBasi(b), ghb = tarihEkle(hb, -7), ay = b.slice(0, 7), ab = ay + '-01', gay = KV_MODEL.ayEkle(ay, -1);
+    return [
+      { k: 'bugun', ad: 'Bugün', alt: kvTarihTR(b), bas: b, bit: b },
+      { k: 'dun', ad: 'Dün', alt: kvTarihTR(dun), bas: dun, bit: dun },
+      { k: 'buhafta', ad: 'Bu hafta', alt: kvTarihTR(hb) + ' – bugün', bas: hb, bit: b, son: tarihEkle(hb, 6) },
+      { k: 'gecenhafta', ad: 'Geçen hafta', alt: kvTarihTR(ghb) + ' – ' + kvTarihTR(tarihEkle(hb, -1)), bas: ghb, bit: tarihEkle(hb, -1) },
+      { k: 'buay', ad: 'Bu ay', alt: muhAyAdi(ay) + ', bugüne kadar', bas: ab, bit: b, son: muhAySonu(ay) },
+      { k: 'gecenay', ad: 'Geçen ay', alt: muhAyAdi(gay), bas: gay + '-01', bit: tarihEkle(ab, -1) }
+    ];
+  }
+  // r460: plan iş günleri { gün: { sa, yarim } }: Aylık Kapasite'nin çalışma düzeni (boşsa Tanımlar › Kapasite'deki günler); hafta sonu
+  // (çalışılmıyorsa), resmî / dinî tatil ve şirket kapalı günü düşülür, arife yarım gün. Ay sonu tahminindeki "kalan çalışma günü"yle aynı takvim (kpAySaat).
+  function ozetPlanGunleri(bas, bit){
+    return ozetOnbellek('planGun:' + bas + ':' + bit, function(){
+      var dz = kpPlan().duzen, out = {}, ay = bas.slice(0, 7), guv = 0;
+      while (ay <= bit.slice(0, 7) && guv++ < 24){
+        var ks = kpAySaat(ay, dz), gs = ks.gunSaat || {};
+        (ks.gunler || []).forEach(function(g){
+          if (g < bas || g > bit) return;
+          var x = gs[g] || { d: 0, n: 0 }, to = Math.max(dz.tatilCalis ? 0 : KV_MODEL.tatilOran(g.slice(0, 7), g.slice(8, 10)), ekTatilOran(g));
+          out[g] = { sa: x.d + x.n, yarim: to > 0 && to < 1 };
+        });
+        ay = KV_MODEL.ayEkle(ay, 1);
+      }
+      return out;
+    });
+  }
+  // r460: üretim girilen günler { gün: kayıt sayısı }: adedi ya da firesi olan her kayıt (ara operasyon da o gün çalışıldığını gösterir);
+  // bitiş günü olan kayıt kapsadığı günlerin hepsine (adet bölüşümüyle aynı: ozetGunPaylari)
+  function ozetUretimGunleri(bas, bit){
+    return ozetOnbellek('uretimGun:' + bas + ':' + bit, function(){
+      var out = {};
+      ozetUretimHam().forEach(function(k){
+        if (!(Number(k.adet) > 0 || Number(k.fireAdet) > 0)) return;
+        ozetGunPaylari(k).forEach(function(p){ if (p.gun >= bas && p.gun <= bit) out[p.gun] = (out[p.gun] || 0) + 1; });
+      });
+      return out;
+    });
+  }
+  // r460: bir dönemin çalışma günü. Bugün: üretim girildiyse çalışılmış sayılır; girilmediyse gün bitmediği için eksik sayılmaz.
+  // toplam: dönemin plan iş günü (sürüyorsa dönem sonuna kadar) · gecen: bugünden önceki iş günü · eksik: bugünden önce, iş günü olup üretim girilmeyen
+  // planDisi: hafta sonu / tatilde üretim girilen · kalan: bugün dahil kalan iş günü (yalnız sürmekte olan dönemde)
+  function ozetCalismaGunu(D){
+    var b = todayISO(), plan = ozetPlanGunleri(D.bas, D.son || D.bit), uG = ozetUretimGunleri(D.bas, D.bit);
+    var planL = Object.keys(plan).sort(), calL = Object.keys(uG).sort(), once = planL.filter(function(g){ return g < b && g <= D.bit; });
+    return { plan: plan, uG: uG, planL: planL, calL: calL, toplam: planL.length, gecen: once.length,
+      eksik: once.filter(function(g){ return !uG[g]; }), planDisi: calL.filter(function(g){ return !plan[g]; }),
+      kalan: D.son ? planL.filter(function(g){ return g >= b; }).length : 0, bugunIs: !!plan[b], bugunCalisti: !!uG[b] };
+  }
+  function ozetSeritGunHucre(){
+    var b = todayISO(), D = ozetSeritDonemler().filter(function(x){ return x.k === 'buay'; })[0], C = ozetCalismaGunu(D), ay = MUH_AY_ADI[Number(b.slice(5, 7)) - 1];
+    var ip = muhAyAdi(b.slice(0, 7)) + ': ' + C.toplam + ' iş günü (hafta sonu ve tatiller düşülmüş; Aylık Kapasite\'deki çalışma düzeni)' +
+      '\nÇalışılan: ' + C.calL.length + ' gün (üretim kaydı girilen gün' + (C.planDisi.length ? '; hafta sonu / tatilde: ' + C.planDisi.length + ' gün' : '') + ')' +
+      '\nGeçen iş günü: ' + C.gecen + (C.eksik.length ? ' · üretim kaydı girilmeyen: ' + C.eksik.map(ozKisaGun).join(', ') : C.gecen ? ' · hepsinde üretim var' : '') +
+      '\nKalan: ' + C.kalan + ' iş günü' + (C.bugunIs ? ' (bugün dahil)' : '') + '\nGün gün döküm için tıklayın';
+    return '<div class="os-h os-gun" data-ozetdetay="serit-isgunu" title="' + escAttr(ip) + '"><div class="os-l">Çalışma günü · ' + esc(ay) + '</div>' +
+      '<div class="os-v">' + (C.kalan ? C.kalan + ' gün kaldı' : 'İş günü kalmadı') + '</div>' +
+      '<div class="os-s">toplam ' + C.toplam + ' iş günü · çalışılan ' + C.calL.length + '</div>' +
+      '<div class="os-plan">' + ozCubuk({ deger: C.gecen - C.eksik.length, cizgi: C.gecen, ust: C.toplam }) +
+      (C.eksik.length ? '<span class="os-uyari">' + C.eksik.length + ' iş günü kayıtsız</span>' : '<span>' + C.gecen + ' iş günü geçti</span>') + '</div></div>';
+  }
   function renderOzetDonemSerit(){
     var el = document.getElementById('ozetDonemSeritIc'); if (!el) return;
-    var b = todayISO(), dun = tarihEkle(b, -1), hb = ozetHaftaBasi(b), ghb = tarihEkle(hb, -7), ab = b.slice(0, 7) + '-01', gab = KV_MODEL.ayEkle(b.slice(0, 7), -1) + '-01';
-    var v = ozetUretimKovala(function(g){ return g; }, gab, b), kur = ozetKur();
+    var L = ozetSeritDonemler(), b = todayISO(), dun = tarihEkle(b, -1), ab = b.slice(0, 7) + '-01';
+    var v = ozetUretimKovala(function(g){ return g; }, L[5].bas, b), kur = ozetKur();
     var topla = function(bas, bit){ var o = { adet: 0, tl: 0, urun: {} }; Object.keys(v).forEach(function(g){ if (g < bas || g > bit) return; var x = v[g]; o.adet += x.adet; o.tl += x.tl; Object.keys(x.urun).forEach(function(ad){ o.urun[ad] = (o.urun[ad] || 0) + x.urun[ad]; }); }); return o; };
     var planSerit = ''; try { planSerit = ozetSeritPlan(topla(ab, dun).tl, topla(ab, b).tl); } catch(e){ renderHatasi('Plan çubuğu', e); } // r438 (A3)
-    var hucre = [
-      ['Bugün', kvTarihTR(b), topla(b, b)], ['Dün', kvTarihTR(dun), topla(dun, dun)],
-      ['Bu hafta', kvTarihTR(hb) + ' – bugün', topla(hb, b)], ['Geçen hafta', kvTarihTR(ghb) + ' – ' + kvTarihTR(tarihEkle(hb, -1)), topla(ghb, tarihEkle(hb, -1))],
-      ['Bu ay', muhAyAdi(b.slice(0, 7)) + ', bugüne kadar', topla(ab, b), planSerit], ['Geçen ay', muhAyAdi(gab.slice(0, 7)), topla(gab, tarihEkle(ab, -1))]
-    ];
     var gizli = document.body.classList.contains('maliyet-gizli');
-    el.innerHTML = hucre.map(function(h){ var o = h[2], ur = Object.keys(o.urun).sort(function(a, c){ return o.urun[c] - o.urun[a]; });
-      var ip = h[0] + ' (' + h[1] + ')\n' + fmt(Math.round(o.adet)) + ' adet' + (ur.length ? '\n' + ur.map(function(ad){ return ad + ': ' + fmt(Math.round(o.urun[ad])); }).join('\n') : '') + (!gizli && o.tl > 0.5 ? '\nKarşılık ₺' + fmt(o.tl) + (kur ? ' (≈ €' + fmt(o.tl / kur) + ')' : '') : '');
-      return '<div class="os-h' + (o.adet < 0.5 ? ' bos' : '') + '" title="' + escAttr(ip) + '"><div class="os-l">' + h[0] + '</div>' +
+    var gunH = ''; try { gunH = ozetSeritGunHucre(); } catch(e){ renderHatasi('Çalışma günü', e); }
+    el.innerHTML = L.map(function(D){ var o = topla(D.bas, D.bit), ur = Object.keys(o.urun).sort(function(a, c){ return o.urun[c] - o.urun[a]; });
+      var ip = D.ad + ' (' + D.alt + ')\n' + fmt(Math.round(o.adet)) + ' adet' + (ur.length ? '\n' + ur.map(function(ad){ return ad + ': ' + fmt(Math.round(o.urun[ad])); }).join('\n') : '') + (!gizli && o.tl > 0.5 ? '\nKarşılık ₺' + fmt(o.tl) + (kur ? ' (≈ €' + fmt(o.tl / kur) + ')' : '') : '') +
+        '\n' + (D.bas === D.bit ? 'Ürün ürün ve kayıt kayıt döküm için tıklayın' : 'Gün gün döküm ve çalışılan gün için tıklayın');
+      return '<div class="os-h' + (o.adet < 0.5 ? ' bos' : '') + '" data-ozetdetay="serit-' + D.k + '" title="' + escAttr(ip) + '"><div class="os-l">' + D.ad + '</div>' +
         '<div class="os-v"><span class="yetki-maliyet">₺' + fmt(o.tl) + '</span>' + (gizli ? fmt(Math.round(o.adet)) + ' adet' : '') + '</div>' +
-        '<div class="os-s">' + (gizli ? esc(h[1]) : fmt(Math.round(o.adet)) + ' adet' + (kur && o.tl > 0.5 ? ' · ≈ €' + fmt(o.tl / kur) : '')) + '</div>' + (h[3] || '') + '</div>'; }).join('');
+        '<div class="os-s">' + (gizli ? esc(D.alt) : fmt(Math.round(o.adet)) + ' adet' + (kur && o.tl > 0.5 ? ' · ≈ €' + fmt(o.tl / kur) : '')) + '</div>' + (D.k === 'buay' ? planSerit : '') + '</div>'; }).join('') + gunH;
+  }
+  // ---------- r460: dönem şeridi penceresi: gün gün üretim ve çalışma günü ----------
+  // k: dönem (bugun, dun, buhafta, gecenhafta, buay, gecenay; isgunu = bu ay) ya da 'gun:YYYY-MM-DD:dönüş dönemi' (tek gün, satırdan açılır)
+  function ozetDetaySerit(k){
+    var p = String(k).split(':'), L = ozetSeritDonemler(), bul = function(a){ return L.filter(function(x){ return x.k === a; })[0]; };
+    if (p[0] === 'gun') return /^\d{4}-\d{2}-\d{2}$/.test(p[1] || '') ? ozetDetaySeritGun(p[1], bul(p[2]), null) : null;
+    var D = bul(p[0] === 'isgunu' ? 'buay' : p[0]); if (!D) return null;
+    return D.bas === D.bit ? ozetDetaySeritGun(D.bas, null, D) : ozetDetaySeritAralik(D);
+  }
+  var OZ_HG_UZUN = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+  function ozHg(g){ return (new Date(g + 'T12:00:00').getDay() + 6) % 7; }
+  // Günün durumu (pencerede satırın yazısı): çalışıldı / iş günü ama kayıt yok / hafta sonu / tatil
+  function ozetSeritGunDurum(g, C, adet){
+    var b = todayISO(), pl = C.plan[g], cal = !!C.uG[g], o = kapaliOran(g), tad = kapaliAdi(g), mt = function(t){ return ' <span class="muted">· ' + t + '</span>'; };
+    var bos = o >= 1 && tad ? esc(tad) : ozHg(g) >= 5 ? 'hafta sonu' : 'çalışma günü değil';
+    if (cal) return 'Çalışıldı' + (!pl ? mt(bos + ', plan dışı') : pl.yarim ? mt('yarım gün' + (tad ? ' (' + esc(tad) + ')' : '')) : '') + (adet < 0.5 ? mt('yalnız ara operasyon') : '') + (g === b ? mt('gün sürüyor') : '');
+    if (g === b) return '<span class="muted">' + (pl ? 'Bugün · henüz kayıt yok' : 'Bugün · ' + bos) + '</span>';
+    if (pl) return '<span class="oz-uyari-yazi">İş günü · üretim kaydı yok</span>';
+    return '<span class="muted">' + bos.charAt(0).toLocaleUpperCase('tr') + bos.slice(1) + '</span>';
+  }
+  function ozetSeritKutu(ad, deger, alt, ip){ return '<div class="nds-hucre"' + (ip ? ' title="' + escAttr(ip) + '"' : '') + '><div class="nds-ad">' + ad + '</div><div class="nds-deger">' + deger + '</div>' + (alt ? '<div class="muted">' + alt + '</div>' : '') + '</div>'; }
+  var OZ_SERIT_NASIL = '<b>Adet</b>: Üretim Kayıtları\'nda parçanın <b>son operasyonu</b> (ya da mamul girişi işaretli) olan kayıtların adedi; ara operasyonlar aynı parçayı iki kez saymamak için adete girmez, fire ayrıdır. Birkaç günü kapsayan kayıt (bitiş günü seçilmiş) günlere eşit bölünür.<br>' +
+    '<b>Karşılık</b>: adet × stok kartındaki birim fiyat (fason ücret ₺; yoksa fason ücret € × bugünkü kur; o da yoksa satış fiyatı € × kur). Özet\'teki üretim karşılığıyla aynı hesap.<br>' +
+    '<b>Çalışılan gün</b>: o gün adedi ya da firesi olan bir üretim kaydı (ara operasyon da sayılır) girilmiş gün; hafta sonu ya da tatilde girilen kayıt "plan dışı" çalışılan gündür. Bugün kayıt girildiyse çalışılmış sayılır; girilmediyse gün bitmediği için eksik sayılmaz.<br>' +
+    '<b>İş günü</b>: Aylık Kapasite\'deki çalışma düzeni (girilmemişse Tanımlar › Kapasite\'deki günler); çalışılmayan hafta sonu, resmî / dinî tatiller ve Tanımlar › Kapasite\'deki şirket kapalı günleri düşülür; arife yarım gün çalışılır ama bir gün sayılır. Ay sonu tahminindeki "kalan çalışma günü"yle aynı takvim. <b>Kalan iş günü</b> bugünü de sayar.<br>' +
+    '<b>Günlük ortalama</b>: tamamlanmış çalışılan günlerin (bugün hariç) ortalaması. <b>Bu hızla ay sonu</b> (bu ay, en az 3 tamamlanmış çalışılan gün olunca): bugüne kadar üretilen + günlük ortalama × kalan iş günü (bugün girilen, bugünün payından düşülür). Aylık Kapasite planına göre olan hesap Ay sonu tahmini kartındadır.';
+  function ozetDetaySeritAralik(D){
+    var b = todayISO(), gizli = document.body.classList.contains('maliyet-gizli'), kur = ozetKur(), v = ozetUretimKovala(function(g){ return g; }, D.bas, D.bit), C = ozetCalismaGunu(D);
+    var gunler = []; for (var g = D.bas, guv = 0; g <= D.bit && guv++ < 40; g = tarihEkle(g, 1)) gunler.push(g);
+    var bosV = { adet: 0, tl: 0, urun: {}, urunTl: {} }, V = function(x){ return v[x] || bosV; };
+    var tA = 0, tT = 0, urun = {};
+    gunler.forEach(function(x){ var o = V(x); tA += o.adet; tT += o.tl; Object.keys(o.urun).forEach(function(ad){ var u = urun[ad] || (urun[ad] = { adet: 0, tl: 0 }); u.adet += o.urun[ad]; u.tl += o.urunTl[ad] || 0; }); });
+    // günlük ortalama: bugün bitmediği için tamamlanmış çalışılan günlerden
+    var ortL = C.calL.filter(function(x){ return x < b; }), ortA = ortL.length ? toplamla(ortL, function(x){ return V(x).adet; }) / ortL.length : 0, ortT = ortL.length ? toplamla(ortL, function(x){ return V(x).tl; }) / ortL.length : 0;
+    var tY = function(x){ return '₺' + fmt(x); }, eur = function(x){ return kur && x > 0.5 ? ' <span class="muted">≈ €' + fmt(x / kur) + '</span>' : ''; };
+    var suruyor = !!D.son, kutular = [];
+    // 1) çalışılan gün
+    var igN = suruyor ? C.gecen : C.toplam, calAlt = [igN ? (suruyor ? 'geçen ' : '') + igN + ' iş günü: ' + (C.eksik.length ? C.eksik.length + ' gün kayıtsız' : 'hepsinde üretim var') : 'henüz iş günü geçmedi'];
+    if (C.planDisi.length) calAlt.push(C.planDisi.length + ' gün hafta sonu / tatilde');
+    if (C.bugunCalisti) calAlt.push('bugün dahil');
+    calAlt = calAlt.join(' · ');
+    kutular.push(ozetSeritKutu('Çalışılan gün', C.calL.length + ' gün', calAlt));
+    // 2) üretilen
+    kutular.push(ozetSeritKutu('Üretilen', fmt(Math.round(tA)) + ' adet', gizli ? '' : tY(tT) + (kur && tT > 0.5 ? ' · ≈ €' + fmt(tT / kur) : '')));
+    // 3) günlük ortalama
+    kutular.push(ozetSeritKutu('Günlük ortalama', fmt(Math.round(ortA)) + ' adet', (gizli ? '' : tY(ortT) + ' · ') + 'çalışılan gün başına' + (gunler.indexOf(b) > -1 ? ', bugün hariç' : '')));
+    // 4) iş günü: sürüyorsa toplam / kalan; bittiyse kayıt girilmeyen iş günü
+    if (suruyor) kutular.push(ozetSeritKutu((D.k === 'buay' ? 'Ayın' : 'Haftanın') + ' iş günü', C.kalan + ' gün kaldı', 'toplam ' + C.toplam + ' · geçen ' + C.gecen + (C.bugunIs ? ' · kalan bugün dahil' : '')));
+    if (C.eksik.length || !suruyor) kutular.push(ozetSeritKutu('Kayıt girilmeyen iş günü', C.eksik.length ? '<span class="oz-uyari-yazi">' + C.eksik.length + ' gün</span>' : '0', C.eksik.length ? C.eksik.slice(0, 6).map(ozKisaGun).join(', ') + (C.eksik.length > 6 ? ' …' : '') : 'her iş gününde üretim girilmiş'));
+    // 5) bu ay: bu hızla ay sonu (kalan iş günü × günlük ortalama; bugün girilen bugünün payından düşülür)
+    if (D.k === 'buay' && ortL.length >= 3){ // ortalama en az 3 tamamlanmış çalışılan günden (ay sonu tahmininin hızla hesabı gibi)
+      var bugunV = V(b), kalanSonra = C.kalan - (C.bugunIs ? 1 : 0);
+      var pA = tA + ortA * kalanSonra + (C.bugunIs ? Math.max(0, ortA - bugunV.adet) : 0), pT = tT + ortT * kalanSonra + (C.bugunIs ? Math.max(0, ortT - bugunV.tl) : 0);
+      kutular.push(ozetSeritKutu('Bu hızla ay sonu', '≈ ' + fmt(Math.round(pA)) + ' adet', (gizli ? '' : '≈ ' + tY(pT) + ' · ') + 'günlük ortalama × ' + C.kalan + ' kalan iş günü', 'Bugüne kadar ' + fmt(Math.round(tA)) + ' adet + günlük ortalama ' + fmt(Math.round(ortA)) + ' adet × kalan iş günü (bugün girilen, bugünün payından düşülür). Aylık Kapasite planına göre olan hesap Ay sonu tahmini kartındadır.'));
+    }
+    // grafik: gün gün, ürün ürün üst üste (iş günü olmayan ya da kayıt girilmeyen gün soluk)
+    var kisa = gunler.length > 14;
+    var kov = gunler.map(function(x){ return { etiket: kisa ? x.slice(8, 10) : x.slice(8, 10) + ' ' + OZ_GUN_KISA[ozHg(x)], uzun: kvTarihTR(x) + ' ' + OZ_HG_UZUN[ozHg(x)] + (!C.plan[x] ? ' (iş günü değil)' : !C.uG[x] && x < b ? ' (kayıt yok)' : ''), veri: v[x], soluk: !C.plan[x] || (!C.uG[x] && x < b), suruyor: x === b ? 'bugün' : '' }; });
+    // gün gün tablo: çalışılan güne tıklayınca o günün dökümü
+    var bas = ['Gün', 'Durum', 'Adet'].concat(gizli ? [] : ['Karşılık']).concat(['Ürünler']);
+    var satir = gunler.map(function(x){
+      var o = V(x), ur = Object.keys(o.urun).filter(function(ad){ return o.urun[ad] >= 0.5; }).sort(function(a, c){ return o.urun[c] - o.urun[a]; });
+      var r = [kvTarihTR(x) + ' <span class="muted">' + OZ_HG[ozHg(x)] + '</span>', ozetSeritGunDurum(x, C, o.adet), o.adet >= 0.5 ? fmt(Math.round(o.adet)) : '—'];
+      if (!gizli) r.push(o.tl > 0.5 ? tY(o.tl) : '—');
+      r.push(ur.map(function(ad){ return esc(ad) + ' ' + fmt(Math.round(o.urun[ad])); }).join(' · '));
+      if (C.uG[x]) r.ac = 'serit-gun:' + x + ':' + D.k; else if (!C.plan[x]) r.cls = 'oz-soluk';
+      return r;
+    });
+    var top = ['Toplam · ' + C.calL.length + ' gün çalışıldı', '', fmt(Math.round(tA))].concat(gizli ? [] : [tY(tT)]).concat(['']);
+    // ürün ürün
+    var urL = Object.keys(urun).filter(function(ad){ return urun[ad].adet >= 0.5; }).sort(function(a, c){ return urun[c].adet - urun[a].adet; });
+    var urTablo = ozetDetayTablo(['Ürün', 'Adet'].concat(gizli ? [] : ['Birim fiyat', 'Karşılık']).concat(['Pay']), urL.map(function(ad){ var u = urun[ad];
+      return [esc(ad), fmt(Math.round(u.adet))].concat(gizli ? [] : [u.adet > 0 ? tY(u.tl / u.adet) : '—', tY(u.tl)]).concat([ozYuzde((gizli ? u.adet / Math.max(1, tA) : tT > 0.5 ? u.tl / tT : 0) * 100, 0)]); }),
+      ['Toplam', fmt(Math.round(tA))].concat(gizli ? [] : ['', tY(tT)]).concat(['']));
+    var h = '<div class="nds-izgara oz-serit-izgara">' + kutular.join('') + '</div>' +
+      (tA >= 0.5 ? '<div class="oz-serit-grafik">' + ozetYiginSvg(kov, 'Toplam', null, true) + '</div>' : '') +
+      ozetDetayTablo(bas, satir, top) +
+      '<div class="muted" style="font-size:11.5px;margin-top:6px">Çalışılan güne tıklayınca o günün ürün ürün ve kayıt kayıt dökümü açılır.</div>' +
+      (urL.length ? '<h4 class="oz-alt-baslik">Ürün ürün <span class="muted">(' + esc(D.alt) + ')</span></h4>' + urTablo : '') +
+      (D.k === 'buay' ? '<div class="muted" style="font-size:12px;margin-top:8px">Aylık Kapasite planına göre: <a href="#" data-ozdetayac="tahmin">Ay sonu tahmini ›</a></div>' : '');
+    return { t: D.ad + ' · gün gün üretim · ' + D.alt, f: OZ_SERIT_NASIL, h: h, git: 'kayitlar', gitAd: 'Üretim Kayıtları' };
+  }
+  // Tek gün: ürün ürün ve kayıt kayıt (ara operasyonlar da; adete girmez). D: şeritteki Bugün / Dün; donus: satırından açılan dönem (geri bağlantısı)
+  function ozetDetaySeritGun(g, donus, D){
+    var b = todayISO(), gizli = document.body.classList.contains('maliyet-gizli'), kur = ozetKur(), fb = {};
+    var C = ozetCalismaGunu({ bas: g, bit: g }), o = ozetUretimKovala(function(x){ return x; }, g, g)[g] || { adet: 0, tl: 0, urun: {}, urunTl: {} };
+    var tY = function(x){ return '₺' + fmt(x); }, pl = C.plan[g], o2 = kapaliOran(g), tad = kapaliAdi(g);
+    var gunAd = kvTarihTR(g) + ' ' + OZ_HG_UZUN[ozHg(g)];
+    // kayıtlar (o güne düşen pay)
+    var kay = [];
+    ozetUretimHam().forEach(function(k){
+      if (!(Number(k.adet) > 0 || Number(k.fireAdet) > 0)) return;
+      var p = ozetGunPaylari(k).filter(function(x){ return x.gun === g; })[0]; if (!p) return;
+      kay.push({ k: k, oran: p.oran, son: sonOperasyonKaydiMi(k), adet: (Number(k.adet) || 0) * p.oran, fire: (Number(k.fireAdet) || 0) * p.oran, fiyat: ozetKayitFiyatTl(k, fb) });
+    });
+    kay.sort(function(a, c){ return makineAdiById(a.k.makineId).localeCompare(makineAdiById(c.k.makineId), 'tr') || uretimUrunAdi(a.k).localeCompare(uretimUrunAdi(c.k), 'tr'); });
+    var fire = toplamla(kay, function(x){ return x.son ? x.fire : 0; }), mk = {}; kay.forEach(function(x){ if (x.k.makineId) mk[x.k.makineId] = 1; });
+    var gez = function(x, yazi){ return x <= b ? '<a href="#" data-ozdetayac="serit-gun:' + x + ':' + (donus ? donus.k : '') + '">' + yazi + '</a>' : '<span class="muted">' + yazi + '</span>'; };
+    var dur = kay.length ? 'Çalışıldı' + (pl ? (pl.yarim ? ' · yarım gün' : '') : ' · plan dışı (' + (o2 >= 1 && tad ? esc(tad) : ozHg(g) >= 5 ? 'hafta sonu' : 'çalışma günü değil') + ')') + (g === b ? ' · gün sürüyor' : '')
+      : g === b ? (pl ? 'Bugün · henüz kayıt yok' : 'Bugün iş günü değil') : pl ? '<span class="oz-uyari-yazi">İş günü · üretim kaydı yok</span>' : (o2 >= 1 && tad ? esc(tad) : ozHg(g) >= 5 ? 'Hafta sonu' : 'Çalışma günü değil') + ' · kayıt yok';
+    var h = '<div class="oz-gun-gez">' + (donus ? '<a href="#" data-ozdetayac="serit-' + donus.k + '">← ' + esc(donus.ad) + ' (gün gün)</a>' : '') +
+      gez(tarihEkle(g, -1), '‹ ' + ozKisaGun(tarihEkle(g, -1))) + gez(tarihEkle(g, 1), ozKisaGun(tarihEkle(g, 1)) + ' ›') + '</div>' +
+      '<div class="nds-izgara oz-serit-izgara">' +
+        ozetSeritKutu('Gün', esc(OZ_HG_UZUN[ozHg(g)]), dur) +
+        ozetSeritKutu('Üretilen', fmt(Math.round(o.adet)) + ' adet', gizli ? '' : tY(o.tl) + (kur && o.tl > 0.5 ? ' · ≈ €' + fmt(o.tl / kur) : '')) +
+        ozetSeritKutu('Kayıt', kay.length + '', Object.keys(mk).length + ' makine' + (kay.some(function(x){ return !x.son; }) ? ' · ' + kay.filter(function(x){ return !x.son; }).length + ' ara operasyon' : '')) +
+        ozetSeritKutu('Fire', fmt(Math.round(fire)) + ' adet', o.adet + fire > 0.5 ? ozYuzde(fire / (o.adet + fire) * 100) + ' (son operasyon)' : '') +
+      '</div>';
+    var urL = Object.keys(o.urun).filter(function(ad){ return o.urun[ad] >= 0.5; }).sort(function(a, c){ return o.urun[c] - o.urun[a]; });
+    if (urL.length) h += '<h4 class="oz-alt-baslik" style="margin-top:4px">Ürün ürün</h4>' + ozetDetayTablo(['Ürün', 'Adet'].concat(gizli ? [] : ['Birim fiyat', 'Karşılık']), urL.map(function(ad){
+      return [esc(ad), fmt(Math.round(o.urun[ad]))].concat(gizli ? [] : [tY((o.urunTl[ad] || 0) / o.urun[ad]), tY(o.urunTl[ad] || 0)]); }), ['Toplam', fmt(Math.round(o.adet))].concat(gizli ? [] : ['', tY(o.tl)]));
+    var yuv = function(x){ return Math.abs(x - Math.round(x)) < 0.05 ? fmt(Math.round(x)) : fmt2(x); };
+    h += '<h4 class="oz-alt-baslik">Kayıt kayıt <span class="muted">(ara operasyonlar adete girmez)</span></h4>' + ozetDetayTablo(['Makine', 'Ürün', 'Operasyon', 'Adet', 'Fire'].concat(gizli ? [] : ['Karşılık']).concat(['Operatör']), kay.map(function(x){
+      var r = [esc(makineAdiById(x.k.makineId)), esc(uretimUrunAdi(x.k).replace(/^\S+ · /, '')), (x.k.operasyon ? esc(x.k.operasyon) : '—') + (x.son ? '' : ' <span class="muted">· ara operasyon</span>') + (x.oran < 0.999 ? ' <span class="muted">· ' + Math.round(1 / x.oran) + ' günlük kaydın günlük payı</span>' : ''),
+        x.son ? yuv(x.adet) : '<span class="muted">' + yuv(x.adet) + '</span>', x.fire >= 0.05 ? yuv(x.fire) : '—'];
+      if (!gizli) r.push(x.son && x.adet * x.fiyat > 0.5 ? tY(x.adet * x.fiyat) : '—');
+      r.push(esc(personelAdi(x.k.operatorId) || '—'));
+      if (!x.son) r.cls = 'oz-soluk';
+      return r; }));
+    return { t: (D ? D.ad + ' · ' : '') + gunAd + ' · üretim', f: OZ_SERIT_NASIL, h: h, git: 'kayitlar', gitAd: 'Üretim Kayıtları' };
   }
   (function(){
     var sk = document.getElementById('ozetTrend2Sekme'); if (!sk) return;
@@ -26280,7 +26475,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (k === 'faturalar'){ gitSekme('faturalar'); return; } // r390: Kesilen fatura kartı Satış Faturaları'nı açar
     var bugun = todayISO(), ay = thisMonthKey(), d = null;
     var sabit = calcSabitGider(), saatM = calcSaatMaliyeti(), kapasite = state.config ? Number(state.config.aylikMakineSaati)||0 : 0;
-    if (k === 'uretim'){
+    if (String(k).indexOf('serit-') === 0){ // r460: dönem şeridi: gün gün üretim, çalışma günü, tek günün dökümü
+      d = ozetDetaySerit(String(k).slice(6)); if (!d) return;
+    } else if (k === 'uretim'){
       var kay = ozetKayitlari().filter(sonOperasyonKaydiMi), grup = {};
       kay.forEach(function(x){ var ad = uretimUrunAdi(x) + (x.virgo ? ' (Virgo)' : ''), g = grup[ad] = grup[ad] || { adet: 0, n: 0 }; g.adet += Number(x.adet)||0; g.n++; });
       d = { t: ozetDonemAd() + ' · üretilen adet', f: 'Üretim Kayıtları\'nda bu dönemde girilen kayıtlardan, parçanın <b>son operasyonu</b> (ya da mamul girişi işaretli) olanların adetleri toplanır. Ara operasyonlar aynı parçayı iki kez saymamak için dahil edilmez; fire ayrı tutulur.',

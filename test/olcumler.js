@@ -9,6 +9,13 @@ module.exports = {
     var t = function(s){ var e = c.querySelector(s); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; };
     return [t('.label'), t('.value'), t('.sub')]; })`,
   'ozet.gider': `ozetGiderGruplari()`,
+  // r460: dönem şeridi ekranda göründüğü gibi ([dönem, yazı]), her dönemin çalışma günü (plan iş günü, geçen, çalışılan, kayıtsız iş günü,
+  // hafta sonu / tatilde çalışılan, bugün dahil kalan) ve bu ayın gün gün adedi ve ₺ karşılığı (pencerede gösterilen)
+  'ozet.serit': `(function(){
+    var hucre = Array.from(document.querySelectorAll('#ozetDonemSeritIc .os-h')).map(function(h){ return [h.dataset.ozetdetay, h.innerText.replace(/\\s+/g, ' ').trim()]; });
+    var gun = {}; ozetSeritDonemler().forEach(function(D){ var C = ozetCalismaGunu(D); gun[D.k] = { bas: D.bas, bit: D.bit, toplam: C.toplam, gecen: C.gecen, calisilan: C.calL.length, eksik: C.eksik, planDisi: C.planDisi, kalan: C.kalan }; });
+    var D = ozetSeritDonemler()[4], v = ozetUretimKovala(function(g){ return g; }, D.bas, D.bit);
+    return { hucre: hucre, gun: gun, buAy: Object.keys(v).sort().map(function(g){ return [g, v[g].adet, v[g].tl]; }) }; })()`,
   'ozet.tahmin': `(function(){ var k = ozetUrunleri().map(ozetUrunKatki), c = toplamla(k, function(x){ return x.top; }), t = ozetTahmin(c, ozetGiderTl()); delete t.kh; return t; })()`,
   'ozet.faturaGelir': `(function(){ var f = ozetFaturaGelir(); return { adet: f.kes.length, tl: f.tl, iadeTl: f.iadeTl, taslakTl: f.taslakTl, net: f.net }; })()`,
   'ozet.kasa': `(function(){ var k = ozetKasa(); return { simdi: k.simdi, nakit: k.nakit, kart: k.kart, hesaplar: k.l.map(function(x){ return [x.ad || (x.h && x.h.ad), x.tl != null ? x.tl : x.bakiye]; }) }; })()`,
