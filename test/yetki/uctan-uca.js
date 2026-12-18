@@ -238,7 +238,7 @@ async function main(){
   }
   const hazir = s => s.p.waitForFunction(() => window.__ozerp && window.__ozerp.state().config && window.__ozerp.state().kullanicilar.length, null, { timeout: 30000 });
   const hesapla = (s, ifade) => s.p.evaluate(x => window.__ozerp.hesapla(x), ifade);
-  const durum = s => s.p.evaluate(() => { const st = window.__ozerp.state(); return { personel: st.personel, giderler: st.giderler, faturalar: st.faturalar, uretim: st.uretim, kasa: st.odemeler, gecmis: st.islemGecmisi }; });
+  const durum = s => s.p.evaluate(() => { const st = window.__ozerp.state(); return { personel: st.personel, giderler: st.giderler, faturalar: st.faturalar, teklifler: st.teklifler, uretim: st.uretim, kasa: st.odemeler, gecmis: st.islemGecmisi }; });
 
   console.log('1. Betik kurulmadan (eski düzen)');
   const yon0 = await ac('yon', { oturumId: 'u-yon' });
@@ -258,7 +258,7 @@ async function main(){
 
   console.log('2. Betik kuruldu');
   await db.query(KURULUM);
-  dogrula((await tek("select count(*)::int n from docs where col = 'personelUcret'")).n > 0, 'kurulum maaşları ayırdı');
+  dogrula((await tek("select count(*)::int n from docs where col = 'personelOzel'")).n > 0, 'kurulum maaşları ayırdı');
 
   console.log('3. Operatör');
   const ope = await ac('ope');
@@ -267,8 +267,8 @@ async function main(){
   dogrula(!(await ope.p.evaluate(() => document.getElementById('userGateOverlay').classList.contains('open'))), 'kullanıcı seçme / parola ekranı çıkmaz');
   dogrula(/Operatör Kişi/.test(await ope.p.textContent('#activeUserBox')), 'üstte operatörün adı yazar');
   let d = await durum(ope);
-  dogrula(d.personel.length > 0 && d.personel.every(x => x.netMaasTL == null && x.isverenMaliyetTL == null), 'operatöre maaş gelmez (' + d.personel.length + ' personel)');
-  dogrula(!d.giderler.length && !d.faturalar.length && !(d.kasa || []).length, 'operatöre gider, fatura, ödeme gelmez');
+  dogrula(d.personel.length > 0 && d.personel.every(x => x.netMaasTL == null && x.isverenMaliyetTL == null && x.telefon == null && x.dogumTarihi == null), 'operatöre maaş, telefon, doğum tarihi gelmez (' + d.personel.length + ' personel)');
+  dogrula(!d.giderler.length && !d.faturalar.length && !(d.kasa || []).length && !d.teklifler.length, 'operatöre gider, fatura, ödeme, teklif gelmez');
   dogrula(d.gecmis.length > 0 && d.gecmis.every(g => /-genel-/.test(g._kova)), 'operatör yalnız genel işlem geçmişini görür');
   dogrula(await hesapla(ope, "!sekmeIzinli('kasabanka') && sekmeIzinli('uretim')"), 'menü rolün sayfalarını gösterir');
   // kayıt ekleme: geçmiş satırı sunucuda, adı oturumdan
@@ -294,20 +294,25 @@ async function main(){
   console.log('4. Muhasebe');
   const muh = await ac('muh');
   await hazir(muh);
-  const ucret = (await tek("select data from docs where col = 'personelUcret' and id = 'p1'")).data;
+  const ozel = (await tek("select data from docs where col = 'personelOzel' and id = 'p1'")).data;
   d = await durum(muh);
   const p1 = d.personel.find(x => x.id === 'p1');
-  dogrula(p1 && p1.netMaasTL === ucret.netMaasTL && p1.ad, 'muhasebe personeli maaşıyla görür (birleştirilmiş): ' + (p1 && p1.netMaasTL));
-  await hesapla(muh, "db.collection('personel').doc('p1').update({ netMaasTL: 55555 })");
-  dogrula(await bekle(async () => (await tek("select data->>'netMaasTL' m from docs where col = 'personelUcret' and id = 'p1'")).m === '55555'), 'maaş değişikliği personelUcret\'e yazıldı');
-  dogrula(!(await tek("select data from docs where col = 'personel' and id = 'p1'")).data.netMaasTL, 'personel kaydında maaş yok');
+  dogrula(p1 && p1.netMaasTL === ozel.netMaasTL && p1.telefon === '0555 000 00 01' && p1.ad, 'muhasebe personeli maaşı ve telefonuyla görür (birleştirilmiş): ' + (p1 && p1.netMaasTL));
+  dogrula(d.teklifler.length > 0, 'muhasebe teklifleri görür');
+  await hesapla(muh, "db.collection('personel').doc('p1').update({ netMaasTL: 55555, telefon: '0532 111 11 11' })");
+  dogrula(await bekle(async () => (await tek("select data from docs where col = 'personelOzel' and id = 'p1'")).data.netMaasTL === 55555), 'maaş değişikliği personelOzel\'e yazıldı');
+  dogrula((await tek("select data from docs where col = 'personelOzel' and id = 'p1'")).data.telefon === '0532 111 11 11', 'telefon değişikliği personelOzel\'e yazıldı');
+  const kp1 = (await tek("select data from docs where col = 'personel' and id = 'p1'")).data;
+  dogrula(!kp1.netMaasTL && !kp1.telefon, 'personel kaydında maaş ve telefon yok');
   await uyu(800);
-  dogrula((await durum(muh)).personel.find(x => x.id === 'p1').netMaasTL === 55555, 'canlı bildirimden sonra da ekranda yeni maaş');
+  const mp1 = (await durum(muh)).personel.find(x => x.id === 'p1');
+  dogrula(mp1.netMaasTL === 55555 && mp1.telefon === '0532 111 11 11', 'canlı bildirimden sonra da ekranda yeni maaş ve telefon');
   const pg = await bekle(async () => tek("select data->>'alan' alan from docs, jsonb_each(data->'kayitlar') s where col = 'islemGecmisi' and s.value->>'kayitId' = 'p1' and s.value->>'ayrinti' like '%55555%'"));
   dogrula(pg && pg.alan === 'para', 'maaş değişikliğinin geçmişi para alanında: ' + (pg && pg.alan));
   await uyu(600);
   dogrula(!(await durum(ope)).gecmis.some(g => /55555/.test(g.ayrinti || '')), 'operatöre maaş geçmişi gelmedi');
-  dogrula((await durum(ope)).personel.find(x => x.id === 'p1').netMaasTL == null, 'operatörün ekranında maaş hâlâ yok');
+  const op1 = (await durum(ope)).personel.find(x => x.id === 'p1');
+  dogrula(op1.netMaasTL == null && op1.telefon == null, 'operatörün ekranında maaş ve telefon hâlâ yok');
 
   console.log('5. Ayar değişikliği tek satırda birleşir');
   await hesapla(ope, "db.collection('config').doc('genel').update({ uuDeneme: 'bir' })");

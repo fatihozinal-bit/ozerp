@@ -74,21 +74,23 @@ async function main(){
   dogrula(JSON.stringify(ilk) === JSON.stringify(ikinci), 'ikinci kurulum veriyi değiştirmemeli');
 
   console.log('3. Veri taşıma');
-  dogrula((await tek("select count(*)::int n from docs where col = 'personel' and data ?| array['netMaasTL','isverenMaliyetTL']")).n === 0, 'personel kaydında maaş kalmamalı');
-  const p1 = await tek("select data from docs where col = 'personelUcret' and id = 'p1'");
-  dogrula(!!p1 && p1.data.netMaasTL === veri['personel/p1'].data.netMaasTL, 'maaş personelUcret/p1\'e taşınmalı');
+  dogrula((await tek("select count(*)::int n from docs where col = 'personel' and data ?| $1", [A.OZEL_ALAN])).n === 0, 'personel kaydında maaş, telefon, doğum tarihi kalmamalı');
+  const p1 = await tek("select data from docs where col = 'personelOzel' and id = 'p1'");
+  dogrula(!!p1 && p1.data.netMaasTL === veri['personel/p1'].data.netMaasTL && p1.data.telefon === '0555 000 00 01' && p1.data.dogumTarihi === '1990-05-01', 'maaş, telefon, doğum tarihi personelOzel/p1\'e taşınmalı');
+  const pe = await tek("select (select data from docs where col = 'personelOzel' and id = 'p-eski') o, (select data from docs where col = 'personel' and id = 'p-eski') p");
+  dogrula(pe.o && pe.o.maasAylik === 900 && pe.o.brutMaliyet === 1300 && pe.p.ad === 'Eski Kayıt' && !('maasAylik' in pe.p), 'eski (€) maaş alanları da ayrılmalı');
   dogrula((await tek("select count(*)::int n from docs where col = 'kullanicilar' and data ?| array['parolaHash','parolaTuz','pin']")).n === 0, 'parola izleri silinmeli');
   dogrula((await tek("select data->>'eposta' e from docs where col = 'kullanicilar' and id = 'u-yon'")).e === 'yon@ornek.test', 'e-posta küçük harfe ve boşluksuz');
   const gecmis = (await db.query("select id, data from docs where col = 'islemGecmisi' order by id")).rows;
   dogrula(gecmis.every(g => ['genel', 'satis', 'para'].includes(g.data.alan)), 'her geçmiş belgesinin alanı olmalı: ' + gecmis.map(g => g.id + ':' + g.data.alan).join(' '));
   const satirAlani = {}; let satirSayisi = 0;
   gecmis.forEach(g => Object.keys(g.data.kayitlar).forEach(k => { satirAlani[k] = g.data.alan; satirSayisi++; }));
-  dogrula(satirSayisi === 471, 'geçmiş satır sayısı korunmalı (471): ' + satirSayisi);
-  const bek = { g1: 'para', g2: 'genel', g3: 'para', g4: 'genel', g5: 'para', g6: 'satis', g7: 'genel', g8: 'para', g9: 'genel', g10: 'para' };
+  dogrula(satirSayisi === 474, 'geçmiş satır sayısı korunmalı (474): ' + satirSayisi);
+  const bek = { g1: 'para', g2: 'genel', g3: 'para', g4: 'satis', g5: 'para', g6: 'satis', g7: 'genel', g8: 'para', g9: 'genel', g10: 'para', g11: 'para', g12: 'satis', g13: 'satis' };
   Object.keys(bek).forEach(k => dogrula(satirAlani[k] === bek[k], 'geçmiş ' + k + ' → ' + bek[k] + ' (bulunan ' + satirAlani[k] + ')'));
   dogrula(gecmis.filter(g => g.data.ay === '2026-11').map(g => Object.keys(g.data.kayitlar).length).join('+') === '450+10', 'kasım geçmişi 450+10 parçaya bölünmeli');
   dogrula(satirAlani.e1 === 'para', 'alan: null olan eski geçmiş de bölünmeli (e1 → para)');
-  dogrula((await tek("select count(*)::int n from docs")).n === toplamBelge + 9 - 3 + 6, 'belge sayısı: +9 personelUcret, −3 eski geçmiş, +6 yeni geçmiş (aralık: genel, satış, para; kasım: 2 parça; ekim: para)');
+  dogrula((await tek("select count(*)::int n from docs")).n === toplamBelge + 10 - 3 + 6, 'belge sayısı: +10 personelOzel, −3 eski geçmiş, +6 yeni geçmiş (aralık: genel, satış, para; kasım: 2 parça; ekim: para)');
 
   console.log('4. SQL ile JavaScript eşi aynı sınıflandırıyor');
   const tum = (await db.query('select col, id, data, public.ozerp_alan(col, data) alan from docs')).rows;
@@ -113,6 +115,13 @@ async function main(){
     dogrula(!eksik.length && !fazla.length, roller[kim] + ' [' + izin.join('+') + ']: eksik ' + eksik.slice(0, 3).join(',') + ' fazla ' + fazla.slice(0, 3).join(','));
     console.log('   ' + roller[kim].padEnd(9) + ' ' + izin.join('+').padEnd(26) + gorunen.size + ' / ' + tum.length + ' belge');
   }
+  const gorur = (kim, yol) => olarak(kim, c => c.query("select count(*)::int n from docs where col || '/' || id = $1", [yol])).then(r => r.rows[0].n === 1);
+  dogrula(!(await gorur('ope', 'teklifler/t1')) && !(await gorur('ope', 'tanimKayitlari/x-fiyat')) && !(await gorur('ope', 'tanimKayitlari/x-gorusme')), 'operatör teklif, fiyat listesi, görüşme görmez');
+  dogrula(await gorur('sat', 'teklifler/t1') && await gorur('sat', 'tanimKayitlari/x-fiyat') && !(await gorur('sat', 'personelOzel/p1')), 'Satış teklif ve fiyatı görür, personelin telefonunu görmez');
+  const opeP1 = await olarak('ope', c => c.query("select data from docs where col = 'personel' and id = 'p1'")).then(r => r.rows[0].data);
+  dogrula(opeP1.ad && !('telefon' in opeP1) && !(await gorur('ope', 'personelOzel/p1')), 'operatör personelin adını görür, telefonunu görmez');
+  dogrula(await gorur('muh', 'personelOzel/p1') && await gorur('pla', 'tanimKayitlari/x-virgo'), 'muhasebe personelOzel, planlama (maliyet) ortaklar hesabını görür');
+  dogrula(!(await gorur('muh', 'arsiv/tanimKayitlari-2025-11-1')) && await gorur('yon', 'arsiv/tanimKayitlari-2025-11-1'), 'tanım kaydı arşivi yalnız yöneticiye');
   const ben = await olarak('ope', c => c.query('select public.ozerp_ben() b')).then(r => r.rows[0].b);
   dogrula(ben && ben.id === 'u-ope' && ben.rol === 'Operatör', 'ozerp_ben operatörü tanımalı');
   dogrula(await olarak('yon', c => c.query('select public.ozerp_ben() b')).then(r => r.rows[0].b.id === 'u-yon'), 'ozerp_ben büyük harfli e-postayı tanımalı');
@@ -125,6 +134,8 @@ async function main(){
   await gecer('ope', "insert into docs values ('uretim', 'yeni1', '{\"adet\":5}')", [], 'operatör üretim kaydı ekler');
   await reddedilir('ope', "insert into docs values ('giderler', 'yeni1', '{\"tutar\":5}')", [], 'operatör gider ekleyemez');
   await reddedilir('ope', "insert into docs values ('faturalar', 'yeni1', '{}')", [], 'operatör fatura ekleyemez');
+  await reddedilir('ope', "insert into docs values ('teklifler', 'yeni1', '{}')", [], 'operatör teklif ekleyemez');
+  await gecer('sat', "insert into docs values ('teklifler', 'yeni1', '{\"teklifNo\":\"TKL-9\"}')", [], 'Satış teklif ekler');
   const silinen = await gecer('ope', "delete from docs where col = 'uretim' and id = 'yeni1' returning id", [], 'operatör silme sorgusu');
   dogrula(silinen && silinen.rowCount === 0, 'operatör (silme yetkisi yok) kayıt silememeli');
   await gecer('pla', "delete from docs where col = 'uretim' and id = 'yeni1'", [], 'planlama (silme yetkisi var) siler');
@@ -141,12 +152,14 @@ async function main(){
   await reddedilir('ope', "select public.doc_merge('uretim', 'yok-boyle-bir-kayit', '{\"adet\":1}')", [], 'olmayan belge: hata (sessiz geçmez)');
   await reddedilir('ope', "insert into docs values ('islemGecmisi', 'sahte', '{\"alan\":\"genel\",\"kayitlar\":{}}')", [], 'işlem geçmişine doğrudan yazamaz');
   // maaş: yetkisiz yazan maaşı değiştiremez, yetkili yazınca ayrı belgeye gider
-  await gecer('ope', "insert into docs values ('personel', 'p1', '{\"ad\":\"Operatör 1\",\"netMaasTL\":1}') on conflict (col, id) do update set data = excluded.data", [], 'operatör personel kaydını (görünen alanlarıyla) yazar');
-  dogrula((await tek("select data->>'netMaasTL' m from docs where col = 'personelUcret' and id = 'p1'")).m === String(veri['personel/p1'].data.netMaasTL), 'operatörün yazdığı maaş yok sayılmalı');
-  dogrula((await tek("select data from docs where col = 'personel' and id = 'p1'")).data.netMaasTL === undefined, 'personel kaydına maaş yazılmamalı');
-  await gecer('muh', "select public.doc_merge('personel', 'p1', '{\"netMaasTL\":50000}')", [], 'muhasebe maaşı değiştirir');
-  dogrula((await tek("select data->>'netMaasTL' m from docs where col = 'personelUcret' and id = 'p1'")).m === '50000', 'yetkili maaş değişikliği personelUcret\'e yazılmalı');
-  dogrula((await tek("select data from docs where col = 'personel' and id = 'p1'")).data.netMaasTL === undefined, 'yetkili yazınca da personel kaydında maaş kalmamalı');
+  await gecer('ope', "insert into docs values ('personel', 'p1', '{\"ad\":\"Operatör 1\",\"netMaasTL\":1,\"telefon\":\"x\"}') on conflict (col, id) do update set data = excluded.data", [], 'operatör personel kaydını (görünen alanlarıyla) yazar');
+  const oz1 = (await tek("select data from docs where col = 'personelOzel' and id = 'p1'")).data;
+  dogrula(oz1.netMaasTL === veri['personel/p1'].data.netMaasTL && oz1.telefon === '0555 000 00 01', 'operatörün yazdığı maaş ve telefon yok sayılmalı');
+  dogrula(!Object.keys((await tek("select data from docs where col = 'personel' and id = 'p1'")).data).some(k => A.OZEL_ALAN.includes(k)), 'personel kaydına maaş / telefon yazılmamalı');
+  await gecer('muh', "select public.doc_merge('personel', 'p1', '{\"netMaasTL\":50000,\"telefon\":\"0532 000 00 02\"}')", [], 'muhasebe maaşı ve telefonu değiştirir');
+  const oz2 = (await tek("select data from docs where col = 'personelOzel' and id = 'p1'")).data;
+  dogrula(oz2.netMaasTL === 50000 && oz2.telefon === '0532 000 00 02' && oz2.dogumTarihi === '1990-05-01', 'yetkili değişiklik personelOzel\'e yazılmalı (öbür alanlar durur)');
+  dogrula(!Object.keys((await tek("select data from docs where col = 'personel' and id = 'p1'")).data).some(k => A.OZEL_ALAN.includes(k)), 'yetkili yazınca da personel kaydında kalmamalı');
   // geçmiş
   const eid = await olarak('ope', c => c.query("select public.ozerp_gecmis_ekle($1, $2) e", [{ koleksiyon: 'uretim', kayitId: 'u1', islem: 'Güncelleme', kullanici: 'sahte ad', ayrinti: 'adet: 1 → 2' }, { adet: 2 }])).then(r => r.rows[0].e);
   const gs = await tek("select id, data->>'alan' alan, data->'kayitlar'->$1 s from docs where col = 'islemGecmisi' and data->'kayitlar' ? $1", [eid]);
@@ -176,22 +189,23 @@ async function main(){
   // servis (gece yedeği / geri yükleme): her şeyi görür, maaş yine ayrılır
   dogrula(await olarak('servis', c => c.query('select count(*)::int n from docs')).then(r => r.rows[0].n > 1000), 'service_role her şeyi görmeli');
   await olarak('servis', c => c.query("insert into docs values ('personel', 'p2', '{\"ad\":\"Operatör 2\",\"netMaasTL\":41000}') on conflict (col, id) do update set data = excluded.data"));
-  dogrula((await tek("select data->>'netMaasTL' m from docs where col = 'personelUcret' and id = 'p2'")).m === '41000', 'geri yüklemede maaş yine personelUcret\'e');
+  dogrula((await tek("select data->>'netMaasTL' m from docs where col = 'personelOzel' and id = 'p2'")).m === '41000', 'geri yüklemede maaş yine personelOzel\'e');
   await gecer('yon', "delete from docs where col = 'personel' and id = 'p2'", [], 'yönetici personel siler');
-  dogrula((await tek("select count(*)::int n from docs where col = 'personelUcret' and id = 'p2'")).n === 0, 'maaşı gören personeli silince maaş belgesi de silinmeli');
+  dogrula((await tek("select count(*)::int n from docs where col = 'personelOzel' and id = 'p2'")).n === 0, 'maaşı gören personeli silince özel bilgi belgesi de silinmeli');
   await olarak('servis', c => c.query("insert into docs values ('personel', 'p-sil', '{\"ad\":\"Silinecek\",\"netMaasTL\":30000}')"));
   await gecer('sat', "delete from docs where col = 'personel' and id = 'p-sil'", [], 'silme yetkili Satış personel siler');
   dogrula((await tek("select count(*)::int n from docs where col = 'personel' and id = 'p-sil'")).n === 0, 'Satış personeli silebilmeli');
-  dogrula((await tek("select data->>'netMaasTL' m from docs where col = 'personelUcret' and id = 'p-sil'")).m === '30000', 'maaşı görmeyen silince maaş belgesi durmalı (geri yüklenince bağlanır)');
+  dogrula((await tek("select data->>'netMaasTL' m from docs where col = 'personelOzel' and id = 'p-sil'")).m === '30000', 'maaşı görmeyen silince özel bilgi belgesi durmalı (geri yüklenince bağlanır)');
 
   console.log('7. Geri alma');
   await db.query(GERI_AL);
-  dogrula((await tek("select count(*)::int n from docs where col = 'personelUcret'")).n === 0, 'geri almada personelUcret kalmamalı');
-  dogrula((await tek("select data->>'netMaasTL' m from docs where col = 'personel' and id = 'p1'")).m === '50000', 'geri almada maaş personel kaydına dönmeli');
+  dogrula((await tek("select count(*)::int n from docs where col = 'personelOzel'")).n === 0, 'geri almada personelOzel kalmamalı');
+  const gp1 = (await tek("select data from docs where col = 'personel' and id = 'p1'")).data;
+  dogrula(gp1.netMaasTL === 50000 && gp1.telefon === '0532 000 00 02', 'geri almada maaş ve telefon personel kaydına dönmeli');
   dogrula(await olarak('yabanci', c => c.query('select count(*)::int n from docs')).then(r => r.rows[0].n > 1000), 'geri alınınca giriş yapan herkes yine her şeyi görür');
   await gecer('ope', "select public.doc_merge('uretim', (select id from docs where col='uretim' limit 1), '{\"not_\":\"x\"}')", [], 'geri alınınca doc_merge çalışır');
   await db.query(KURULUM);
-  dogrula((await tek("select count(*)::int n from docs where col = 'personel' and data ? 'netMaasTL'")).n === 0, 'geri alıp yeniden kurunca maaşlar yine ayrılır');
+  dogrula((await tek("select count(*)::int n from docs where col = 'personel' and data ?| $1", [A.OZEL_ALAN])).n === 0, 'geri alıp yeniden kurunca maaşlar yine ayrılır');
 
   await db.end();
   console.log('\n' + (say - hatalar.length) + ' / ' + say + ' denetim geçti');

@@ -1,5 +1,5 @@
 // Yetki testlerinin ortak verisi: örnek veri (test/ornek-veri.js) + e-postalı kullanıcılar, özel roller,
-// para / genel tanım kayıtları, Silinenler, arşiv ve eski düzende (alanı olmayan) işlem geçmişi.
+// para / satış / genel tanım kayıtları, teklif, telefonlu personel, Silinenler, arşiv ve eski düzende (alanı olmayan) işlem geçmişi.
 'use strict';
 const { ornekVeri } = require('../ornek-veri');
 
@@ -25,11 +25,16 @@ function tohum(){
   ek('tanimKayitlari/x-bordro', { tur: 'bordro', ay: '2026-11' });
   ek('tanimKayitlari/x-fiyat', { tur: 'fiyat', stokId: 's1', fiyat: 12 });
   ek('tanimKayitlari/x-olcu', { tur: 'olcuAleti', ad: 'Kumpas' });
+  ek('tanimKayitlari/x-gorusme', { tur: 'gorusme', cariId: 'c1', konu: 'Hedef fiyat 11 €' });
+  ek('teklifler/t1', { teklifNo: 'TKL-0001', musteriId: 'c1', kalemler: [{ ad: 'Parça', miktar: 100, birimFiyat: 11.5, tutar: 1150 }] });
+  Object.assign(v['personel/p1'].data, { telefon: '0555 000 00 01', dogumTarihi: '1990-05-01' });
+  ek('personel/p-eski', { ad: 'Eski Kayıt', rol: 'Operatör', maasAylik: 900, brutMaliyet: 1300 }); // r131 öncesi € maaş
   ek('silinenler/sl-per', { koleksiyon: 'personel', kayitId: 'p9', kayit: { ad: 'Eski', netMaasTL: 30000 } });
   ek('silinenler/sl-ure', { koleksiyon: 'uretim', kayitId: 'u9', kayit: { adet: 3 } });
   ek('silinenler/sl-vir', { koleksiyon: 'tanimKayitlari', kayitId: 'v9', kayit: { tur: 'virgo', tutar: 1 } });
   ek('silinenler/sl-fiy', { koleksiyon: 'tanimKayitlari', kayitId: 'f9', kayit: { tur: 'fiyat', fiyat: 4 } });
   ek('arsiv/uretim-2025-11-1', { koleksiyon: 'uretim', ay: '2025-11', kayitlar: [] });
+  ek('arsiv/tanimKayitlari-2025-11-1', { koleksiyon: 'tanimKayitlari', ay: '2025-11', kayitlar: [{ tur: 'virgo', tutar: 1 }] });
   ek('maliyethesaplari/mh1', { stokId: 's1', toplam: 99 });
   // eski düzende işlem geçmişi: her şey aynı aylık belgede
   const satirlar = {
@@ -42,7 +47,10 @@ function tohum(){
     g7: { koleksiyon: 'uretim', kayitId: 'u1', islem: 'Ekleme', olusturma: '2026-12-01T10:06:00Z' },
     g8: { koleksiyon: 'giderler', kayitId: 'g1', islem: 'Ekleme', olusturma: '2026-12-01T10:07:00Z' },
     g9: { koleksiyon: 'config', kayitId: 'genel', islem: 'Güncelleme', olusturma: '2026-12-01T10:08:00Z' },
-    g10: { koleksiyon: 'tanimKayitlari', kayitId: 'v9', islem: 'Silme', olusturma: '2026-12-01T10:09:00Z' }
+    g10: { koleksiyon: 'tanimKayitlari', kayitId: 'v9', islem: 'Silme', olusturma: '2026-12-01T10:09:00Z' },
+    g11: { koleksiyon: 'personel', kayitId: 'p1', islem: 'Güncelleme', ayrinti: 'telefon: 0555 → 0532', olusturma: '2026-12-01T10:10:00Z' },
+    g12: { koleksiyon: 'teklifler', kayitId: 't1', islem: 'Ekleme', olusturma: '2026-12-01T10:11:00Z' },
+    g13: { koleksiyon: 'tanimKayitlari', kayitId: 'x-gorusme', islem: 'Ekleme', olusturma: '2026-12-01T10:12:00Z' }
   };
   v['islemGecmisi/2026-12-p1'] = { data: { ay: '2026-12', parca: 1, olusturma: '2026-12-01T00:00:00.001Z', kayitlar: satirlar } };
   const kasim = {};

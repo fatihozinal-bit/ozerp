@@ -5,10 +5,12 @@
 const fs = require('fs');
 const path = require('path');
 
-const PARA_COL = ['odemeler','giderler','cekSenet','muhasebeFisleri','muhDonemler','kurFarklari','alisFaturalari','personelUcret','maliyethesaplari'];
-const SATIS_COL = ['faturalar','tahsilatlar','satisIadeleri'];
+const PARA_COL = ['odemeler','giderler','cekSenet','muhasebeFisleri','muhDonemler','kurFarklari','alisFaturalari','personelOzel','maliyethesaplari'];
+const SATIS_COL = ['faturalar','tahsilatlar','satisIadeleri','teklifler'];
+const SATIS_TUR = ['fiyat','gorusme'];
 const PARA_TUR = ['hesap','kredi','teminat','vergiOdeme','supheliAlacak','sabitKiymet','virman','muhHesap','bordro','maasKesintisi','maasAvansi','mesaiKaydi','aylikMesai','virgo'];
-const MAAS_ALAN = ['netMaasTL','isverenMaliyetTL'];
+// personel kaydının para alanındaki bilgileri (personelOzel belgesinde durur)
+const OZEL_ALAN = ['netMaasTL','isverenMaliyetTL','maasAylik','brutMaliyet','telefon','dogumTarihi'];
 // bu sayfalardan biri olan (ya da "maliyet" işaretli) rol para alanını okur
 const PARA_SAYFA = ['kasabanka','ceksenet','giderler','bordro','muhfis','hesapplani','defterler','mizan','malitablolar','beyan','kdvbeyan','vergiodeme','kurfarki','amortisman','donemsonu','edefter',
   'carihesap','cariekstre','alisfatura','puantaj','maliyethesap','kapasiteplan','finansrapor','virgo','tanimlar'];
@@ -20,10 +22,10 @@ function alan(col, d){
   d = d || {};
   if (PARA_COL.includes(col)) return 'para';
   if (SATIS_COL.includes(col)) return 'satis';
-  if (col === 'personel') return MAAS_ALAN.some(k => k in d) ? 'para' : 'genel';
-  if (col === 'tanimKayitlari') return PARA_TUR.includes(d.tur) ? 'para' : 'genel';
+  if (col === 'personel') return OZEL_ALAN.some(k => k in d) ? 'para' : 'genel';
+  if (col === 'tanimKayitlari') return PARA_TUR.includes(d.tur) ? 'para' : SATIS_TUR.includes(d.tur) ? 'satis' : 'genel';
   if (col === 'silinenler') return alan(d.koleksiyon, d.kayit || {});
-  if (col === 'arsiv') return d.koleksiyon === 'tanimKayitlari' ? 'para' : alan(d.koleksiyon, {});
+  if (col === 'arsiv') return d.koleksiyon === 'tanimKayitlari' ? 'yonetici' : alan(d.koleksiyon, {});
   if (col === 'islemGecmisi') return ['genel','satis','para'].includes(d.alan) ? d.alan : 'yonetici';
   return 'genel';
 }
@@ -60,4 +62,4 @@ function rolIzinleri(rol, config){
 }
 function rolAlanlari(rol, config){ return alanlar(rol, rolSayfalari(rol, config), rolIzinleri(rol, config).maliyet); }
 
-module.exports = { alan, alanlar, rolAlanlari, rolSayfalari, rolIzinleri, programSabitleri, PARA_COL, SATIS_COL, PARA_TUR, MAAS_ALAN, PARA_SAYFA, URETIM_SAYFA };
+module.exports = { alan, alanlar, rolAlanlari, rolSayfalari, rolIzinleri, programSabitleri, PARA_COL, SATIS_COL, SATIS_TUR, PARA_TUR, OZEL_ALAN, PARA_SAYFA, URETIM_SAYFA };

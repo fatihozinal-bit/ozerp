@@ -40,13 +40,14 @@ PGHOST=localhost PGUSER=postgres node test/yetki/uctan-uca.js  # program tarayı
 node test/yetki/sayfa.js                                       # her sayfa süzülmüş veriyle aynı mı (PostgreSQL gerekmez)
 ```
 
-- **`sql.js`**: betik iki kez kurulur, eski veri taşınır (maaşlar, parola izleri, işlem geçmişi), her rolün gördüğü belgeler
+- **`sql.js`**: betik iki kez kurulur, eski veri taşınır (maaş / telefon, parola izleri, işlem geçmişi), her rolün gördüğü belgeler
   `yetki/alan.js`'deki JavaScript eşiyle karşılaştırılır, yazma kuralları ve geri alma denenir.
 - **`uctan-uca.js`**: Supabase'in REST, giriş ve canlı bildirim uçları küçük bir taklitle yanıtlanır, arkasında gerçek PostgreSQL vardır.
-  Önce betik kurulmadan, sonra kurulup Operatör, Muhasebe, Kalite ve Yönetici olarak açılır. Denenenler: maaş ve gider operatöre gelmez,
+  Önce betik kurulmadan, sonra kurulup Operatör, Muhasebe, Kalite ve Yönetici olarak açılır. Denenenler: maaş, telefon, teklif ve gider operatöre gelmez,
   geçmiş satırını sunucu yazar, reddedilen yazma hata olarak döner, e-postası olmayan kişi "tanımlı değil" ekranını görür.
 - **`sayfa.js`**: her sayfa için yalnız o sayfayı gören bir rol, tam veriyle ve sunucunun ona göndereceği veriyle açılır, sayfa yazısı
-  karşılaştırılır. Yeni bir sayfa para bilgisi gösteriyorsa burada fark çıkar.
+  karşılaştırılır. Yeni bir sayfa para bilgisi gösteriyorsa burada fark çıkar. Örnek veriye teklif, iş emri, fiyat listesi, görüşme,
+  personel telefonu ve ortakların ödediği vergi eklenir; Ortaklar hesabı (Hesap Defteri) Özet'te denenir.
 
 GitHub'da üçü de Actions › Test içindeki `yetki` işinde çalışır.
 

@@ -2509,7 +2509,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-18-r462</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-18-r463</div>
     </div>
   </nav>
   <main>
@@ -4614,9 +4614,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
 
   // Tüm belgeler tek tabloda: docs(col, id, data). Arayüz createLocalDb ile aynıdır.
-  // r462: sunucu yetkisi (supabase/yetki.sql) kuruluysa maaşlar personel kaydında değil personelUcret/<id> belgesinde durur
-  // (yalnız maaşı gören rol okur); program onları personel kaydıyla birleştirip eskisi gibi tek kayıt görür.
-  var MAAS_ALANLARI = ['netMaasTL', 'isverenMaliyetTL'];
+  // r462: sunucu yetkisi (supabase/yetki.sql) kuruluysa maaş, telefon ve doğum tarihi personel kaydında değil personelOzel/<id>
+  // belgesinde durur (yalnız para alanını okuyan rol alır); program onları personel kaydıyla birleştirip eskisi gibi tek kayıt görür.
+  var PERSONEL_OZEL_ALANLAR = ['netMaasTL', 'isverenMaliyetTL', 'maasAylik', 'brutMaliyet', 'telefon', 'dogumTarihi'];
   function createSupabaseDb(sb){
     var cache = {}; // 'koleksiyon/id' -> data
     var listeners = [];
@@ -4632,15 +4632,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       kimlikDenetimi = api.ben().then(function(b){ if (!b || !b.id){ kapaniyor = true; location.reload(); } }, function(){}).then(function(){ kimlikDenetimi = null; });
     }
     function birlestir(path, v){
-      if (v && path.indexOf('personel/') === 0){ var u = cache['personelUcret/' + path.slice(9)]; if (u) return Object.assign({}, v, u); }
+      if (v && path.indexOf('personel/') === 0){ var u = cache['personelOzel/' + path.slice(9)]; if (u) return Object.assign({}, v, u); }
       return v;
     }
-    // Maaşı gören kişi personel kaydına maaş yazınca sunucu onu personelUcret'e taşır; ekranda gidip gelmesin diye yerelde de taşınır
+    // Maaşı gören kişi personel kaydına maaş / telefon yazınca sunucu onları personelOzel'e taşır; ekranda gidip gelmesin diye yerelde de taşınır
     function maasYerel(path, v){
       if (path.indexOf('personel/') !== 0 || !v || !api || !api.yetki || (api.yetki.alanlar || []).indexOf('para') < 0) return;
-      var u = {}; MAAS_ALANLARI.forEach(function(k){ if (k in v) u[k] = v[k]; });
+      var u = {}; PERSONEL_OZEL_ALANLAR.forEach(function(k){ if (k in v) u[k] = v[k]; });
       if (!Object.keys(u).length) return;
-      var up = 'personelUcret/' + path.slice(9);
+      var up = 'personelOzel/' + path.slice(9);
       cache[up] = Object.assign({}, cache[up], u); degisti(up);
     }
     function snapOf(id, exists, value){
@@ -4680,7 +4680,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       }
       degisenler[path] = true;
       degisenler['col:'+yolAyir(path).col] = true;
-      if (path.indexOf('personelUcret/') === 0){ degisenler['personel/' + path.slice(14)] = true; degisenler['col:personel'] = true; }
+      if (path.indexOf('personelOzel/') === 0){ degisenler['personel/' + path.slice(13)] = true; degisenler['col:personel'] = true; }
     }
     function hata(e){ return { code: e && e.code || 'error', message: e && e.message || String(e) }; }
     function sonuc(r){ if (r && r.error) throw hata(r.error); return {}; }
@@ -13034,7 +13034,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function gecmisOrnegi(col, kayit, ayrinti){
     var o = {};
     if (col === 'tanimKayitlari' && kayit && kayit.tur) o.tur = kayit.tur;
-    if (col === 'personel' && /netMaasTL|isverenMaliyetTL/.test(ayrinti || '')) o.netMaasTL = 1;
+    if (col === 'personel' && /netMaasTL|isverenMaliyetTL|maasAylik|brutMaliyet|telefon|dogumTarihi/.test(ayrinti || '')) o.netMaasTL = 1; // ayrıntıda özel bilgi: para alanına
     return o;
   }
   function denetimliDb(ham){
@@ -13282,7 +13282,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var html;
     if (sunucuYetki){
       html = '<div class="helper" style="margin:0"><b class="pos">Açık.</b> Rol yetkileri veritabanında da uygulanıyor: herkes yalnız rolünün gördüğü kayıtları alır, yalnız yetkisi olanı yazar. '+
-        'Maaşlar, kasa / banka ve muhasebe kayıtları bunları görmeyen rollere hiç gönderilmez; işlem geçmişindeki "kim" bilgisini sunucu yazar.<br>'+
+        'Maaşlar, personelin telefon ve doğum tarihi, kasa / banka ve muhasebe kayıtları bunları görmeyen rollere; teklifler, fiyat listesi ve satış faturaları yalnız üretim ekranları olan rollere hiç gönderilmez. İşlem geçmişindeki "kim" bilgisini sunucu yazar.<br>'+
         'Yeni çalışan: önce burada e-postasıyla ekleyin, sonra Supabase › Authentication › Users › Invite user ile aynı adrese davet gönderin. Geri almak için: <code>supabase/yetki-geri-al.sql</code></div>';
     } else {
       var ben = aktifKullanici(), benEp = kulEposta(ben);
@@ -13908,18 +13908,19 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var tek = o.teklifId ? state.teklifler.find(function(t){ return t.id===o.teklifId; }) : (sip && sip.teklifId ? state.teklifler.find(function(t){ return t.id===sip.teklifId; }) : null);
     if (!sip && tek) sip = state.siparisler.find(function(s){ return s.teklifId===tek.id; });
     function chip(tab, id, metin){ return '<span class="chip" data-git="'+tab+'|'+id+'">'+esc(metin)+'</span>'; }
-    var par = [];
-    if (tek) par.push(chip('teklifler', tek.id, tek.teklifNo+(tek.revizyon?'/R'+tek.revizyon:'')));
+    // r463: rolün açamadığı sayfanın belgesi (ör. operatöre teklif, fatura, tahsilat tutarı) akışta gösterilmez
+    var par = [], gor = function(tab, l){ return l.length && sekmeIzinli(tab); };
+    if (tek && sekmeIzinli('teklifler')) par.push(chip('teklifler', tek.id, tek.teklifNo+(tek.revizyon?'/R'+tek.revizyon:'')));
     if (sip){
-      par.push(chip('siparisler', sip.id, sip.siparisNo));
+      if (sekmeIzinli('siparisler')) par.push(chip('siparisler', sip.id, sip.siparisNo));
       var ies = state.isemirleri.filter(function(ie){ return ie.siparisId===sip.id; });
-      if (ies.length) par.push(ies.map(function(ie){ return chip('isemirleri', ie.id, ie.isEmriNo); }).join(' '));
+      if (gor('isemirleri', ies)) par.push(ies.map(function(ie){ return chip('isemirleri', ie.id, ie.isEmriNo); }).join(' '));
       var irs = state.sevkiyatlar.filter(function(i){ return i.siparisId===sip.id; });
-      if (irs.length) par.push(irs.map(function(i){ return chip('sevkiyat', i.id, i.irsaliyeNo+(i.durum === 'İptal' ? ' (iptal)' : '')); }).join(' '));
+      if (gor('sevkiyat', irs)) par.push(irs.map(function(i){ return chip('sevkiyat', i.id, i.irsaliyeNo+(i.durum === 'İptal' ? ' (iptal)' : '')); }).join(' '));
       var fts = state.faturalar.filter(function(f){ return f.siparisId===sip.id; });
-      if (fts.length) par.push(fts.map(function(f){ return chip('faturalar', f.id, f.faturaNo+(f.durum === 'İptal' ? ' (iptal)' : '')); }).join(' '));
+      if (gor('faturalar', fts)) par.push(fts.map(function(f){ return chip('faturalar', f.id, f.faturaNo+(f.durum === 'İptal' ? ' (iptal)' : '')); }).join(' '));
       var tah = state.tahsilatlar.filter(function(t){ return fts.some(function(f){ return f.id===t.faturaId; }); });
-      if (tah.length) par.push(tah.map(function(t){ return '<span class="chip" data-git="carihesap|'+t.id+'">tahsilat '+euro(t.tutar)+'</span>'; }).join(' '));
+      if (gor('carihesap', tah)) par.push(tah.map(function(t){ return '<span class="chip" data-git="carihesap|'+t.id+'">tahsilat '+euro(t.tutar)+'</span>'; }).join(' '));
     }
     if (par.length < 2) return '';
     return '<div class="belge-akisi"><span class="muted">Belge akışı:</span> '+par.join(' <span class="ok">→</span> ')+'</div>';

@@ -1,4 +1,4 @@
--- OzERP · sunucu tarafı yetki (r462)
+-- OzERP · sunucu tarafı yetki (r463)
 --
 -- Supabase › SQL Editor'de bir kez çalıştırılır. Tekrar çalıştırmak zararsızdır.
 -- Ön koşul: programda Sistem › Kullanıcılar ekranında en az bir yöneticinin e-postası girilmiş olmalı
@@ -8,15 +8,17 @@
 --  1. Kimlik: Supabase'e giriş yapılan e-posta, Kullanıcılar'daki aynı e-postalı kullanıcıya bağlanır. Rol oradan okunur.
 --     E-postası Kullanıcılar'da olmayan biri giriş yapsa da hiçbir kaydı göremez, yazamaz.
 --  2. Okuma: her belge bir alandadır (ozerp_alan). Rol yalnız okuyabildiği alanların belgelerini alır (ozerp_ben):
---       genel  üretim, stok, iş emri, kalite, bakım, cari kartlar, teklif / sipariş, kullanıcılar, ayarlar…   herkes
---       satis  satış faturaları, tahsilatlar, satış iadeleri                    üretim dışı en az bir sayfası olan rol
+--       genel  üretim, stok, iş emri, sipariş, kalite, bakım, cari kartlar, personel, kullanıcılar, ayarlar…  herkes
+--       satis  teklifler, fiyat listesi, müşteri görüşmeleri, satış faturaları,  üretim dışı en az bir sayfası olan rol
+--              tahsilatlar, satış iadeleri
 --       para   kasa / banka, gider, ödeme, çek, muhasebe, bordro, maaşlar,      "maliyet" işaretli ya da
---              ortaklar hesabı, kredi, sabit kıymet, ürün maliyet hesapları      para sayfası (kasa, muhasebe, İK…) olan rol
+--              personelin telefon / doğum tarihi, ortaklar hesabı, kredi,       para sayfası (kasa, muhasebe, İK…) olan rol
+--              sabit kıymet, ürün maliyet hesapları
 --       yonetici  sınıflandırılamayan eski işlem geçmişi                       yalnız Yönetici
 --     Yani bir rol, ekranda zaten göremediği para bilgisini sunucudan da alamaz.
 --  3. Yazma: Kullanıcılar › Rol yetkileri'ndeki ekle / düzenle / sil burada da geçerli. Kullanıcıları, rolleri,
 --     rol yetkilerini ve onay limitlerini yalnız Yönetici değiştirir. Herkes kendi kaydında yalnız kişisel alanlarını (favoriler) değiştirir.
---  4. Maaşlar personel kaydından ayrı belgeye (personelUcret, alan: para) taşınır.
+--  4. Maaş, telefon ve doğum tarihi personel kaydından ayrı belgeye (personelOzel, alan: para) taşınır.
 --  5. Uygulama içi parola izleri (parolaHash) silinir: giriş artık yalnız Supabase hesabıyla.
 --  6. İşlem geçmişi sunucuda yazılır (ozerp_gecmis_ekle): "kim" bilgisi oturumdan gelir, değiştirilemez;
 --     maaş / para kayıtlarının geçmişi ayrı belgelerde durur, yalnız o alanı okuyan görür.
@@ -53,25 +55,35 @@ end $$;
 
 -- 1) Belge hangi alanda -------------------------------------------------------------------------------------
 -- Programdaki eşi: test/yetki/alan.js (test/yetki/sql.js ikisini karşılaştırır)
+-- Personel kaydının yalnız para alanını okuyanların gördüğü bilgileri (maasAylik / brutMaliyet: r131 öncesi € maaş)
+create or replace function public.ozerp_personel_ozel()
+returns text[] language sql immutable as $$
+  select array['netMaasTL','isverenMaliyetTL','maasAylik','brutMaliyet','telefon','dogumTarihi']
+$$;
+
 create or replace function public.ozerp_alan(p_col text, p_data jsonb)
 returns text language plpgsql immutable set search_path = public as $$
 begin
   p_data := coalesce(p_data, '{}'::jsonb);
   if p_col = any (array['odemeler','giderler','cekSenet','muhasebeFisleri','muhDonemler','kurFarklari','alisFaturalari',
-                        'personelUcret','maliyethesaplari']) then
+                        'personelOzel','maliyethesaplari']) then
     return 'para';
-  elsif p_col = any (array['faturalar','tahsilatlar','satisIadeleri']) then
+  elsif p_col = any (array['faturalar','tahsilatlar','satisIadeleri','teklifler']) then
     return 'satis';
   elsif p_col = 'personel' then
-    -- maaş alanları personelUcret'te durur; personel kaydında maaş varsa (silinen kopyası gibi) para sayılır
-    return case when p_data ?| array['netMaasTL','isverenMaliyetTL'] then 'para' else 'genel' end;
+    -- maaş, telefon, doğum tarihi personelOzel'de durur; personel kaydında varsa (silinen kopyası gibi) para sayılır
+    return case when p_data ?| public.ozerp_personel_ozel() then 'para' else 'genel' end;
   elsif p_col = 'tanimKayitlari' then
+    -- ortaklar hesabı (virgo) da para: Takvim, Vergi & SGK ve Beyan rehberi ortakların ödediği vergiyi bu kayıtlardan bulur
     return case when coalesce(p_data->>'tur', '') = any (array['hesap','kredi','teminat','vergiOdeme','supheliAlacak','sabitKiymet',
-                  'virman','muhHesap','bordro','maasKesintisi','maasAvansi','mesaiKaydi','aylikMesai','virgo']) then 'para' else 'genel' end;
+                  'virman','muhHesap','bordro','maasKesintisi','maasAvansi','mesaiKaydi','aylikMesai','virgo']) then 'para'
+                when coalesce(p_data->>'tur', '') = any (array['fiyat','gorusme']) then 'satis'
+                else 'genel' end;
   elsif p_col = 'silinenler' then
     return public.ozerp_alan(p_data->>'koleksiyon', p_data->'kayit');
   elsif p_col = 'arsiv' then
-    return case when p_data->>'koleksiyon' = 'tanimKayitlari' then 'para' else public.ozerp_alan(p_data->>'koleksiyon', '{}'::jsonb) end;
+    -- program tanım kayıtlarını arşivlemez; arşivlenmiş olursa türü karışıktır (ortaklar hesabı da olabilir): yalnız Yönetici
+    return case when p_data->>'koleksiyon' = 'tanimKayitlari' then 'yonetici' else public.ozerp_alan(p_data->>'koleksiyon', '{}'::jsonb) end;
   elsif p_col = 'islemGecmisi' then
     return case when p_data->>'alan' in ('genel', 'satis', 'para') then p_data->>'alan' else 'yonetici' end;
   end if;
@@ -187,18 +199,19 @@ create or replace function public.ozerp_yaz_tetik()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_guvenli boolean := coalesce(auth.jwt() ->> 'role', '') <> 'authenticated';  -- SQL editörü, service_role (gece yedeği)
-  v_ben jsonb; v_yon boolean; v_ucret jsonb; k text;
+  v_ben jsonb; v_yon boolean; v_ozel jsonb; k text;
 begin
   if not v_guvenli then v_ben := public.ozerp_ben(); end if;
   v_yon := v_guvenli or coalesce(v_ben->>'rol', '') = 'Yönetici';
 
-  if new.col = 'personel' and new.data ?| array['netMaasTL', 'isverenMaliyetTL'] then
+  -- maaş / telefon / doğum tarihi: para alanını okuyan yazdıysa personelOzel'e taşınır, okumayan yazdıysa yok sayılır
+  if new.col = 'personel' and new.data ?| public.ozerp_personel_ozel() then
     if v_guvenli or coalesce((v_ben->'alanlar') ? 'para', false) then
-      v_ucret := jsonb_strip_nulls(jsonb_build_object('netMaasTL', new.data->'netMaasTL', 'isverenMaliyetTL', new.data->'isverenMaliyetTL'));
-      insert into public.docs (col, id, data) values ('personelUcret', new.id, v_ucret)
+      select jsonb_object_agg(e.key, e.value) into v_ozel from jsonb_each(new.data) e where e.key = any (public.ozerp_personel_ozel());
+      insert into public.docs (col, id, data) values ('personelOzel', new.id, v_ozel)
         on conflict (col, id) do update set data = public.docs.data || excluded.data;
     end if;
-    new.data := new.data - 'netMaasTL' - 'isverenMaliyetTL';
+    new.data := new.data - public.ozerp_personel_ozel();
   end if;
 
   if new.col = 'kullanicilar' then
@@ -243,10 +256,10 @@ create or replace function public.ozerp_sil_tetik()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if old.col = 'personel' then
-    -- maaşı gören silerse maaş da silinir (Silinenler'deki kopyası maaşı içerir, geri yüklenince döner);
-    -- görmeyen silerse maaş belgesi durur: kopyada maaş yok, kayıt geri yüklenince maaşı yine bağlanır
+    -- maaşı gören silerse özel bilgiler de silinir (Silinenler'deki kopyası onları içerir, geri yüklenince döner);
+    -- görmeyen silerse personelOzel durur: kopyada yok, kayıt geri yüklenince yine bağlanır
     if coalesce(auth.jwt() ->> 'role', '') <> 'authenticated' or coalesce((public.ozerp_ben()->'alanlar') ? 'para', false) then
-      delete from public.docs where col = 'personelUcret' and id = old.id;
+      delete from public.docs where col = 'personelOzel' and id = old.id;
     end if;
   elsif old.col = 'kullanicilar' and coalesce(auth.jwt() ->> 'role', '') = 'authenticated'
      and coalesce(nullif(old.data->>'rol', ''), 'Yönetici') = 'Yönetici' and coalesce(old.data->>'eposta', '') <> ''
@@ -323,13 +336,13 @@ begin
 end $$;
 
 -- 6) Mevcut veriyi yeni düzene taşı ---------------------------------------------------------------------------
--- 6a) Maaşlar personelUcret'e
+-- 6a) Maaş, telefon, doğum tarihi personelOzel'e
 insert into public.docs (col, id, data)
-select 'personelUcret', d.id, jsonb_strip_nulls(jsonb_build_object('netMaasTL', d.data->'netMaasTL', 'isverenMaliyetTL', d.data->'isverenMaliyetTL'))
-  from public.docs d where d.col = 'personel' and d.data ?| array['netMaasTL', 'isverenMaliyetTL']
+select 'personelOzel', d.id, (select jsonb_object_agg(e.key, e.value) from jsonb_each(d.data) e where e.key = any (public.ozerp_personel_ozel()))
+  from public.docs d where d.col = 'personel' and d.data ?| public.ozerp_personel_ozel()
 on conflict (col, id) do update set data = public.docs.data || excluded.data;
-update public.docs set data = data - 'netMaasTL' - 'isverenMaliyetTL'
- where col = 'personel' and data ?| array['netMaasTL', 'isverenMaliyetTL'];
+update public.docs set data = data - public.ozerp_personel_ozel()
+ where col = 'personel' and data ?| public.ozerp_personel_ozel();
 
 -- 6b) Kullanıcılar: parola izleri silinir, e-posta küçük harfe
 update public.docs
@@ -349,7 +362,7 @@ begin
      where d.col = 'islemGecmisi' and coalesce(d.data->>'alan', '') not in ('genel', 'satis', 'para', 'yonetici')
   loop
     if r.satir->>'koleksiyon' = 'personel' then
-      v_alan := case when coalesce(r.satir->>'ayrinti', '') ~ '(netMaasTL|isverenMaliyetTL)' then 'para' else 'genel' end;
+      v_alan := case when coalesce(r.satir->>'ayrinti', '') ~ ('(' || array_to_string(public.ozerp_personel_ozel(), '|') || ')') then 'para' else 'genel' end;
     elsif r.satir->>'koleksiyon' = 'tanimKayitlari' then
       select d.data->>'tur' into v_tur from public.docs d where d.col = 'tanimKayitlari' and d.id = r.satir->>'kayitId';
       if v_tur is null then
@@ -413,6 +426,7 @@ revoke all on function public.doc_merge(text, text, jsonb) from public, anon;
 grant execute on function public.ozerp_ben() to authenticated, service_role;
 grant execute on function public.ozerp_alanlar() to authenticated, service_role;
 grant execute on function public.ozerp_alan(text, jsonb) to authenticated, service_role;
+grant execute on function public.ozerp_personel_ozel() to authenticated, service_role;
 grant execute on function public.ozerp_yazabilir(text, text, jsonb, text, jsonb) to authenticated, service_role;
 grant execute on function public.ozerp_gecmis_ekle(jsonb, jsonb, text) to authenticated, service_role;
 grant execute on function public.doc_merge(text, text, jsonb) to authenticated, service_role;
