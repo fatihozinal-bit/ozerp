@@ -9,7 +9,7 @@ module.exports = {
     var t = function(s){ var e = c.querySelector(s); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; };
     return [t('.label'), t('.value'), t('.sub')]; })`,
   'ozet.gider': `ozetGiderGruplari()`,
-  // r460: dönem şeridi ekranda göründüğü gibi ([dönem, yazı]), her dönemin çalışma günü (plan iş günü, geçen, çalışılan, kayıtsız iş günü,
+  // r461: dönem şeridi ekranda göründüğü gibi ([dönem, yazı]), her dönemin çalışma günü (plan iş günü, geçen, çalışılan, kayıtsız iş günü,
   // hafta sonu / tatilde çalışılan, bugün dahil kalan) ve bu ayın gün gün adedi ve ₺ karşılığı (pencerede gösterilen)
   'ozet.serit': `(function(){
     var hucre = Array.from(document.querySelectorAll('#ozetDonemSeritIc .os-h')).map(function(h){ return [h.dataset.ozetdetay, h.innerText.replace(/\\s+/g, ' ').trim()]; });
