@@ -28,6 +28,28 @@ node test/calistir.js
 - Bir hesabı **bilerek** değiştirdiyseniz `node test/calistir.js --guncelle` beklenen değerleri yeniden yazar. Kaydetmeden önce
   `git diff test/beklenen.json` ile neyin değiştiğine bakın. Fark beklediğiniz gibi değilse hata vardır.
 
+## Sunucu yetkisi testleri (`yetki/`)
+
+`supabase/yetki.sql` (rol yetkilerinin veritabanında uygulanması, bkz. `supabase/README.md`) için üç test vardır.
+İlk ikisi bir PostgreSQL'e bağlanır ve orada `ozerp_yetki_test` / `ozerp_yetki_uu` veritabanlarını silip yeniden açar.
+Supabase'in rolleri ve `auth.jwt()` için `yetki/supabase-taklit.sql` yüklenir.
+
+```bash
+PGHOST=localhost PGUSER=postgres node test/yetki/sql.js        # kurallar: her rol neyi okur, neyi yazar; veri taşıma; geri alma
+PGHOST=localhost PGUSER=postgres node test/yetki/uctan-uca.js  # program tarayıcıda Supabase moduyla, rollerle
+node test/yetki/sayfa.js                                       # her sayfa süzülmüş veriyle aynı mı (PostgreSQL gerekmez)
+```
+
+- **`sql.js`**: betik iki kez kurulur, eski veri taşınır (maaşlar, parola izleri, işlem geçmişi), her rolün gördüğü belgeler
+  `yetki/alan.js`'deki JavaScript eşiyle karşılaştırılır, yazma kuralları ve geri alma denenir.
+- **`uctan-uca.js`**: Supabase'in REST, giriş ve canlı bildirim uçları küçük bir taklitle yanıtlanır, arkasında gerçek PostgreSQL vardır.
+  Önce betik kurulmadan, sonra kurulup Operatör, Muhasebe, Kalite ve Yönetici olarak açılır. Denenenler: maaş ve gider operatöre gelmez,
+  geçmiş satırını sunucu yazar, reddedilen yazma hata olarak döner, e-postası olmayan kişi "tanımlı değil" ekranını görür.
+- **`sayfa.js`**: her sayfa için yalnız o sayfayı gören bir rol, tam veriyle ve sunucunun ona göndereceği veriyle açılır, sayfa yazısı
+  karşılaştırılır. Yeni bir sayfa para bilgisi gösteriyorsa burada fark çıkar.
+
+GitHub'da üçü de Actions › Test içindeki `yetki` işinde çalışır.
+
 ## Örnek veri (`ornek-veri.js`)
 
 3 makine, 9 personel, 4 müşteri, 2 tedarikçi, 3 mamul ve 3 hammadde. Kasım 2025'ten bugüne günlük üretim, haftalık sevk ve fatura,
