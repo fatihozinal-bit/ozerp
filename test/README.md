@@ -44,7 +44,8 @@ node test/yetki/sayfa.js                                       # her sayfa süz�
   `yetki/alan.js`'deki JavaScript eşiyle karşılaştırılır, yazma kuralları ve geri alma denenir.
 - **`uctan-uca.js`**: Supabase'in REST, giriş ve canlı bildirim uçları küçük bir taklitle yanıtlanır, arkasında gerçek PostgreSQL vardır.
   Önce betik kurulmadan, sonra kurulup Operatör, Muhasebe, Kalite ve Yönetici olarak açılır. Denenenler: maaş, telefon, teklif ve gider operatöre gelmez,
-  geçmiş satırını sunucu yazar, reddedilen yazma hata olarak döner, e-postası olmayan kişi "tanımlı değil" ekranını görür.
+  geçmiş satırını sunucu yazar, reddedilen yazma hata olarak döner, e-postası olmayan kişi "tanımlı değil" ekranını görür,
+  kurulumdan önceki yedek geri yüklenince e-postalar korunur ve maaşlar yine ayrılır.
 - **`sayfa.js`**: her sayfa için yalnız o sayfayı gören bir rol, tam veriyle ve sunucunun ona göndereceği veriyle açılır, sayfa yazısı
   karşılaştırılır. Yeni bir sayfa para bilgisi gösteriyorsa burada fark çıkar. Örnek veriye teklif, iş emri, fiyat listesi, görüşme,
   personel telefonu ve ortakların ödediği vergi eklenir; Ortaklar hesabı (Hesap Defteri) Özet'te denenir.

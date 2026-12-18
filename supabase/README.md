@@ -52,6 +52,17 @@ herkes, programı atlayarak veritabanındaki bütün kayıtları (maaşlar, kasa
 - Rolü değişen kişinin açık sayfasında eski kayıtlar sayfayı yenileyene kadar durur. Sunucu yeni kurala hemen uyar.
 - Gece yedeği `service_role` anahtarıyla her şeyi okur. Bu anahtarı kimseyle paylaşmayın.
 
+## Yedek ve geri yükleme
+
+- **Gece yedeği** (gizli `ozerp-yedek` deposu, her gece 03:30) `service_role` anahtarıyla okur; yetki kurallarına takılmaz.
+  Maaş ve telefon yedekte `personelOzel` belgelerindedir.
+- **Geri yükleme** (Sistem › Veri & Yedek › *Taşıma dosyası yükle*) sunucu yetkisi açıkken yalnız Yönetici'ye açıktır.
+  Kurulumdan önceki bir yedek yüklenirse kullanıcıların bugünkü e-postaları korunur (yoksa kimse giremezdi);
+  yedekteki maaş ve telefon yine `personelOzel`'e ayrılır.
+- Kurulumdan önceki yedekteki **işlem geçmişi** yüklenince yalnız yöneticiye görünür. Herkese dağıtmak için yükledikten sonra
+  `yetki.sql`'i yeniden çalıştırın (zararsızdır, program onaydan önce bunu hatırlatır).
+- Yetki geri alındıysa (ya da program klasör modundaysa) gece yedeğindeki `personelOzel` belgeleri yüklerken personel kaydına katılır.
+
 ## Geri alma
 
 `yetki-geri-al.sql` dosyasını aynı yolla çalıştırın. Maaş, telefon ve doğum tarihi personel kaydına döner; program eski girişe (kullanıcı seçimi ve uygulama

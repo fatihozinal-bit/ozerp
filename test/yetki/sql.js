@@ -188,6 +188,9 @@ async function main(){
   await reddedilir('yon', "delete from docs where col = 'kullanicilar' and id = 'u-yon'", [], 'son e-postalı yönetici silinemez');
   // servis (gece yedeği / geri yükleme): her şeyi görür, maaş yine ayrılır
   dogrula(await olarak('servis', c => c.query('select count(*)::int n from docs')).then(r => r.rows[0].n > 1000), 'service_role her şeyi görmeli');
+  // gece yedeği (ozerp-yedek deposundaki yedek.py) bitince son yedek tarihini böyle yazar
+  await gecer('servis', "select public.doc_merge('config', 'genel', '{\"sonYedekTarihi\":\"2026-12-18\",\"sonYedekAlan\":\"GitHub gece yedeği\"}')", [], 'gece yedeği son yedek tarihini yazar');
+  dogrula((await tek("select data->>'sonYedekAlan' a from docs where col = 'config' and id = 'genel'")).a === 'GitHub gece yedeği', 'gece yedeğinin yazdığı tarih ayarlarda');
   await olarak('servis', c => c.query("insert into docs values ('personel', 'p2', '{\"ad\":\"Operatör 2\",\"netMaasTL\":41000}') on conflict (col, id) do update set data = excluded.data"));
   dogrula((await tek("select data->>'netMaasTL' m from docs where col = 'personelOzel' and id = 'p2'")).m === '41000', 'geri yüklemede maaş yine personelOzel\'e');
   await gecer('yon', "delete from docs where col = 'personel' and id = 'p2'", [], 'yönetici personel siler');

@@ -25773,13 +25773,31 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     await dosyaIndir('ozerp-tasima-'+todayISO()+'.json', JSON.stringify({ surum: TASIMA_SURUM, tarih: nowISO(), belgeler: belgeler }), 'application/json');
     byId('tasimaMsg').textContent = belgeler.length+' belge indirildi.';
   }
+  // r463: sunucu yetkisi açıkken (supabase/yetki.sql) kurulumdan önceki yedekte kullanıcıların e-postası yoktur: olduğu gibi yüklense
+  // kimse giremezdi, kullanıcının bugünkü e-postası korunur. Yetki kurulu değilse (ya da geri alındıysa) gece yedeğindeki
+  // personelOzel belgeleri (maaş, telefon) personel kaydına katılır.
+  function tasimaHazirla(belgeler){
+    if (sunucuYetki) return belgeler.map(function(b){
+      if (b.col !== 'kullanicilar' || kulEposta(b.data)) return b;
+      var ep = kulEposta((state.kullanicilar || []).find(function(k){ return k.id === b.id; }));
+      return ep ? { col: b.col, id: b.id, data: Object.assign({}, b.data, { eposta: ep }) } : b;
+    });
+    var ozel = {};
+    belgeler.forEach(function(b){ if (b.col === 'personelOzel') ozel[b.id] = b.data; });
+    return belgeler.filter(function(b){ return b.col !== 'personelOzel'; }).map(function(b){
+      return b.col === 'personel' && ozel[b.id] ? { col: b.col, id: b.id, data: Object.assign({}, b.data, ozel[b.id]) } : b;
+    });
+  }
   function tasimaYukle(dosya){
     var kaynak = hamDb || db; if (!kaynak){ toast('Veri bağlantısı yok.', true); return; }
+    if (sunucuYetki && aktifRol() !== 'Yönetici'){ byId('tasimaMsg').textContent = 'Sunucu yetkisi açıkken taşıma dosyasını yalnız Yönetici yükleyebilir.'; return; }
     dosya.text().then(function(metin){
       var v; try { v = JSON.parse(metin); } catch(e){ v = null; }
       if (!v || v.surum !== TASIMA_SURUM || !Array.isArray(v.belgeler)){ byId('tasimaMsg').textContent = 'Bu bir OZerp taşıma dosyası değil.'; return; }
-      var belgeler = v.belgeler.filter(function(b){ return b && b.col && b.id && b.data && typeof b.data === 'object'; });
-      confirmSil(belgeler.length+' belge bu veritabanına yüklenecek ('+String(v.tarih||'').slice(0,10)+' tarihli dosya). Aynı kimlikli kayıtların üzerine yazılır. Devam edilsin mi?', async function(){
+      var belgeler = tasimaHazirla(v.belgeler.filter(function(b){ return b && b.col && b.id && b.data && typeof b.data === 'object'; }));
+      var eskiGecmis = sunucuYetki && belgeler.some(function(b){ return b.col === 'islemGecmisi' && ['genel', 'satis', 'para'].indexOf(b.data.alan) < 0; });
+      confirmSil(belgeler.length+' belge bu veritabanına yüklenecek ('+String(v.tarih||'').slice(0,10)+' tarihli dosya). Aynı kimlikli kayıtların üzerine yazılır. Devam edilsin mi?'+
+        (eskiGecmis ? '\n\nDosyadaki eski işlem geçmişi yüklenince yalnız yöneticiye görünür. Herkese dağıtmak için yükledikten sonra supabase/yetki.sql betiğini yeniden çalıştırın.' : ''), async function(){
         byId('tasimaMsg').textContent = 'Yükleniyor…';
         try {
           if (kaynak.topluYaz) await kaynak.topluYaz(belgeler);

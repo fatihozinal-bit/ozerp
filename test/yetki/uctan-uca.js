@@ -372,6 +372,35 @@ async function main(){
   await uyu(1500);
   dogrula(istek < 60, 'reddedilen yazmalar döngüye girmez (' + istek + ' istek)');
 
+  console.log('9. Kurulumdan önceki yedeği geri yükleme');
+  // gece yedeği / taşıma dosyası: kullanıcılarda e-posta yok, maaş ve telefon personel kaydında, işlem geçmişi eski düzende
+  const eskiVeri = tohum();
+  const eskiDosya = { surum: 'OzERP-tasima-1', tarih: '2026-10-01T03:30:00+03:00', belgeler: Object.keys(eskiVeri).map(k => ({ col: k.slice(0, k.lastIndexOf('/')), id: k.slice(k.lastIndexOf('/') + 1), data: eskiVeri[k].data })) };
+  eskiDosya.belgeler.filter(b => b.col === 'kullanicilar').forEach(b => { delete b.data.eposta; });
+  eskiDosya.belgeler.push({ col: 'uretim', id: 'uu-yedek-son', data: { tarih: '2026-10-01', adet: 1 } }); // son paket yazıldı mı
+  const yon2 = await ac('yon');
+  await hazir(yon2);
+  await hesapla(yon2, "gitSekme('veri')");
+  await yon2.p.waitForSelector('#tasimaDosya', { state: 'attached', timeout: 10000 });
+  await yon2.p.setInputFiles('#tasimaDosya', { name: 'ozerp-tasima-2026-10-01.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(eskiDosya)) });
+  await yon2.p.waitForSelector('#confirmOverlay.open', { timeout: 10000 });
+  dogrula(/yetki\.sql/.test(await yon2.p.textContent('#confirmMsg')), 'onay: eski işlem geçmişi için betiğin yeniden çalıştırılması söylenir');
+  await yon2.p.click('#confirmOnayla');
+  const kul = async id => (await tek("select data from docs where col = 'kullanicilar' and id = $1", [id])).data;
+  dogrula(await bekle(async () => (await kul('u-pla')).eposta === 'pla@ornek.test' && !('parolaHash' in await kul('u-ope')), 20000), 'yedek yüklendi, e-postalar korundu, parola izi gelmedi');
+  dogrula((await kul('u-yon')).eposta === 'yon@ornek.test' && (await kul('u-kal')).eposta === 'kalite2@ornek.test', 'yöneticinin ve sonradan değişen e-posta korunur');
+  // dosyadaki her belge yazılana kadar (500'lük paketler)
+  dogrula(await bekle(async () => (await tek("select count(*)::int n from docs where col = 'uretim' and id = 'uu-yedek-son'")).n === 1, 20000), 'dosyanın tamamı yüklendi');
+  const yp1 = (await tek("select data from docs where col = 'personel' and id = 'p1'")).data;
+  const yoz1 = (await tek("select data from docs where col = 'personelOzel' and id = 'p1'")).data;
+  dogrula(!('netMaasTL' in yp1) && !('telefon' in yp1) && yoz1.netMaasTL === eskiVeri['personel/p1'].data.netMaasTL && yoz1.telefon === '0555 000 00 01',
+    'yedekteki maaş ve telefon yine personelOzel\'e ayrılır: ' + JSON.stringify(yoz1));
+  await yon2.p.waitForFunction(() => window.__ozerp && window.__ozerp.state().config && window.__ozerp.state().kullanicilar.length && window.__ozerp.hesapla("sunucuYetki && sunucuYetki.rol === 'Yönetici'"), null, { timeout: 30000 });
+  dogrula(true, 'yüklemeden sonra sayfa yenilendi, yönetici yine tanındı');
+  const sat2 = await ac('pla');
+  await hazir(sat2);
+  dogrula(await hesapla(sat2, "sunucuYetki && sunucuYetki.rol === 'Planlama'"), 'yüklemeden sonra öbür kullanıcılar da girer');
+
   for (const s of sayfalar) s.hatalar.forEach(h => dogrula(false, s.kim + ' sayfa hatası: ' + h));
   await tarayici.close();
   sunucu.close();
