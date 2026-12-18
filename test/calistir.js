@@ -125,6 +125,67 @@ async function kasaGrafik(p){
   return { l, n: hl.length };
 }
 
+// r460: hesaplanan rakamlar tıklanınca nereden geldiği ve nasıl hesaplandığı açılır (data-kaynak → kaynakSayfa). Her sayfadaki ve
+// Özet ayrıntı pencerelerindeki anahtarlar ve onların sayfalarındaki iç anahtarlar açılır: sayfa çıkmalı, hata olmamalı. Tek rakamlı
+// öğede (hücre, kart değeri) o rakam sayfanın formül satırında geçmeli (±1: formülde yuvarlanmış olabilir). Ayrıca gerçek tıklama:
+// Özet › Gider kartının Maaş satırı → kayıt satırı → geri.
+async function kaynakTara(p, sekmeler){
+  const hatalar = [], anah = {}, tek = [];
+  const topla = () => p.evaluate(kok => {
+    const sayilar = s => (String(s).match(/\d[\d.]*(,\d+)?/g) || []);
+    return Array.from(document.querySelectorAll(kok)).map(el => { const l = sayilar(el.textContent); return [el.dataset.kaynak || el.dataset.ozdetayac, l.length === 1 ? l[0] : null]; });
+  }, '.panel.active [data-kaynak], #ozetCards [data-kaynak]');
+  for (const sekme of sekmeler){
+    await p.evaluate(t => { const b = document.querySelector('.navbtn[data-tab="' + t + '"]'); if (b) b.click(); }, sekme);
+    await p.waitForTimeout(150);
+    (await topla()).forEach(([k, n]) => { if (k.indexOf('k:') !== 0) return; (anah[k] = anah[k] || []).push(sekme); if (n) tek.push([k, n, sekme]); });
+  }
+  await p.evaluate(() => document.querySelector('.navbtn[data-tab="ozet"]').click()); await p.waitForTimeout(200);
+  const kartlar = await p.$$eval('#ozetCards [data-ozetdetay]', l => l.map(e => e.dataset.ozetdetay).filter(k => k !== 'faturalar'));
+  for (const k of kartlar){
+    await p.evaluate(k => window.__ozerp.hesapla('ozetDetay(' + JSON.stringify(k) + '), 0'), k); await p.waitForTimeout(80);
+    const l = await p.evaluate(() => document.querySelector('#formOverlay.open') ? Array.from(document.querySelectorAll('#formFields [data-ozdetayac^="k:"], #formFields [data-kaynak]')).map(e => e.dataset.ozdetayac || e.dataset.kaynak) : []);
+    l.forEach(x => { (anah[x] = anah[x] || []).push('Özet › ' + k); });
+    await p.evaluate(() => { const b = document.getElementById('formIptal'); if (document.querySelector('#formOverlay.open') && b) b.click(); });
+  }
+  const ilk = Object.keys(anah).filter(k => k.indexOf('k:') === 0);
+  const r = await p.evaluate(([ilk, tek]) => {
+    const H = e => window.__ozerp.hesapla(e), sayi = s => Number(String(s).replace(/\./g, '').replace(',', '.'));
+    const kuyruk = ilk.slice(), gor = {}, kotu = [], sayfa = {}; ilk.forEach(k => { gor[k] = 1; });
+    while (kuyruk.length && Object.keys(sayfa).length < 800){
+      const k = kuyruk.shift(); let x = null;
+      try { x = H('kaynakSayfa(' + JSON.stringify(k) + ')'); } catch (e){ kotu.push(k + ': ' + e.message); continue; }
+      if (!x || !x.t || !x.h){ kotu.push(k + ': sayfa çıkmadı'); continue; }
+      sayfa[k] = (x.h.match(/class="oz-formul">([\s\S]*?)<\/div>/) || ['', ''])[1].replace(/<[^>]+>/g, ' ');
+      const re = /data-(?:ozdetayac|kaynak)="(k:[^"]+)"/g; let m;
+      while ((m = re.exec(x.h))){ const kk = m[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); if (!gor[kk]){ gor[kk] = 1; kuyruk.push(kk); } }
+    }
+    const uyumsuz = tek.filter(([k, n]) => sayfa[k] != null && !(sayfa[k].match(/\d[\d.]*(,\d+)?/g) || []).some(x => Math.abs(sayi(x) - sayi(n)) <= 1))
+      .map(([k, n, t]) => t + ': ' + n + ' → ' + k + ' sayfasının formülünde yok (' + sayfa[k].replace(/\s+/g, ' ').trim().slice(0, 90) + ')');
+    return { n: Object.keys(sayfa).length, kotu: kotu, uyumsuz: uyumsuz, log: H('errorLog.slice()') };
+  }, [ilk, tek]);
+  r.kotu.forEach(x => hatalar.push('kaynak ' + x + ' ← ' + ((anah[x.split(':').slice(0, 3).join(':')] || ['iç sayfa']).slice(0, 2).join(', '))));
+  r.uyumsuz.slice(0, 20).forEach(x => hatalar.push(x));
+  if (r.log.length) hatalar.push('kaynak sayfalarında ekrandaki hata kaydı: ' + r.log.join(' | '));
+  // tıklama (olay sayfanın içinde üretilir: giriş ekranı açıkken de çalışır): Özet › Gider › Maaş → satır → geri
+  const tikla = sec => p.evaluate(sec => { const el = document.querySelector(sec); if (el) el.click(); return !!el; }, sec);
+  const baslik = () => p.evaluate(() => document.querySelector('#formOverlay.open') ? document.getElementById('formTitle').textContent : '');
+  await p.evaluate(() => document.querySelector('.navbtn[data-tab="ozet"]').click()); await p.waitForTimeout(200);
+  if (await p.$('#ozetCards [data-kaynak^="k:gidergrup:maas"]')){
+    await tikla('#ozetCards [data-kaynak^="k:gidergrup:maas"]'); await p.waitForTimeout(250);
+    const b1 = await baslik();
+    if (!/gider › Maaş/.test(b1)) hatalar.push('Özet › Gider › Maaş satırı tıklanınca kaynak sayfası açılmadı (' + b1 + ')');
+    else if (await p.$('#formFields tr[data-ozdetayac^="k:"]')){
+      await tikla('#formFields tr[data-ozdetayac^="k:"] td:first-child'); await p.waitForTimeout(250);
+      const b2 = await baslik(), geri = await p.$('#formFields [data-ozgeri]');
+      if (!b2 || b2 === b1 || !geri) hatalar.push('kaynak sayfasında satıra tıklayınca alt sayfa ve "← geri" açılmadı (' + b2 + ')');
+      else { await tikla('#formFields [data-ozgeri]'); await p.waitForTimeout(250); const b3 = await baslik(); if (b3 !== b1) hatalar.push('"← geri" önceki kaynak sayfasına dönmedi (' + b3 + ')'); }
+    }
+    await p.evaluate(() => { const b = document.getElementById('formIptal'); if (document.querySelector('#formOverlay.open') && b) b.click(); });
+  } else hatalar.push('Özet › Gider kartında Maaş satırı tıklanır (data-kaynak) değil');
+  return { hatalar, n: r.n, yer: ilk.length, tek: tek.length };
+}
+
 // Her sayfada belli başlı yerlere sağ tık: kayıt, tablo satırı, belge bağlantısı, sayfa başlığı, bölüm başlığı, Özet kartı, menüdeki sayfa
 async function sagTikTara(p, sekmeler){
   const hatalar = [], YERLER = ['tr.tg-satir', '.recordrow[data-rid]', 'tbody tr', '[data-git]', '.pagehead h1', '.block-head h3', '.card'];
@@ -225,6 +286,12 @@ async function sagTikTara(p, sekmeler){
     if (kayit4.length) l4.push('ekrandaki hata kaydı: ' + kayit4.join(' | '));
     console.log((l4.length ? '✗' : '✓') + ' kasa & banka grafiği: toplam ve ' + kg.n + ' hesabın bakiyesi' + (l4.length ? ', ' + l4.length + ' hata:\n  ' + l4.join('\n  ') : ' tutuyor, üzerine gelme ve güne tıklama çalışıyor'));
     if (l4.length) sonuc = 1;
+
+    // 5) r460: hesaplanan rakamların kaynak sayfaları
+    const ky = await kaynakTara(p, sekmeler);
+    const l5 = ky.hatalar.concat(hatalar.splice(0));
+    console.log((l5.length ? '✗' : '✓') + ' kaynak sayfaları: ' + ky.yer + ' tıklanır rakamdan ' + ky.n + ' sayfa açıldı, ' + ky.tek + ' rakam sayfasıyla karşılaştırıldı' + (l5.length ? ', ' + l5.length + ' hata:\n  ' + l5.join('\n  ') : ', hepsi tutuyor; tıklama ve geri çalışıyor'));
+    if (l5.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;
