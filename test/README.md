@@ -1,7 +1,7 @@
 # OzERP otomatik testleri
 
 Program, gerçek veriye hiç dokunmadan örnek bir fason atölyenin 13 aylık kayıtlarıyla açılır. Saat 08.12.2026 10:00'da (İstanbul) sabittir.
-Test beş şeye bakar:
+Test altı şeye bakar:
 
 1. **Hesaplar değişti mi?** `olcumler.js`'deki her ölçüm (Özet kartları, dönem şeridi ve çalışma günü, ay sonu tahmini, kasa, KDV, vergi borçları, gelir tablosu,
    açık alacaklar, stok, kredi…) program içinde hesaplanır ve `beklenen.json` ile karşılaştırılır.
@@ -14,6 +14,9 @@ Test beş şeye bakar:
 5. **Rakamın "nereden geldi, nasıl hesaplandı" sayfası tutuyor mu?** Her sekmede ve Özet kartlarının ayrıntılarında tıklanabilen rakamlar toplanır,
    her birinin kaynak sayfası (ve o sayfadan açılan alt sayfalar) açılır. Sayfa açılmazsa ya da ekrandaki rakam sayfanın formülünde yoksa
    (±1 ₺ farkla) test başarısız olur. Özet › Gider › Maaş › bir satır › Geri tıklamasının çalıştığına da bakılır.
+6. **Akıcı arayüz çalışıyor mu? (r462)** Test sunucusunda ilk yönetici hesabı açılıp giriş yapılır. Açılan sayfalar üst çubuktaki şeritte sekme olmalı.
+   Şeritten ve Geri ile dönülen sayfa kaldığı yerden, menüden açılan sayfa en baştan açılmalı. Konum yolu ("Hareketler › Faturalar") doğru olmalı.
+   Masaüstünde üst çubuk kaydırınca menünün altında kalmalı. Alt+1, Alt+W, ? penceresi, şeritte sağ tık ve Görünüm › Rahat da denenir.
 
 GitHub'da her push'ta ve pull request'te kendiliğinden çalışır (Actions › Test). Başarısız olursa her sekmenin ekran görüntüsü indirilebilir.
 

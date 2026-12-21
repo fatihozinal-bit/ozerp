@@ -212,6 +212,70 @@ async function sagTikTara(p, sekmeler){
   return { hatalar, sayi };
 }
 
+// r462: akıcı arayüz katmanı (giriş yapılınca çalışır): açık sayfalar şeridi, kaydırma hafızası (şerit ve Geri), menüden açılan sayfa
+// başından, konum yolu, sabit üst çubuk, Alt+1 / Alt+W, ? penceresi, şeritte sağ tık. Test sunucusunda ilk yönetici hesabı açılarak girilir.
+async function akiciArayuz(p){
+  const l = [];
+  const git = t => p.evaluate(t => document.querySelector('.navbtn[data-tab="' + t + '"]').click(), t);
+  const aktif = () => p.evaluate(() => document.querySelector('.navbtn.active[data-tab]').dataset.tab);
+  const sy = () => p.evaluate(() => Math.round(scrollY));
+  if (await p.evaluate(() => document.getElementById('userGateOverlay').classList.contains('open'))){
+    await p.fill('#ilkAd', 'Test Yönetici'); await p.fill('#ilkParola', 'test1234'); await p.fill('#ilkParola2', 'test1234');
+    await p.click('#ilkOlusturBtn'); await p.waitForTimeout(800);
+  }
+  if (await p.evaluate(() => document.getElementById('userGateOverlay').classList.contains('open'))) return ['giriş yapılamadı (ilk yönetici hesabı)'];
+  await p.evaluate(() => localStorage.removeItem('ozerp_acik_sayfalar_v1'));
+  await git('ozet'); await p.waitForTimeout(150);
+  await git('stok'); await p.waitForTimeout(150);
+  await git('tanimlar'); await p.waitForTimeout(250);
+  const seritte = await p.evaluate(() => Array.from(document.querySelectorAll('#acikSayfalar [data-assekme]')).map(e => e.dataset.assekme));
+  if (['ozet', 'stok', 'tanimlar'].some(t => !seritte.includes(t))) l.push('şerit: açılan sayfalar sekme olmalı (' + JSON.stringify(seritte) + ')');
+  const yol = await p.evaluate(() => { const e = document.querySelector('#panel-tanimlar > #sayfaYolu'); return e && !e.hidden ? e.textContent : null; });
+  if (yol !== 'Parametreler') l.push('konum yolu: Tanımlar\'da "Parametreler" yazmalı (' + JSON.stringify(yol) + ')');
+  await git('faturalar'); await p.waitForTimeout(150);
+  const yol2 = await p.evaluate(() => { const e = document.getElementById('sayfaYolu'); return e && !e.hidden && e.parentNode.id === 'panel-faturalar' ? e.textContent : null; });
+  if (yol2 !== 'Hareketler›Faturalar') l.push('konum yolu: Satış Faturaları\'nda "Hareketler › Faturalar" yazmalı (' + JSON.stringify(yol2) + ')');
+  await git('tanimlar'); await p.waitForTimeout(200);
+  await p.evaluate(() => window.scrollTo(0, 1200)); await p.waitForTimeout(250);
+  const y0 = await sy();
+  if (y0 < 600) l.push('Tanımlar kaydırılamadı (' + y0 + ')');
+  // sabit üst çubuk: kaydırınca menünün hemen altında
+  const ust = await p.evaluate(() => { const tb = document.querySelector('main > .topbar'), sb = document.querySelector('.sidebar'); return { tb: Math.round(tb.getBoundingClientRect().top), sb: Math.round(sb.getBoundingClientRect().bottom) }; });
+  if (Math.abs(ust.tb - ust.sb) > 2) l.push('üst çubuk kaydırınca menünün altında sabit kalmalı (' + JSON.stringify(ust) + ')');
+  await p.click('#acikSayfalar [data-assekme="stok"]'); await p.waitForTimeout(300);
+  if (await aktif() !== 'stok' || await sy() !== 0) l.push('şeritten Stok açılmalı, sayfa başından (' + await aktif() + ', ' + await sy() + ')');
+  await p.click('#acikSayfalar [data-assekme="tanimlar"]'); await p.waitForTimeout(350);
+  const y1 = await sy();
+  if (await aktif() !== 'tanimlar' || Math.abs(y1 - y0) > 3) l.push('şeritten dönülen sayfa kaldığı yerden açılmalı (' + y0 + ' → ' + y1 + ')');
+  await git('musteriler'); await p.waitForTimeout(200);
+  await p.goBack(); await p.waitForTimeout(450);
+  const y2 = await sy();
+  if (await aktif() !== 'tanimlar' || Math.abs(y2 - y0) > 3) l.push('Geri ile dönülen sayfa kaldığı yerden açılmalı (' + await aktif() + ', ' + y0 + ' → ' + y2 + ')');
+  await git('stok'); await p.waitForTimeout(150); await git('tanimlar'); await p.waitForTimeout(250);
+  if (await sy() !== 0) l.push('menüden açılan sayfa başından açılmalı (' + await sy() + ')');
+  await p.keyboard.press('Alt+Digit1'); await p.waitForTimeout(250);
+  if (await aktif() !== 'ozet') l.push('Alt+1 şeritteki ilk sayfayı (Özet) açmalı (' + await aktif() + ')');
+  await git('stok'); await p.waitForTimeout(200);
+  await p.keyboard.press('Alt+KeyW'); await p.waitForTimeout(250);
+  const kapandi = await p.evaluate(() => !document.querySelector('#acikSayfalar [data-assekme="stok"]') && document.querySelector('.navbtn.active[data-tab]').dataset.tab !== 'stok');
+  if (!kapandi) l.push('Alt+W bulunulan sayfayı şeritten kapatıp yandakini açmalı');
+  await p.keyboard.press('Shift+Slash'); await p.waitForTimeout(200);
+  if (!await p.evaluate(() => !!document.querySelector('.ks-overlay.open'))) l.push('? klavye kısayolları penceresini açmalı');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  if (await p.evaluate(() => !!document.querySelector('.ks-overlay.open'))) l.push('Esc kısayol penceresini kapatmalı');
+  const m = await sagTikla(p, '#acikSayfalar .as-sekme');
+  if (!m || m[0] !== '↗ Aç' || !m.some(x => /Kapat/.test(x))) l.push('şeritteki sekmeye sağ tık: "Aç" ve "Kapat" olmalı (' + JSON.stringify(m) + ')');
+  await menuKapat(p);
+  await p.click('#gorunumBtn'); await p.waitForTimeout(150);
+  await p.click('[data-gpyogun="rahat"]'); await p.waitForTimeout(150);
+  if (!await p.evaluate(() => document.body.classList.contains('yogun-rahat'))) l.push('Görünüm › Rahat seçilince yoğunluk değişmeli');
+  await p.click('[data-gpyogun="siki"]'); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  if (await p.evaluate(() => !document.getElementById('gorunumPop').hidden)) l.push('Esc Görünüm penceresini kapatmalı');
+  const kayit = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+  if (kayit.length) l.push('ekrandaki hata kaydı: ' + kayit.join(' | '));
+  return l;
+}
+
 (async () => {
   const s = await baslat(ornekVeri(), 0);
   const tarayici = await chromium.launch();
@@ -292,6 +356,11 @@ async function sagTikTara(p, sekmeler){
     const l5 = ky.hatalar.concat(hatalar.splice(0));
     console.log((l5.length ? '✗' : '✓') + ' kaynak sayfaları: ' + ky.yer + ' tıklanır rakamdan ' + ky.n + ' sayfa açıldı, ' + ky.tek + ' rakam sayfasıyla karşılaştırıldı' + (l5.length ? ', ' + l5.length + ' hata:\n  ' + l5.join('\n  ') : ', hepsi tutuyor; tıklama ve geri çalışıyor'));
     if (l5.length) sonuc = 1;
+
+    // 6) r462: akıcı arayüz (en sonda: test sunucusunda ilk yönetici hesabını açıp giriş yapar)
+    const l6 = (await akiciArayuz(p)).concat(hatalar.splice(0));
+    console.log((l6.length ? '✗' : '✓') + ' akıcı arayüz: açık sayfalar şeridi, kaydırma hafızası, konum yolu, sabit üst çubuk, kısayollar' + (l6.length ? ', ' + l6.length + ' hata:\n  ' + l6.join('\n  ') : ' çalışıyor'));
+    if (l6.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;
