@@ -1,6 +1,6 @@
 # CNC canlı izleme (r465)
 
-Üretim › Atölye › **CNC Canlı İzleme** sayfası: hangi makine çalışıyor, hangisi ne kadardır duruyor, kaç parça saydı, alarmı ne.
+Hareketler › Üretim › **CNC Canlı İzleme** sayfası: hangi makine çalışıyor, hangisi ne kadardır duruyor, kaç parça saydı, alarmı ne.
 
 ## Bugünkü durum
 
