@@ -1,7 +1,7 @@
 # OzERP otomatik testleri
 
 Program, gerçek veriye hiç dokunmadan örnek bir fason atölyenin 13 aylık kayıtlarıyla açılır. Saat 08.12.2026 10:00'da (İstanbul) sabittir.
-Test altı şeye bakar:
+Test beş şeye bakar:
 
 1. **Hesaplar değişti mi?** `olcumler.js`'deki her ölçüm (Özet kartları, dönem şeridi ve çalışma günü, ay sonu tahmini, kasa, KDV, vergi borçları, gelir tablosu,
    açık alacaklar, stok, kredi…) program içinde hesaplanır ve `beklenen.json` ile karşılaştırılır.
@@ -14,9 +14,6 @@ Test altı şeye bakar:
 5. **Rakamın "nereden geldi, nasıl hesaplandı" sayfası tutuyor mu?** Her sekmede ve Özet kartlarının ayrıntılarında tıklanabilen rakamlar toplanır,
    her birinin kaynak sayfası (ve o sayfadan açılan alt sayfalar) açılır. Sayfa açılmazsa ya da ekrandaki rakam sayfanın formülünde yoksa
    (±1 ₺ farkla) test başarısız olur. Özet › Gider › Maaş › bir satır › Geri tıklamasının çalıştığına da bakılır.
-6. **Akıcı arayüz çalışıyor mu? (r462)** Test sunucusunda ilk yönetici hesabı açılıp giriş yapılır. Açılan sayfalar üst çubuktaki şeritte sekme olmalı.
-   Şeritten ve Geri ile dönülen sayfa kaldığı yerden, menüden açılan sayfa en baştan açılmalı. Konum yolu ("Hareketler › Faturalar") doğru olmalı.
-   Masaüstünde üst çubuk kaydırınca menünün altında kalmalı. Alt+1, Alt+W, ? penceresi, şeritte sağ tık ve Görünüm › Rahat da denenir.
 
 GitHub'da her push'ta ve pull request'te kendiliğinden çalışır (Actions › Test). Başarısız olursa her sekmenin ekran görüntüsü indirilebilir.
 
@@ -30,30 +27,6 @@ node test/calistir.js
 - `node test/sunucu.js` komutu programı örnek veriyle http://localhost:8095/ adresinde açar (elle bakmak için). Ekranın üstünde TEST ORTAMI yazar.
 - Bir hesabı **bilerek** değiştirdiyseniz `node test/calistir.js --guncelle` beklenen değerleri yeniden yazar. Kaydetmeden önce
   `git diff test/beklenen.json` ile neyin değiştiğine bakın. Fark beklediğiniz gibi değilse hata vardır.
-
-## Sunucu yetkisi testleri (`yetki/`)
-
-`supabase/yetki.sql` (rol yetkilerinin veritabanında uygulanması, bkz. `supabase/README.md`) için üç test vardır.
-İlk ikisi bir PostgreSQL'e bağlanır ve orada `ozerp_yetki_test` / `ozerp_yetki_uu` veritabanlarını silip yeniden açar.
-Supabase'in rolleri ve `auth.jwt()` için `yetki/supabase-taklit.sql` yüklenir.
-
-```bash
-PGHOST=localhost PGUSER=postgres node test/yetki/sql.js        # kurallar: her rol neyi okur, neyi yazar; veri taşıma; geri alma
-PGHOST=localhost PGUSER=postgres node test/yetki/uctan-uca.js  # program tarayıcıda Supabase moduyla, rollerle
-node test/yetki/sayfa.js                                       # her sayfa süzülmüş veriyle aynı mı (PostgreSQL gerekmez)
-```
-
-- **`sql.js`**: betik iki kez kurulur, eski veri taşınır (maaş / telefon, parola izleri, işlem geçmişi), her rolün gördüğü belgeler
-  `yetki/alan.js`'deki JavaScript eşiyle karşılaştırılır, yazma kuralları ve geri alma denenir.
-- **`uctan-uca.js`**: Supabase'in REST, giriş ve canlı bildirim uçları küçük bir taklitle yanıtlanır, arkasında gerçek PostgreSQL vardır.
-  Önce betik kurulmadan, sonra kurulup Operatör, Muhasebe, Kalite ve Yönetici olarak açılır. Denenenler: maaş, telefon, teklif ve gider operatöre gelmez,
-  geçmiş satırını sunucu yazar, reddedilen yazma hata olarak döner, e-postası olmayan kişi "tanımlı değil" ekranını görür,
-  kurulumdan önceki yedek geri yüklenince e-postalar korunur ve maaşlar yine ayrılır.
-- **`sayfa.js`**: her sayfa için yalnız o sayfayı gören bir rol, tam veriyle ve sunucunun ona göndereceği veriyle açılır, sayfa yazısı
-  karşılaştırılır. Yeni bir sayfa para bilgisi gösteriyorsa burada fark çıkar. Örnek veriye teklif, iş emri, fiyat listesi, görüşme,
-  personel telefonu ve ortakların ödediği vergi eklenir; Ortaklar hesabı (Hesap Defteri) Özet'te denenir.
-
-GitHub'da üçü de Actions › Test içindeki `yetki` işinde çalışır.
 
 ## Örnek veri (`ornek-veri.js`)
 
