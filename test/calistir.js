@@ -12,6 +12,7 @@ const { chromium } = require('playwright');
 const { baslat } = require('./sunucu');
 const { ornekVeri } = require('./ornek-veri');
 const OLCUMLER = require('./olcumler');
+const cam = require('./cam');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
 const SAAT = '2026-12-08T10:00:00+03:00';
@@ -292,6 +293,14 @@ async function sagTikTara(p, sekmeler){
     const l5 = ky.hatalar.concat(hatalar.splice(0));
     console.log((l5.length ? '✗' : '✓') + ' kaynak sayfaları: ' + ky.yer + ' tıklanır rakamdan ' + ky.n + ' sayfa açıldı, ' + ky.tek + ' rakam sayfasıyla karşılaştırıldı' + (l5.length ? ', ' + l5.length + ' hata:\n  ' + l5.join('\n  ') : ', hepsi tutuyor; tıklama ve geri çalışıyor'));
     if (l5.length) sonuc = 1;
+
+    // 6) r465: CNC programı (CAM) — çizim okuma, NC metni, benzetim
+    const cm = await cam(p);
+    const l6 = cm.l.concat(hatalar.splice(0));
+    const kayit6 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit6.length) l6.push('ekrandaki hata kaydı: ' + kayit6.join(' | '));
+    console.log((l6.length ? '✗' : '✓') + ' CNC programı (CAM): ' + cm.n + ' denetim' + (l6.length ? ', ' + l6.length + ' hata:\n  ' + l6.join('\n  ') : ', hata yok'));
+    if (l6.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;
