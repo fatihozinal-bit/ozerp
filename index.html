@@ -2399,6 +2399,8 @@
   #panel-cam #camAdim { width:100%; margin:6px 0 0; } #panel-cam .cam-adim-yazi { min-height:18px; font-family:'IBM Plex Mono', ui-monospace, monospace; font-size:11.5px; color:var(--ink-soft); overflow-wrap:anywhere; }
   @media (max-width: 767px){ #panel-cam .cam-tablo input[type=text], #panel-cam .cam-tablo select { font-size:16px; min-height:36px; } #panel-cam .cam-tablo input[type=text] { min-width:72px; } #panel-cam .cam-tablo select { min-width:104px; } #panel-cam .cam-dug .btn { min-width:36px; } #panel-cam #camNc { font-size:16px; } }
   @media (max-width: 1100px){ #panel-cam .cam-iki { grid-template-columns:minmax(0, 1fr); } #panel-cam .cam-sag { position:static; } }
+  #panel-cam .cam-okuma { border-top:1px solid var(--border); padding-top:8px; margin-bottom:10px; font-size:12.5px; } #panel-cam .cam-okunan { display:flex; flex-wrap:wrap; gap:4px; margin:5px 0 8px; } #panel-cam .cam-okunan .cam-supheli { background:var(--warn-soft); outline:1px solid var(--warn-strong); }
+  #panel-cam .cam-onay { display:flex; align-items:center; gap:7px; font-weight:600; margin:8px 0 0; } #panel-cam .cam-dayanak { display:inline-block; margin-left:4px; padding:0 4px; font-size:10px; background:var(--surface-alt); } #panel-cam .cam-dayanak.cam-tahmin { background:var(--bad-soft); color:var(--bad); font-weight:600; }
 </style>
 </head>
 <body>
@@ -2535,7 +2537,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-22-r465</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-22-r466</div>
     </div>
   </nav>
   <main>
@@ -5099,6 +5101,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       try {
         // r371: e-posta girişi bu cihazda kalıcı (yenilenen anahtarla); çıkış yapılmadıkça yeniden sorulmaz
         var sb = (await supabaseKutuphanesi()).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+        supaIstemci = sb;
         var oturum = await supabaseGiris(sb);
         statusBox.innerHTML = '<span class="muted">bağlanıyor…</span>';
         acilisYaz('Veriler yükleniyor…');
@@ -34632,7 +34635,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     document.addEventListener('visibilitychange', function(){ if (!document.hidden) yeniSurumBak(); });
   }
 // ===== m26_cam.js — CNC programı (CAM): STEP / DXF okuma, Fanuc torna ve freze programı, benzetim (r465) =====
-  // Bölümler: geometri → dosya okuma → torna (plan, NC) → benzetim → freze → ekran. Bütün hesap bu sayfada yapılır, dosya hiçbir yere gönderilmez.
+  // Bölümler: geometri → dosya okuma → torna (plan, NC) → benzetim → freze → ekran. STEP / DXF bu sayfada okunur, bir yere gönderilmez; PDF / fotoğraf ancak "Ölçüleri resimden oku" denince okuma servisine gider (r466).
   // Koordinatlar tornada (z, r) = (boy, yarıçap); ön alın Z0, ayna eksi yönde. Yay: c = { z, r, R, cw }. Frezede aynı parça (x, y) olarak kullanılır.
   // Benzetim (camTornaSim / camFrezeSim) üreticinin iç verisine bakmaz: NC metnini baştan okur. Elle düzeltilen metin de aynı denetimden geçer.
 // ===== m26_cam.js — CNC Programı (CAM): STEP / DXF / elle profil → takım yolu → Fanuc NC kodu, benzetim ve kontrol =====
@@ -35699,6 +35702,109 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var tl = {}; har.forEach(function(h){ tl[h.t] = 1; });
     return { hareket: har, uyari: uy, hata: ht, sure: sure + Object.keys(tl).length * 0.12, kesme: har.reduce(function(a, h){ return a + (h.hiz ? 0 : h.dk); }, 0) };
   }
+  // ---------- Resimden ölçü okuma (r466) ----------
+  // PDF / fotoğraf → sayfanın tamamı + dört yakın çekim → Supabase işlevi (supabase/functions/cizim-oku) → ölçü tablosu.
+  // Okunan ölçü doğrulanmış sayılmaz: hesaplanan / tahmin edilen satırlar işaretlenir, tutmayanlar soru olarak çıkar;
+  // kişi "çizimle karşılaştırdım" demeden program indirilmez, kopyalanmaz, Taslak dışında kaydedilmez.
+  var CAM_PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', supaIstemci = null;
+  var camOkuIstek = function(govde){ // testte değiştirilir
+    var yok = 'Okuma servisine ulaşılamadı: servis kurulmamış ya da internet yok (kurulum: supabase/functions/cizim-oku/KURULUM.md).';
+    if (!supaIstemci) return Promise.reject(new Error('Resimden okuma yalnız canlı (internetteki) programda çalışır.'));
+    return supaIstemci.functions.invoke('cizim-oku', { body: govde }).then(function(r){
+      if (!r.error) return r.data; var c = r.error.context; if (!c || typeof c.json !== 'function') throw new Error(yok);
+      return c.json().catch(function(){ return null; }).then(function(j){ throw new Error(j && j.hata ? j.hata : c.status === 404 ? yok : 'Okuma servisi hata verdi (' + c.status + ').'); });
+    });
+  };
+  // Servisin bir görüntüyü küçültmeden aldığı en büyük boy (uzun kenar 2576 px, 28×28 px kareden en çok 4784)
+  function camGorselBoy(w, h){
+    var o = Math.min(1, 2576 / Math.max(w, h)), sig = function(k){ return Math.ceil(w * k / 28) * Math.ceil(h * k / 28) <= 4784 && Math.ceil(Math.max(w, h) * k / 28) * 28 <= 2576; };
+    while (!sig(o)) o *= 0.995; return { w: Math.max(1, Math.floor(w * o)), h: Math.max(1, Math.floor(h * o)) };
+  }
+  function camResimAc(d){ // → { el, w, h, metin, sayfaSay }
+    if (d.tur !== 'pdf') return new Promise(function(ok, hata){ var im = new Image(); im.onload = function(){ ok({ el: im, w: im.naturalWidth, h: im.naturalHeight, metin: '', sayfaSay: 1 }); }; im.onerror = function(){ hata(new Error('Resim açılamadı.')); }; im.src = d.url; });
+    return scriptYukle(CAM_PDFJS + 'pdf.min.js').then(function(){ window.pdfjsLib.GlobalWorkerOptions.workerSrc = CAM_PDFJS + 'pdf.worker.min.js'; return d.dosya.arrayBuffer(); })
+      .then(function(b){ return window.pdfjsLib.getDocument({ data: new Uint8Array(b), isEvalSupported: false }).promise; })
+      .then(function(pdf){
+        if (pdf.numPages > 1 && !d.sayfa) return { sayfaSay: pdf.numPages };
+        return pdf.getPage(Math.max(1, Math.min(pdf.numPages, Number(d.sayfa) || 1))).then(function(s){
+          var v = s.getViewport({ scale: 1 }), o = Math.min(4600 / Math.max(v.width, v.height), Math.sqrt(15e6 / (v.width * v.height))); v = s.getViewport({ scale: o });
+          var c = document.createElement('canvas'); c.width = Math.floor(v.width); c.height = Math.floor(v.height);
+          return Promise.all([s.render({ canvasContext: c.getContext('2d'), viewport: v }).promise, s.getTextContent()]).then(function(x){ return { el: c, w: c.width, h: c.height, metin: x[1].items.map(function(i){ return i.str; }).filter(function(t){ return t.trim(); }).join(' '), sayfaSay: pdf.numPages }; });
+        });
+      });
+  }
+  function camResimParca(k){ // sayfanın tamamı; büyükse birbirine taşan dört yakın çekim
+    var kes = function(ad, x, y, w, h){ var b = camGorselBoy(w, h), c = document.createElement('canvas'), g; c.width = b.w; c.height = b.h; g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, b.w, b.h); g.imageSmoothingQuality = 'high'; g.drawImage(k.el, x, y, w, h, 0, 0, b.w, b.h); return { ad: ad, tur: 'image/jpeg', veri: c.toDataURL('image/jpeg', 0.9).split(',')[1] }; };
+    var l = [kes('Sayfanın tamamı', 0, 0, k.w, k.h)], tam = camGorselBoy(k.w, k.h), w = k.w * 0.56, h = k.h * 0.56;
+    if (k.w > tam.w * 1.25) [['sol üst', 0, 0], ['sağ üst', 1, 0], ['sol alt', 0, 1], ['sağ alt', 1, 1]].forEach(function(p){ l.push(kes('Yakın çekim, ' + p[0], p[1] * (k.w - w), p[2] * (k.h - h), w, h)); });
+    return l;
+  }
+  // Köşe noktaları (sivri köşe + pah / radyüs) → tablo satırları. İlk ve son noktadaki pah / radyüs ayrı satıra açılır.
+  function camOkuSatir(l, ic, k, soru, ad){
+    var n = (l || []).map(function(p){ return { d: camY(p.cap * k), z: camY(-Math.abs(p.z * k)), t: p.bagla === 'disbukey_yay' ? (ic ? 'G2' : 'G3') : p.bagla === 'icbukey_yay' ? (ic ? 'G3' : 'G2') : 'G1', r: p.yay_r ? camY(p.yay_r * k) : '', k: p.kose === 'pah45' ? 'pah' : p.kose === 'radyus' ? 'rad' : '', kv: camY(p.kose_mm * k), o: p.dayanak === 'yazili' ? '' : p.dayanak }; });
+    n = n.filter(function(p, i){ return !i || Math.abs(p.d - n[i - 1].d) > 1e-6 || Math.abs(p.z - n[i - 1].z) > 1e-6; });
+    if (n.length < 2) return []; if (n[0].z < 0) soru.push(ad + ' profil ön alından (Z0) başlamıyor, Z' + camYz(n[0].z) + ' ile başlıyor.');
+    var son = n.length - 1, y = ic ? 1 : -1, a = n[0], b = n[son], bas = [a], bit = [b], sat = function(d, z, o){ return { d: camY(d), z: camY(z), t: o && o.t || 'G1', r: o && o.r || '', k: '', kv: '', o: o && o.o || '' }; };
+    if (a.k && a.kv > 0 && n[1].t === 'G1' && n[1].z < a.z - a.kv + 1e-6 && Math.abs(n[1].d - a.d) < 1e-6) bas = [sat(a.d + 2 * y * a.kv, a.z, a), sat(a.d, a.z - a.kv, { t: a.k === 'rad' ? (ic ? 'G2' : 'G3') : 'G1', r: a.k === 'rad' ? a.kv : '', o: a.o })];
+    else if (a.k) soru.push(ad + ' profilin ağzındaki ' + (a.k === 'pah' ? 'pah' : 'radyüs') + ' (' + camYz(a.kv) + ' mm) tabloya konamadı; elle ekleyin.');
+    if (b.k && b.kv > 0 && b.t === 'G1' && b.d > 0 && n[son - 1].z > b.z + b.kv - 1e-6 && Math.abs(n[son - 1].d - b.d) < 1e-6) bit = [sat(b.d, b.z + b.kv, b), sat(b.d + 2 * y * b.kv, b.z, { t: b.k === 'rad' ? (ic ? 'G2' : 'G3') : 'G1', r: b.k === 'rad' ? b.kv : '', o: b.o })];
+    else if (b.k) soru.push(ad + ' profilin sonundaki ' + (b.k === 'pah' ? 'pah' : 'radyüs') + ' (' + camYz(b.kv) + ' mm) tabloya konamadı; elle ekleyin.');
+    [a, b].forEach(function(p){ p.k = ''; p.kv = ''; }); n.forEach(function(p){ if (!p.k || !p.kv){ p.k = ''; p.kv = ''; } });
+    return bas.concat(n.slice(1, son), bit).filter(function(p, i, t){ return !i || Math.abs(p.d - t[i - 1].d) > 1e-6 || Math.abs(p.z - t[i - 1].z) > 1e-6; });
+  }
+  function camSayilar(t){ return (String(t).replace(/(\d)\s*[.,]\s*(\d)/g, '$1.$2').match(/\d+(?:\.\d+)?/g) || []).map(Number); }
+  // Servisin yanıtı → ekrandaki ölçüler + kişinin bakması gereken yerler
+  function camOkuCevir(o, metin){
+    var k = o.birim === 'inc' ? 25.4 : 1, soru = (o.sorular || []).slice(), s = { is: o.tur === 'freze' ? 'freze' : 'torna', dis: [], ic: [], disler: [], geo: { kontur: [], delik: [] }, kalinlik: '', olculer: (o.olculer || []).map(function(x){ return { yazi: String(x.yazi), konu: String(x.konu || '') }; }), sorular: soru, ad: o.parca_adi || '', malzeme: '' };
+    var yazi = [], yaz = function(v){ return yazi.some(function(q){ return Math.abs(q * k - v) < 0.0051 * k; }); }, say = function(l, t){ return l.filter(function(x){ return x.dayanak === t; }).length; }, tum;
+    s.olculer.forEach(function(x){ yazi = yazi.concat(camSayilar(x.yazi)); });
+    if (k !== 1) soru.unshift('Çizim inç; bütün ölçüler 25,4 ile çarpılıp mm yazıldı.');
+    // PDF'te metin varsa: okunduğu söylenen rakam gerçekten sayfada yazıyor mu
+    var sayfada = camSayilar(metin || ''); if (sayfada.length > 4) s.olculer.forEach(function(x){ var yok = camSayilar(x.yazi).filter(function(v){ return sayfada.indexOf(v) < 0; }); if (yok.length){ x.supheli = true; soru.push('"' + x.yazi + '" ölçüsü PDF metninde bulunamadı; çizimden bakın.'); } });
+    if (s.is === 'torna'){
+      var t = o.torna; s.dis = camOkuSatir(t.dis, false, k, soru, 'Dış'); s.ic = camOkuSatir(t.ic, true, k, soru, 'İç'); tum = t.dis.concat(t.ic);
+      s.disler = t.disler.map(function(d){ return { ic: d.yer === 'ic' ? 'ic' : '', d: camY(d.cap * k), p: camY(d.hatve * k, 4), z0: camY(Math.abs(d.z_bas) * k), z1: camY(Math.abs(d.z_son) * k), kanal: !!d.sonunda_kanal }; });
+      var boy = s.dis.length ? -s.dis[s.dis.length - 1].z : 0; if (t.boy > 0 && Math.abs(boy - t.boy * k) > 0.01) soru.push('Dış profil ' + camYz(boy) + ' mm, çizimdeki tam boy ' + camYz(camY(t.boy * k)) + ' mm: bir kademe eksik ya da yanlış.');
+      tum.forEach(function(p){ if (p.dayanak !== 'yazili') return; if (p.cap && !yaz(p.cap * k)){ var r = s.dis.concat(s.ic).find(function(q){ return Math.abs(q.d - p.cap * k) < 1e-3; }); if (r && !r.o) r.o = 'hesap'; var m = 'Ø' + camYz(camY(p.cap * k)) + ' çizimde yazılı ölçüler arasında yok; bu çapı kontrol edin.'; if (soru.indexOf(m) < 0) soru.push(m); } });
+    } else {
+      var f = o.freze, q = f.kontur; s.kalinlik = f.kalinlik > 0 ? camY(f.kalinlik * k) : ''; tum = f.delikler; if (!s.kalinlik && o.tur === 'freze') soru.push('Kalınlık okunamadı; elle yazın.');
+      if (q.dikdortgen && q.genislik > 0 && q.yukseklik > 0) s.geo.kontur.push({ l: camDikdortgen(q.x * k, q.y * k, q.genislik * k, q.yukseklik * k, Math.max(0, Math.min(q.kose_r * k, Math.min(q.genislik, q.yukseklik) * k / 2))) });
+      s.geo.delik = f.delikler.map(function(d){ var kl = d.dis_hatve > 0, c = camY((kl ? d.cap - d.dis_hatve : d.cap) * k); if (kl) soru.push('M' + camYz(d.cap) + '×' + camYz(d.dis_hatve) + ' kılavuz (X' + camYz(camY(d.x * k)) + ' Y' + camYz(camY(d.y * k)) + '): program yalnız Ø' + camYz(c) + ' diş dibini deler; kılavuzu ayrıca çekin.'); return { x: camY(d.x * k), y: camY(d.y * k), d: c, z0: 0, z1: d.boydan ? '' : camY(-Math.abs(d.derinlik * k)), gecis: !!d.boydan, o: d.dayanak === 'yazili' ? '' : d.dayanak }; });
+      s.geo.delik.forEach(function(d){ var ust = s.geo.delik.filter(function(b){ return b !== d && !b.gecis && b.d > d.d && Math.abs(b.x - d.x) < 0.01 && Math.abs(b.y - d.y) < 0.01; })[0]; if (ust) d.z0 = ust.z1; });
+      if (s.geo.kontur.length){ var ku = camKutu(s.geo.kontur[0].l); s.geo.delik.forEach(function(d, i){ if (d.x - d.d / 2 < ku.x0 || d.x + d.d / 2 > ku.x1 || d.y - d.d / 2 < ku.y0 || d.y + d.d / 2 > ku.y1) soru.push('Delik ' + (i + 1) + ' (X' + camYz(d.x) + ' Y' + camYz(d.y) + ') parça kenarının dışına taşıyor.'); }); }
+    }
+    if (say(tum, 'tahmin')) soru.push(say(tum, 'tahmin') + ' nokta çizimde yazılı ölçüden çıkmıyor, tahmin edildi; tabloda "tahmin" yazan satırları düzeltin.');
+    var mz = String(o.malzeme || '').trim(), sade = function(x){ return String(x).toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]/g, ''); };
+    if (mz){ var bul = CAM_MALZEME.find(function(m){ return m.ad.split('/').some(function(p){ p = sade(p); return p.length > 2 && (sade(mz).indexOf(p) > -1 || sade(mz).length > 2 && p.indexOf(sade(mz)) > -1); }); }); if (bul) s.malzeme = bul.ad; else soru.push('Malzeme çizimde "' + mz + '"; listede yok, kesme değerleri için en yakınını seçin.'); }
+    return s;
+  }
+  function camOnaysiz(){ // okunan ölçüler doğrulanmadan program dışarı çıkmaz
+    if (!CAM.okuma || CAM.okuma.onay) return false; toast('Önce okunan ölçüleri çizimle karşılaştırıp onay kutusunu işaretleyin.', true); var k = document.querySelector('#camDosyaBilgi [data-camonay]'); if (k){ k.scrollIntoView({ block: 'center' }); k.focus(); } return true;
+  }
+  function camResimOku(){
+    var d = CAM_D; if (!d || !d.url || d.okuyor) return;
+    camBirak(function(){
+      var sn = _camSurum, t0 = Date.now(), sayac = setInterval(function(){ var e = byId('camOkuSure'); if (e) e.textContent = Math.round((Date.now() - t0) / 1000) + ' sn'; }, 1000), gecerli = function(){ return sn === _camSurum && CAM_D === d; }, metin = '';
+      var bitti = function(){ clearInterval(sayac); d.okuyor = false; }; d.okuyor = true; d.hata = ''; camDosyaCiz();
+      camResimAc(d).then(function(k){
+        d.sayfaSay = k.sayfaSay; if (!k.el){ d.sayfa = '1'; bitti(); if (gecerli()){ camDosyaCiz(); toast('PDF ' + k.sayfaSay + ' sayfa. Okunacak sayfayı seçip yeniden basın.'); } return null; }
+        if (Math.max(k.w, k.h) < 900) throw new Error('Resim çok küçük (' + k.w + '×' + k.h + ' piksel), rakamlar okunmaz. Daha net bir fotoğraf ya da PDF yükleyin.');
+        metin = k.metin; return camOkuIstek({ resimler: camResimParca(k), metin: metin, istenen: d.istenen || '' });
+      }).then(function(y){
+        if (!y) return; bitti(); if (!gecerli()) return; var o = y.okunan; if (!o || o.tur === 'okunamadi' || !o.torna || !o.freze) throw new Error('Ölçüler okunamadı' + (o && o.sorular && o.sorular.length ? ': ' + o.sorular.join(' ') : '.'));
+        var s = camOkuCevir(o, metin), e = CAM, kim = { id: e.id, durum: e.durum, no: e.no, stokId: e.stokId, not: e.not, ad: e.ad };
+        // ilk okuma yeni parçadır: ekranda kayıtlı başka bir program açıksa onun üstüne yazılmasın
+        if (!d.okundu){ if (e.id) kim = { no: camYeniNo(), ad: '' }; if (!kim.ad || kim.ad === d.eskiAd) kim.ad = d.ad.replace(/\.[^.]+$/, ''); } d.okundu = true;
+        CAM = Object.assign(camBos(s.is), kim, { makineId: e.makineId, alinPay: e.alinPay, ayar: e.is === s.is ? e.ayar : null, dosyaAd: d.ad, malzeme: s.malzeme || e.malzeme, dis: s.dis, ic: s.ic, disler: s.disler, geo: s.geo, kalinlik: s.kalinlik, kirli: true, okuma: { onay: false, olculer: s.olculer, sorular: s.sorular } });
+        camFrezeTaraf(CAM.geo); camHepsi(); toast('Ölçüler okundu. Çizimle karşılaştırıp onaylayın.');
+      }).catch(function(x){ bitti(); if (!gecerli()) return; d.hata = x && x.message || 'Okunamadı.'; camDosyaCiz(); });
+    }, 'Kaydetmeden yeniden oku');
+  }
+  function camOkumaCiz(){ // okunan ölçüler, sorular, onay
+    var o = CAM.okuma; if (!o) return '';
+    return '<div class="cam-okuma"><b>Çizimde okunan ölçüler</b><div class="cam-okunan">' + o.olculer.map(function(x){ return '<span class="pill' + (x.supheli ? ' cam-supheli' : '') + '" title="' + escAttr(x.konu) + '">' + esc(x.yazi) + '</span>'; }).join('') + '</div>' +
+      o.sorular.map(function(s){ return '<div class="cam-mesaj cam-uy"><b>Bakın</b> ' + esc(s) + '</div>'; }).join('') + '<label class="cam-onay"><input type="checkbox" data-camonay' + (o.onay ? ' checked' : '') + '> Tablodaki ölçüleri çizimle tek tek karşılaştırdım, doğru</label></div>';
+  }
   // ---------- Ekran ----------
   // Sayfa bir kez kurulur; yazılan her şey CAM'de durur, 250 ms sonra plan → NC → benzetim yeniden hesaplanır.
   // Operasyon tablosu her seferinde ölçülerden yeniden kurulur; elle değiştirilen hücreler CAM.ez'de saklanıp üstüne yazılır.
@@ -35706,7 +35812,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   var CAM = camBos('torna'), CAM_D = null, _camZaman = null, _camSurum = 0;
   // Elle yapılmış, kaydedilmemiş değişiklik varsa başka parçaya geçmeden önce sorulur (CAM.kirli)
   function camBirak(fn, etiket){ if (CAM.kirli && CAM.nc) onayIste('Ekrandaki programda kaydedilmemiş değişiklik var; geçerseniz kaybolur.', etiket, fn); else fn(); }
-  function camBos(is){ return { id: '', is: is, ad: '', no: 1, malzeme: CAM_MALZEME[0].ad, makineId: '', stokId: '', durum: 'Taslak', not: '', dosyaAd: '', ham: '', hamOto: true, hamIc: '', alinPay: 1, disari: '', zSon: '', kesme: true, dis: [], ic: [], disler: [], geo: { kontur: [], delik: [] }, kalinlik: '', sifir: 'kose', guvenZ: 50, ez: {}, ayar: null, nc: '', elle: false, sec: -1 }; }
+  function camBos(is){ return { id: '', is: is, ad: '', no: 1, malzeme: CAM_MALZEME[0].ad, makineId: '', stokId: '', durum: 'Taslak', not: '', dosyaAd: '', ham: '', hamOto: true, hamIc: '', alinPay: 1, disari: '', zSon: '', kesme: true, dis: [], ic: [], disler: [], geo: { kontur: [], delik: [] }, kalinlik: '', sifir: 'kose', guvenZ: 50, ez: {}, ayar: null, nc: '', elle: false, sec: -1, okuma: null }; }
   function camSayi(v){ if (typeof v === 'number') return v; var s = String(v == null ? '' : v).trim().replace(/\s/g, '').replace(',', '.'); return s === '' || isNaN(Number(s)) ? 0 : Number(s); }
   function camYz(v){ return v === '' || v == null ? '' : String(v).replace('.', ','); }
   function camAyarAl(){ // önce ekrandaki, sonra makinenin kayıtlı ayarı, sonra varsayılan
@@ -35744,6 +35850,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var q = Object.assign(ort, { kalinlik: camSayi(c.kalinlik), sifir: c.sifir, guvenZ: camSayi(c.guvenZ) || 50, geo: camFrezeKaydir({ kontur: c.geo.kontur, delik: c.geo.delik.map(function(x){ var g = x.gecis !== false, z1 = -Math.abs(camSayi(x.z1)); return { x: camSayi(x.x), y: camSayi(x.y), d: camSayi(x.d), z0: -Math.abs(camSayi(x.z0)), z1: g ? -camSayi(c.kalinlik) : z1, gecis: g }; }).filter(function(x){ return x.d > 0; }) }, c.sifir) });
       q.ops = camOpEz(camFrezePlan(q)); s.p = q; s.ops = q.ops; k = camFrezeKod(q);
     }
+    if (k && k.nc && c.okuma && !c.okuma.onay) k.nc = k.nc.replace(/^(O\d+.*)$/m, '$1\n(DIKKAT OLCULER RESIMDEN OKUNDU - KONTROL EDILMEDI)');
     if (k){ s.hata = s.hata.concat(k.hata); if (!c.elle) s.uyari = k.uyari; if (s.p){ s.p.zBit = k.zBit; s.p.arka = k.arka; } if (!c.elle) c.nc = k.nc; }
     else if (!c.elle) c.nc = '';
     if (s.p && c.nc){ s.sim = c.is === 'torna' ? camTornaSim(c.nc, s.p) : camFrezeSim(c.nc, s.p); s.sim.hata.forEach(function(h){ if (s.hata.indexOf(h) < 0) s.hata.push(h); }); s.uyari = s.uyari.concat(s.sim.uyari); }
@@ -35755,10 +35862,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // ---- tablolar ----
   function camInp(yol, v, ek){ return '<input type="text" inputmode="decimal" autocomplete="off" data-cam="' + yol + '" value="' + escAttr(camYz(v)) + '"' + (ek || '') + '>'; }
   function camSel(yol, l, v){ return '<select data-cam="' + yol + '">' + l.map(function(o){ var d = Array.isArray(o) ? o : [o, o]; return '<option value="' + escAttr(d[0]) + '"' + (String(d[0]) === String(v) ? ' selected' : '') + '>' + esc(d[1]) + '</option>'; }).join('') + '</select>'; }
+  function camDayanak(r){ return r.o ? '<span class="cam-dayanak cam-' + escAttr(r.o) + '" title="' + (r.o === 'tahmin' ? 'Çizimde yazılı ölçüden çıkmıyor; mutlaka düzeltin' : 'Çizimdeki ölçülerden hesaplandı') + '">' + esc(r.o) + '</span>' : ''; }
   function camProfilTablo(ad, l){
     if (!l.length) return '<div class="empty">Satır yok</div>';
     return '<div class="tablewrap"><table class="cam-tablo"><thead><tr><th>#</th><th>Şekil</th><th>Ø (mm)</th><th>Z (mm)</th><th>R</th><th>Köşe</th><th>mm</th><th></th></tr></thead><tbody>' + l.map(function(r, i){ var y = ad + '.' + i + '.';
-      return '<tr><td>' + (i + 1) + '</td><td>' + (i ? camSel(y + 't', [['G1', 'Doğru'], ['G2', 'Yay G2'], ['G3', 'Yay G3']], r.t || 'G1') : 'Başlangıç') + '</td><td>' + camInp(y + 'd', r.d) + '</td><td>' + camInp(y + 'z', r.z) + '</td><td>' + (i && r.t && r.t !== 'G1' ? camInp(y + 'r', r.r) : '') + '</td><td>' + (i && i < l.length - 1 ? camSel(y + 'k', [['', '—'], ['pah', 'Pah 45°'], ['rad', 'Radyüs']], r.k || '') : '') + '</td><td>' + (r.k && i && i < l.length - 1 ? camInp(y + 'kv', r.kv) : '') + '</td><td class="cam-dug"><button type="button" class="btn secondary small" data-camis="araya" data-l="' + ad + '" data-i="' + i + '" title="Altına satır ekle">+</button><button type="button" class="btn danger small" data-camis="sil" data-l="' + ad + '" data-i="' + i + '" title="Satırı sil">×</button></td></tr>'; }).join('') + '</tbody></table></div>';
+      return '<tr><td>' + (i + 1) + camDayanak(r) + '</td><td>' + (i ? camSel(y + 't', [['G1', 'Doğru'], ['G2', 'Yay G2'], ['G3', 'Yay G3']], r.t || 'G1') : 'Başlangıç') + '</td><td>' + camInp(y + 'd', r.d) + '</td><td>' + camInp(y + 'z', r.z) + '</td><td>' + (i && r.t && r.t !== 'G1' ? camInp(y + 'r', r.r) : '') + '</td><td>' + (i && i < l.length - 1 ? camSel(y + 'k', [['', '—'], ['pah', 'Pah 45°'], ['rad', 'Radyüs']], r.k || '') : '') + '</td><td>' + (r.k && i && i < l.length - 1 ? camInp(y + 'kv', r.kv) : '') + '</td><td class="cam-dug"><button type="button" class="btn secondary small" data-camis="araya" data-l="' + ad + '" data-i="' + i + '" title="Altına satır ekle">+</button><button type="button" class="btn danger small" data-camis="sil" data-l="' + ad + '" data-i="' + i + '" title="Satırı sil">×</button></td></tr>'; }).join('') + '</tbody></table></div>';
   }
   function camAlanK(ad, ic, ipucu){ return '<div class="field"><label>' + esc(ad) + (ipucu ? ' ' + infoIco(ipucu) : '') + '</label>' + ic + '</div>'; }
   function camOlcuCiz(){
@@ -35772,7 +35880,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         (c.disler.length ? '<div class="tablewrap"><table class="cam-tablo"><thead><tr><th>Yer</th><th>M (mm)</th><th>Hatve</th><th>Başlangıç Z</th><th>Bitiş Z</th><th>Sonunda kanal</th><th></th></tr></thead><tbody>' + c.disler.map(function(d, i){ var y = 'disler.' + i + '.'; return '<tr><td>' + camSel(y + 'ic', [['', 'Dış'], ['ic', 'İç']], d.ic) + '</td><td>' + camInp(y + 'd', d.d) + '</td><td>' + camInp(y + 'p', d.p) + '</td><td>' + camInp(y + 'z0', d.z0) + '</td><td>' + camInp(y + 'z1', d.z1) + '</td><td>' + camSel(y + 'kanal', [['', 'Yok'], ['1', 'Var']], d.kanal ? '1' : '') + '</td><td class="cam-dug"><button type="button" class="btn danger small" data-camis="sil" data-l="disler" data-i="' + i + '">×</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Diş yok</div>');
     } else {
       h = '<div class="grid2">' + camAlanK('Kalınlık (mm)', camInp('kalinlik', c.kalinlik)) + camAlanK('İş sıfırı (XY)', camSel('sifir', [['kose', 'Sol alt köşe'], ['merkez', 'Parça merkezi'], ['cizim', 'Çizimdeki sıfır']], c.sifir), 'Z sıfırı her zaman parçanın üst yüzüdür.') + camAlanK('Güvenli Z (mm)', camInp('guvenZ', c.guvenZ)) + '</div>' +
-        '<div class="cam-bas"><b>Delikler</b><button type="button" class="btn secondary small" data-camis="ekle" data-l="geo.delik">+ Delik</button></div>' + (c.geo.delik.length ? '<div class="tablewrap cam-kisa"><table class="cam-tablo"><thead><tr><th>#</th><th>X</th><th>Y</th><th>Ø</th><th>Tür</th><th>Derinlik</th><th></th></tr></thead><tbody>' + c.geo.delik.map(function(d, i){ var y = 'geo.delik.' + i + '.'; return '<tr><td>' + (i + 1) + '</td><td>' + camInp(y + 'x', camY(d.x)) + '</td><td>' + camInp(y + 'y', camY(d.y)) + '</td><td>' + camInp(y + 'd', d.d) + '</td><td>' + camSel(y + 'gecis', [['1', 'Boydan'], ['', 'Kör']], d.gecis === false ? '' : '1') + '</td><td>' + (d.gecis === false ? camInp(y + 'z1', camY(Math.abs(camSayi(d.z1)))) : '') + '</td><td class="cam-dug"><button type="button" class="btn danger small" data-camis="sil" data-l="geo.delik" data-i="' + i + '">×</button></td></tr>'; }).join('') + '</tbody></table></div><div class="helper">X ve Y çizimdeki sıfıra göredir; programda seçilen iş sıfırına çevrilir.</div>' : '<div class="empty">Delik yok</div>') +
+        '<div class="cam-bas"><b>Delikler</b><button type="button" class="btn secondary small" data-camis="ekle" data-l="geo.delik">+ Delik</button></div>' + (c.geo.delik.length ? '<div class="tablewrap cam-kisa"><table class="cam-tablo"><thead><tr><th>#</th><th>X</th><th>Y</th><th>Ø</th><th>Tür</th><th>Derinlik</th><th></th></tr></thead><tbody>' + c.geo.delik.map(function(d, i){ var y = 'geo.delik.' + i + '.'; return '<tr><td>' + (i + 1) + camDayanak(d) + '</td><td>' + camInp(y + 'x', camY(d.x)) + '</td><td>' + camInp(y + 'y', camY(d.y)) + '</td><td>' + camInp(y + 'd', d.d) + '</td><td>' + camSel(y + 'gecis', [['1', 'Boydan'], ['', 'Kör']], d.gecis === false ? '' : '1') + '</td><td>' + (d.gecis === false ? camInp(y + 'z1', camY(Math.abs(camSayi(d.z1)))) : '') + '</td><td class="cam-dug"><button type="button" class="btn danger small" data-camis="sil" data-l="geo.delik" data-i="' + i + '">×</button></td></tr>'; }).join('') + '</tbody></table></div><div class="helper">X ve Y çizimdeki sıfıra göredir; programda seçilen iş sıfırına çevrilir.</div>' : '<div class="empty">Delik yok</div>') +
         '<div class="cam-bas"><b>Konturlar</b><button type="button" class="btn secondary small" data-camis="dik">+ Dikdörtgen kontur</button></div>' + (c.geo.kontur.length ? '<div class="tablewrap"><table class="cam-tablo"><thead><tr><th>#</th><th>Boyut (mm)</th><th>Freze nerede</th><th></th></tr></thead><tbody>' + c.geo.kontur.map(function(k, i){ var q = camKutu(k.l); return '<tr><td>' + (i + 1) + '</td><td>' + esc(camYz(camY(q.x1 - q.x0, 2)) + ' × ' + camYz(camY(q.y1 - q.y0, 2))) + '</td><td>' + camSel('geo.kontur.' + i + '.taraf', [['dis', 'Dışında'], ['ic', 'İçinde'], ['yok', 'İşlenmesin']], k.taraf) + '</td><td class="cam-dug"><button type="button" class="btn danger small" data-camis="sil" data-l="geo.kontur" data-i="' + i + '">×</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Kontur yok</div>');
     }
     byId('camOlcu').innerHTML = h;
@@ -35834,7 +35942,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   function camDosyaOku(f){
     var u = (/\.([a-z0-9_]+)$/i.exec(f.name || '') || [])[1], uz = String(u || '').toLowerCase(), sn = ++_camSurum, ok = function(fn){ return function(x){ if (sn !== _camSurum) return; try { fn(x); } catch(e){ toast('Dosya okunamadı: ' + (e && e.message || e), true); } }; }, ht = function(){ toast('Dosya okunamadı.', true); };
-    if (/^(pdf|png|jpe?g|webp|gif)$/.test(uz)){ if (CAM_D && CAM_D.url) URL.revokeObjectURL(CAM_D.url); CAM_D = { tur: uz === 'pdf' ? 'pdf' : 'resim', ad: f.name, url: URL.createObjectURL(f) }; CAM.dosyaAd = f.name; if (!CAM.ad) CAM.ad = f.name.replace(/\.[^.]+$/, ''); if (CAM.is === 'torna' && !CAM.dis.length) CAM.dis = [{ d: '', z: 0, t: 'G1' }, { d: '', z: '', t: 'G1' }]; camHepsi(); toast('Resim yanda açıldı. Ölçüleri tabloya siz yazın; resimden otomatik okuma yok.'); return; }
+    if (/^(pdf|png|jpe?g|webp|gif)$/.test(uz)){ if (CAM_D && CAM_D.url) URL.revokeObjectURL(CAM_D.url); CAM_D = { tur: uz === 'pdf' ? 'pdf' : 'resim', ad: f.name, url: URL.createObjectURL(f), dosya: f, eskiAd: CAM.ad }; CAM.dosyaAd = f.name; if (!CAM.ad) CAM.ad = f.name.replace(/\.[^.]+$/, ''); if (CAM.is === 'torna' && !CAM.dis.length) CAM.dis = [{ d: '', z: 0, t: 'G1' }, { d: '', z: '', t: 'G1' }]; camHepsi(); toast('Resim açıldı. "Ölçüleri resimden oku" deyin ya da ölçüleri tabloya yazın.'); return; }
     if (/^(nc|txt|tap|cnc|prg|min|eia)$/.test(uz)){ f.text().then(ok(function(t){ CAM.nc = t.replace(/\r/g, ''); CAM.elle = true; camYenile(true); toast('NC metni açıldı; ölçüler girildiyse benzetimle karşılaştırılır.'); }), ht); return; }
     if (uz === 'dwg'){ toast('DWG okunamıyor. CAD programında "Farklı kaydet › DXF" yapıp DXF yükleyin.', true); return; }
     if (!/^(stp|step|dxf)$/.test(uz)){ toast('"' + (uz || f.name) + '" okunamıyor. 3D için STEP (.stp), 2D için DXF kaydedip yükleyin.', true); return; }
@@ -35863,7 +35971,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
   }
   function camDosyaCiz(){
-    var d = CAM_D, h = '', g = byId('camGorsel'); if (g){ g.hidden = !(d && d.url); g.innerHTML = d && d.url ? (d.tur === 'pdf' ? '<iframe src="' + escAttr(d.url) + '" title="Teknik resim"></iframe>' : '<img src="' + escAttr(d.url) + '" alt="Teknik resim">') : ''; }
+    var d = CAM_D, h = '', g = byId('camGorsel'); if (g && g.dataset.url !== (d && d.url || '')){ g.dataset.url = d && d.url || ''; g.hidden = !(d && d.url); g.innerHTML = d && d.url ? (d.tur === 'pdf' ? '<iframe src="' + escAttr(d.url) + '" title="Teknik resim"></iframe>' : '<img src="' + escAttr(d.url) + '" alt="Teknik resim">') : ''; }
     if (d && d.v){
       h = '<div class="cam-dosya"><b>' + esc(d.ad) + '</b> <span class="pill">' + (d.tur === 'dxf' ? '2D DXF' : '3D STEP') + '</span>' + (CAM.is === 'torna' ? '<button type="button" class="btn secondary small" data-camis="ters">⇄ Ters çevir (2. bağlama)</button>' + (d.ters ? '<span class="pill">Arka taraf önde</span>' : '') : '');
       if (d.tur === 'step' && CAM.is === 'freze') h += '<label>Üst yüz ' + camSel('dosya.yon', [['', 'Otomatik (' + (d.yonSon || '') + ')'], '+Z', '-Z', '+X', '-X', '+Y', '-Y'], d.yon) + '</label>';
@@ -35871,8 +35979,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (d.tur === 'dxf' && CAM.is === 'torna') h += '<label>Parça ekseni ' + camSel('dosya.eksenYon', [['', 'Otomatik'], ['yatay', 'Yatay'], ['dikey', 'Dikey']], d.eksenYon) + '</label>' + ((d.gruplar || []).length > 1 ? '<label>Görünüş ' + camSel('dosya.grup', [['', 'Otomatik']].concat(d.gruplar.map(function(g, i){ return [String(i), (i + 1) + ': ' + g]; })), d.grup) + '</label>' : ''); h += '</div>';
       if (d.tur === 'dxf' && d.v.katmanlar.length > 1) h += '<div class="cam-dosya">Katmanlar: ' + d.v.katmanlar.map(function(k, i){ return '<label><input type="checkbox" data-camkat="' + i + '"' + (d.kapali[k.ad] ? '' : ' checked') + '> ' + esc(k.ad) + ' (' + k.n + ')</label>'; }).join('') + '</div>';
       h += (d.uyari || []).map(function(u){ return '<div class="cam-mesaj cam-uy"><b>Dosya</b> ' + esc(camIleti(u)) + '</div>'; }).join('');
-    } else if (d) h = '<div class="cam-dosya"><b>' + esc(d.ad) + '</b> <span class="pill">Resim</span> Ölçüleri tabloya yazın; resimden otomatik okuma yok.</div>'; else if (CAM.dosyaAd) h = '<div class="cam-dosya"><b>' + esc(CAM.dosyaAd) + '</b> dosyasından okunan ölçüler</div>';
-    byId('camDosyaBilgi').innerHTML = h;
+    } else if (d) h = '<div class="cam-dosya"><b>' + esc(d.ad) + '</b> <span class="pill">' + (d.tur === 'pdf' ? 'PDF' : 'Resim') + '</span>' + (d.sayfaSay > 1 ? '<label>Sayfa ' + camSel('dosya.sayfa', Array.apply(null, Array(d.sayfaSay)).map(function(x, i){ return String(i + 1); }), String(d.sayfa || 1)) + '</label>' : '') +
+      '<button type="button" class="btn small" data-camis="oku"' + (d.okuyor ? ' disabled' : '') + '>' + (d.okuyor ? 'Okunuyor… <span id="camOkuSure"></span>' : CAM.okuma ? 'Yeniden oku' : 'Ölçüleri resimden oku') + '</button><span class="muted">Çizim okunmak üzere Anthropic\'in Claude servisine gönderilir; her okuma ücretlidir.</span></div>' + (d.hata ? '<div class="cam-mesaj cam-hata"><b>Okunamadı</b> ' + esc(d.hata) + '</div>' : ''); else if (CAM.dosyaAd) h = '<div class="cam-dosya"><b>' + esc(CAM.dosyaAd) + '</b> dosyasından okunan ölçüler</div>';
+    byId('camDosyaBilgi').innerHTML = h + camOkumaCiz();
   }
   function camYeniNo(){ var m = 0; (state.cncProgramlari || []).forEach(function(r){ m = Math.max(m, Number(r.programNo) || 0); }); return Math.min(8999, m + 1); }
 
@@ -35894,7 +36003,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   function camKur(host){
     host.innerHTML = '<div class="cam-ust"><span class="muted" id="camKayitBilgi"></span><button type="button" class="btn secondary small" data-camis="yeni" id="camYeniBtn">+ Yeni program</button></div>' +
-      '<div class="block"><div class="block-head"><h3>1 · Parça</h3></div><div class="block-body"><div class="cam-sec"><div id="camTur" role="group" aria-label="İşlem türü"><button type="button" class="btn small" data-camtur="torna">Torna</button><button type="button" class="btn small secondary" data-camtur="freze">Freze</button></div><button type="button" class="btn small" data-camis="dosya">Çizim / model yükle</button><input type="file" id="camDosya" accept=".stp,.step,.dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp,.nc,.txt,.tap,.cnc" hidden><button type="button" class="btn secondary small" data-camis="elle">Ölçüleri elle gir</button><span class="muted">STEP (3D) ve DXF (2D) okunur, PDF ve fotoğraf yanda açılır. Dosya bu bilgisayarda okunur, bir yere gönderilmez.</span></div><div id="camDosyaBilgi"></div>' +
+      '<div class="block"><div class="block-head"><h3>1 · Parça</h3></div><div class="block-body"><div class="cam-sec"><div id="camTur" role="group" aria-label="İşlem türü"><button type="button" class="btn small" data-camtur="torna">Torna</button><button type="button" class="btn small secondary" data-camtur="freze">Freze</button></div><button type="button" class="btn small" data-camis="dosya">Çizim / model yükle</button><input type="file" id="camDosya" accept=".stp,.step,.dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp,.nc,.txt,.tap,.cnc" hidden><button type="button" class="btn secondary small" data-camis="elle">Ölçüleri elle gir</button><span class="muted">STEP (3D) ve DXF (2D) bu bilgisayarda okunur, bir yere gönderilmez. PDF ve fotoğraftan ölçüler düğmeyle okunur.</span></div><div id="camDosyaBilgi"></div>' +
       '<div class="grid2 cam-kimlik">' + camAlanK('Program adı', '<input type="text" id="camAd" data-cam="ad" maxlength="60" autocomplete="off">') + camAlanK('Program no (O)', '<input type="text" inputmode="numeric" id="camNo" data-cam="no">') + camAlanK('Malzeme', '<select id="camMalzeme" data-cam="malzeme">' + CAM_MALZEME.map(function(m){ return '<option>' + esc(m.ad) + '</option>'; }).join('') + '</select>') + camAlanK('Makine', '<select id="camMakine" data-cam="makineId"></select>') + camAlanK('Ürün (stok kartı)', '<select id="camStok" data-cam="stokId"></select>') + '</div></div></div>' +
       '<div class="cam-iki"><div class="block"><div class="block-head"><h3>2 · Ölçüler</h3></div><div class="block-body" id="camOlcu"></div></div><div class="cam-sag"><div class="block" id="camGorsel" hidden></div><div class="block"><div class="block-head"><h3>Parça ve takım yolu</h3></div><div class="block-body"><div id="camResim"></div><div class="cam-lejant"><label><input type="checkbox" id="camYolGoster" checked> Takım yolu</label><span><i class="cam-l1"></i>Kesme</span><span><i class="cam-l2"></i>Hızlı (G0)</span></div><input type="range" id="camAdim" min="0" max="0" value="0" aria-label="Takım yolunda ilerle"><div class="cam-adim-yazi" id="camAdimYazi"></div><div class="helper" id="camYolNot"></div></div></div></div></div>' +
       '<div class="block"><div class="block-head"><h3>3 · Operasyonlar ve takımlar</h3></div><div class="block-body"><div id="camOps"></div><div class="helper">Kesme değerleri malzemeye göre başlangıç önerisidir; kendi takım kataloğunuza göre düzeltin.</div></div></div>' +
@@ -35916,18 +36025,20 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (el.id === 'camAdim'){ CAM.adim = Number(v); camAdimCiz(); return; } if (el.id === 'camYolGoster'){ CAM.yolGoster = !!v; camAdimCiz(); return; }
     if (d.camkat != null){ if (e.type !== 'change') return; var k = CAM_D.v.katmanlar[Number(d.camkat)]; if (v) delete CAM_D.kapali[k.ad]; else CAM_D.kapali[k.ad] = 1; camDosyaUygula(); camHepsi(); return; }
     if (d.camop != null){ var o = ((CAM.son || {}).ops || [])[Number(d.camop)]; if (!o) return; var a = camOpAnahtar(o), z = CAM.ez[a] = CAM.ez[a] || {}; if (d.k === 'ad') z.ad = v; else if (d.k === 'ac') z.ac = !!v; else { if (String(v).trim() === '' && d.k !== 'adim') delete z[d.k]; else z[d.k] = d.k === 'adim' && !camSayi(v) ? '' : camSayi(v); } CAM.adim = null; camYenile(); return; }
+    if (d.camonay != null){ if (e.type !== 'change' || !CAM.okuma) return; CAM.okuma.onay = !!v; CAM.kirli = true; camYenile(true); return; }
     if (!d.cam) return; var y = d.cam.split('.'), secim = el.tagName === 'SELECT' || el.type === 'checkbox'; if (secim && e.type !== 'change') return;
-    if (y[0] === 'dosya'){ CAM_D[y[1]] = v; if (y[1] === 'birim') CAM_D.v = camDxfOku(CAM_D.metin, v); camDosyaUygula(); camHepsi(); return; }
+    if (y[0] === 'dosya'){ CAM_D[y[1]] = v; if (y[1] === 'sayfa') return; if (y[1] === 'birim') CAM_D.v = camDxfOku(CAM_D.metin, v); camDosyaUygula(); camHepsi(); return; }
     if (y[0] === 'ayar'){ var ay = camAyarAl(), es = (CAM.is === 'freze' ? CAM_AYAR_F : CAM_AYAR)[y[1]]; ay[y[1]] = typeof es === 'boolean' ? v === '1' : typeof es === 'number' ? camSayi(v) : v; CAM.ayar = ay; if (y[1] === 'guvenli') camAyarCiz(); camYenile(); return; }
     var h = CAM; for (var i = 0; i < y.length - 1; i++) h = h[y[i]]; var s = y[y.length - 1]; h[s] = s === 'kesme' || s === 'kanal' || s === 'gecis' ? v === '1' : v;
+    if (h.o && s !== 'taraf'){ h.o = ''; var et = el.closest('tr') && el.closest('tr').querySelector('.cam-dayanak'); if (et) et.remove(); } // elle düzeltilen satır artık tahmin değil
     if (d.cam === 'ham'){ CAM.hamOto = String(v).trim() === ''; } if (d.cam === 'makineId'){ CAM.ayar = null; camAyarCiz(); } if (d.cam === 'not' || d.cam === 'durum' || d.cam === 'stokId') return; CAM.adim = null;
     if (secim && (s === 't' || s === 'k' || s === 'gecis' || s === 'kesme')){ camOlcuCiz(); var ge = byId('camOlcu').querySelector('[data-cam="' + d.cam + '"]'); if (ge) ge.focus(); } camYenile();
   }
   function camTik(e){
     var tu = e.target.closest('[data-camtur]'), b = e.target.closest('[data-camis]'), l, i;
-    if (tu){ if (tu.dataset.camtur === CAM.is) return; CAM.is = tu.dataset.camtur; CAM.ayar = null; CAM.ez = {}; CAM.adim = null; CAM.elle = false; CAM.nc = ''; camDosyaUygula(); camHepsi(); return; }
+    if (tu){ if (tu.dataset.camtur === CAM.is) return; CAM.is = tu.dataset.camtur; CAM.ayar = null; CAM.ez = {}; CAM.adim = null; CAM.elle = false; CAM.nc = ''; if (CAM_D && CAM_D.url) CAM_D.istenen = CAM.is; camDosyaUygula(); camHepsi(); return; }
     if (!b) return; var is = b.dataset.camis, liste = function(a){ return a.split('.').reduce(function(h, k){ return h[k]; }, CAM); };
-    if (is === 'dosya') byId('camDosya').click();
+    if (is === 'dosya') byId('camDosya').click(); else if (is === 'oku') camResimOku();
     else if (is === 'elle' || is === 'yeni'){ var kur = function(){ if (CAM_D && CAM_D.url) URL.revokeObjectURL(CAM_D.url); var m = CAM; CAM = Object.assign(camBos(m.is), { makineId: m.makineId, malzeme: m.malzeme, no: camYeniNo() }); CAM_D = null; if (is === 'elle'){ if (CAM.is === 'torna') CAM.dis = [{ d: '', z: 0, t: 'G1' }, { d: '', z: '', t: 'G1' }]; else { CAM.kalinlik = 10; CAM.geo.delik = [{ x: '', y: '', d: '', gecis: true, z1: '' }]; } } camHepsi(); var ilk = is === 'elle' && document.querySelector('#camOlcu .cam-tablo input'); if (ilk) ilk.focus(); };
       camBirak(kur, 'Kaydetmeden yeni programa geç'); }
     else if (is === 'ekle' || is === 'araya'){ CAM.kirli = true; l = liste(b.dataset.l); i = is === 'araya' ? Number(b.dataset.i) + 1 : l.length; var on = l[i - 1]; l.splice(i, 0, b.dataset.l === 'disler' ? { ic: '', d: '', p: '', z0: 0, z1: '', kanal: false } : b.dataset.l === 'geo.delik' ? { x: '', y: '', d: on ? on.d : '', gecis: true, z1: '' } : { d: on ? on.d : '', z: on ? on.z : 0, t: 'G1' }); camOlcuCiz(); camYenile(); }
@@ -35935,8 +36046,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     else if (is === 'dik') openForm({ title: 'Dikdörtgen kontur', fields: [{ key: 'en', label: 'X ölçüsü (mm)', type: 'number', required: true }, { key: 'boy', label: 'Y ölçüsü (mm)', type: 'number', required: true }, { key: 'r', label: 'Köşe radyüsü (mm)', type: 'number' }, { key: 'x', label: 'Sol alt köşe X', type: 'number' }, { key: 'y', label: 'Sol alt köşe Y', type: 'number' }], values: { r: 0, x: 0, y: 0 }, onSave: function(v){ var w = camSayi(v.en), q = camSayi(v.boy), r = camSayi(v.r), x = camSayi(v.x), y = camSayi(v.y); if (!(w > 0 && q > 0) || r < 0 || 2 * r > Math.min(w, q)){ toast('Ölçüler geçersiz.', true); return; } CAM.kirli = true; CAM.geo.kontur.push({ l: camDikdortgen(x, y, w, q, r) }); camFrezeTaraf(CAM.geo); camOlcuCiz(); camYenile(true); } });
     else if (is === 'ters'){ CAM_D.ters = !CAM_D.ters; camDosyaUygula(); if (CAM_D.ters) CAM.kesme = false; camHepsi(); }
     else if (is === 'ezsil'){ CAM.ez = {}; camYenile(true); } else if (is === 'olustur'){ CAM.elle = false; camYenile(true); }
-    else if (is === 'kopyala'){ if (!CAM.nc){ toast('Önce program oluşturun.', true); return; } var tm = function(){ toast('✓ Kopyalandı'); }, el = function(){ var t = byId('camNc'); t.focus(); t.select(); try { document.execCommand('copy'); tm(); } catch(x){ toast('Kopyalanamadı; metni seçip kopyalayın.', true); } }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(CAM.nc).then(tm, el); else el(); }
-    else if (is === 'indir') camIndir(CAM); else if (is === 'kaydet') camKaydet(); else if (is === 'ayarkaydet') camAyarKaydet();
+    else if (is === 'kopyala'){ if (camOnaysiz()) return; if (!CAM.nc){ toast('Önce program oluşturun.', true); return; } var tm = function(){ toast('✓ Kopyalandı'); }, el = function(){ var t = byId('camNc'); t.focus(); t.select(); try { document.execCommand('copy'); tm(); } catch(x){ toast('Kopyalanamadı; metni seçip kopyalayın.', true); } }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(CAM.nc).then(tm, el); else el(); }
+    else if (is === 'indir'){ if (!camOnaysiz()) camIndir(CAM); } else if (is === 'kaydet') camKaydet(); else if (is === 'ayarkaydet') camAyarKaydet();
     else if (is === 'ac') camAc(b.dataset.id); else if (is === 'lindir'){ var r = (state.cncProgramlari || []).find(function(x){ return x.id === b.dataset.id; }); if (r) camIndir({ nc: r.nc, no: r.programNo, ad: r.ad, son: null }); }
   }
   function camDikdortgen(x, y, w, h, r){ var l = [], n = [[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + h - r], [x + w - r, y + h], [x + r, y + h], [x, y + h - r], [x, y + r]], m = [[x + w - r, y + r], [x + w - r, y + h - r], [x + r, y + h - r], [x + r, y + r]]; for (var i = 0; i < 4; i++){ var a = n[2 * i], b = n[2 * i + 1], c = n[(2 * i + 2) % 8]; l.push(camSeg(a[0], a[1], b[0], b[1])); if (r > 0) l.push(camSeg(b[0], b[1], c[0], c[1], { z: m[i][0], r: m[i][1], R: r, cw: false })); } return l; }
@@ -35949,9 +36060,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     clearTimeout(_camZaman); camHesapla(); camSonucCiz(); if (!CAM.nc){ toast('Kaydedilecek program yok; önce ölçüleri girin.', true); return; } if (!String(CAM.ad).trim()){ toast('Program adını yazın.', true); byId('camAd').focus(); return; }
     var c = CAM, eski = c.id && (state.cncProgramlari || []).find(function(r){ return r.id === c.id; }), g = {}, no = camSayi(c.no), durum = c.durum, tarihsiz = function(t){ return String(t || '').replace(/\(OZERP CAM[^)]*\)/, ''); }, s = c.son || {};
     var ayni = (state.cncProgramlari || []).find(function(r){ return r.id !== c.id && Number(r.programNo) === no && (r.makineId || '') === (c.makineId || ''); });
-    ['is', 'ham', 'hamOto', 'hamIc', 'alinPay', 'disari', 'zSon', 'kesme', 'dis', 'ic', 'disler', 'geo', 'kalinlik', 'sifir', 'guvenZ', 'ez', 'malzeme', 'elle'].forEach(function(k){ g[k] = c[k]; }); g.ayar = camAyarAl();
+    ['is', 'ham', 'hamOto', 'hamIc', 'alinPay', 'disari', 'zSon', 'kesme', 'dis', 'ic', 'disler', 'geo', 'kalinlik', 'sifir', 'guvenZ', 'ez', 'malzeme', 'elle', 'okuma'].forEach(function(k){ g[k] = c[k]; }); g.ayar = camAyarAl();
     var yaz = function(){
       if (eski && eski.durum !== 'Taslak' && durum === eski.durum && tarihsiz(eski.nc) !== tarihsiz(c.nc)){ durum = c.durum = 'Taslak'; byId('camDurum').value = durum; toast('Program metni değişti; durum "Taslak" yapıldı, yeniden denenmeli.'); }
+      if (durum !== 'Taslak' && camOnaysiz()) return;
       if (durum !== 'Taslak' && s.hata && s.hata.length){ toast('Hatası olan program "' + durum + '" olarak kaydedilemez.', true); return; }
       var v = { ad: String(c.ad).trim(), programNo: no, islem: c.is, malzeme: c.malzeme, makineId: c.makineId || '', stokId: c.stokId || '', durum: durum, not: c.not || '', dosyaAd: c.dosyaAd || '', tarih: todayISO(), sureDk: s.sim ? camY(s.sim.sure, 2) : 0, hataSayisi: (s.hata || []).length, nc: c.nc, girdi: JSON.stringify(g) };
       (c.id ? kayitGuncelle('cncProgramlari', c.id, v) : kayitEkle('cncProgramlari', v)).then(function(r){ if (CAM === c && !c.id && r && r.id) c.id = r.id; if (CAM === c) c.kirli = false; if (CAM === c) byId('camKayitBilgi').textContent = 'Kayıtlı program düzenleniyor'; toast('✓ Kaydedildi'); }).catch(function(x){ toast('Kaydedilemedi: ' + dbErrMsg(x), true); });

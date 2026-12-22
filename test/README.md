@@ -16,6 +16,8 @@ Test altı şeye bakar:
    (±1 ₺ farkla) test başarısız olur. Özet › Gider › Maaş › bir satır › Geri tıklamasının çalıştığına da bakılır.
 6. **CNC programı (CAM) doğru mu?** Ölçüsü bilinen parçalar (`test/cam/*.step` ve bir DXF) yüklenir; okunan ölçüler, NC satırları ve benzetim
    sonucu denetlenir. Sonra doğru program bilerek bozulur (ölçü, nokta, hızlı dalma, F, G40…); benzetim yakalamazsa test başarısız olur.
+   Resimden okuma da burada sınanır: servis yerine sabit bir yanıt verilir; ölçü tablosuna çevirme, tutmayan ölçülerin soru olarak çıkması ve
+   onay verilmeden programın indirilememesi denetlenir. Resmin ne kadar doğru okunduğu burada **ölçülmez** (gerçek servise bağlanılmaz).
 
 GitHub'da her push'ta ve pull request'te kendiliğinden çalışır (Actions › Test). Başarısız olursa her sekmenin ekran görüntüsü indirilebilir.
 

@@ -70,5 +70,30 @@ module.exports = async function cam(p){
   n++; if (!await kayitli('Taslak')) l.push('metni değişen onaylı program Taslak\'a dönmedi');
   const ikinci = await H('CAM.nc'); n++; if (ilk === ikinci) l.push('delik çapı değişince NC metni değişmedi');
   await H('camAc(state.cncProgramlari[0].id), 0'); esit('kayıtlı program açılınca metin', await H('CAM.nc') === ikinci && !await H('CAM.elle'), true);
+
+  // 7) resimden okuma (r466): servis yerine sabit yanıt; ölçü tablosuna çevirme, denetimler ve onay kapısı sınanır (okuma doğruluğu değil)
+  const N = (cap, z, ek) => Object.assign({ cap, z, bagla: 'dogru', yay_r: 0, kose: 'yok', kose_mm: 0, dayanak: 'yazili' }, ek), pah = { kose: 'pah45', kose_mm: 1 };
+  const bosFreze = { kalinlik: 0, kontur: { dikdortgen: false, x: 0, y: 0, genislik: 0, yukseklik: 0, kose_r: 0 }, delikler: [] }, olcu = l => l.map(yazi => ({ yazi, konu: '' }));
+  const burc = { tur: 'torna', parca_adi: 'Burç', malzeme: 'C45', birim: 'mm', olculer: olcu(['Ø60', 'Ø50 h7', 'Ø46', 'Ø24 H8', 'Ø20', '50', '30', '15', '4', '25', '1x45°']), freze: bosFreze, sorular: [],
+    torna: { boy: 50, disler: [], dis: [N(50, 0, pah), N(50, -15), N(46, -15), N(46, -19, { dayanak: 'hesap' }), N(50, -19, { dayanak: 'hesap' }), N(50, -30), N(60, -30), N(60, -50)], ic: [N(24, 0, pah), N(24, -25), N(20, -25), N(20, -50)] } };
+  const servis = o => H('camOkuIstek = function(g){ window.__giden = g; return Promise.resolve({ okunan: ' + JSON.stringify(o) + ' }); }, 0'), cevir = (o, metin) => H('camOkuCevir(' + JSON.stringify(o) + ', ' + JSON.stringify(metin || '') + ')');
+  const resim = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 4000; c.height = 2800; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 4000, 2800); return c.toDataURL('image/png').split(',')[1]; });
+  const eskiId = await H('CAM.id'), oku = async () => { await p.evaluate(() => document.querySelector('[data-camis="oku"]').click()); await p.waitForFunction(() => !window.__ozerp.hesapla('CAM_D.okuyor') && window.__ozerp.hesapla('!!(CAM.okuma || CAM_D.hata)'), null, { timeout: 10000 }); };
+  await servis(burc); await yukle({ name: 'burc foto.png', mimeType: 'image/png', buffer: Buffer.from(resim, 'base64') }); await H('CAM.kirli = false, 0'); await oku();
+  esit('gönderilen görüntü sayısı', await p.evaluate(() => window.__giden.resimler.length), 5);
+  esit('resimden dış profil', await satir('dis'), '48/0 50/-1 50/-15 46/-15 46/-19 50/-19 50/-30 60/-30 60/-50'); esit('resimden iç profil', await satir('ic'), '26/0 24/-1 24/-25 20/-25 20/-50');
+  esit('okunan parça yeni programdır', [!!eskiId, await H('CAM.id'), await H('CAM.ad'), await H('CAM.durum')], [true, '', 'burc foto', 'Taslak']);
+  n++; if (!/OLCULER RESIMDEN OKUNDU/.test(await H('CAM.nc')) || !await H('camOnaysiz()')) l.push('onaylanmamış okuma işaretlenmedi');
+  // engelin kırmızı uyarısı hata kaydına da düşer: yalnız bu beklenen kayıt çıkarılır
+  esit('onaysız indirmede uyarı', await H('errorLog.splice(0).filter(function(x){ var bek = /Önce okunan ölçüleri/.test(JSON.stringify(x)); if (!bek) errorLog.push(x); return bek; }).length'), 1);
+  await p.evaluate(() => document.querySelector('[data-camonay]').click()); const govde = t => t.split('\n').filter(s => !/^[(O%]/.test(s)).join('\n');
+  esit('onaylanınca program STEP ile aynı', [govde(await H('CAM.nc')) === govde(nc), await H('camOnaysiz()')], [true, false]);
+  const soru = async (ad, o, re, metin) => { n++; const s = (await cevir(o, metin)).sorular; if (!s.some(x => re.test(x))) l.push('okuma denetimi yakalamadı (' + ad + '): ' + JSON.stringify(s)); }, degis = fn => { const o = JSON.parse(JSON.stringify(burc)); fn(o); return o; };
+  esit('temiz okumada soru yok', (await cevir(burc)).sorular, []);
+  await soru('tam boy tutmuyor', degis(o => { o.torna.boy = 52; }), /tam boy 52/); await soru('yazılmayan çap', degis(o => { o.torna.dis[2].cap = o.torna.dis[3].cap = 44; }), /Ø44 çizimde yazılı/);
+  await soru('tahmin', degis(o => { o.torna.dis[5].dayanak = 'tahmin'; }), /1 nokta.*tahmin/); await soru('PDF metninde yok', burc, /"Ø46" ölçüsü PDF metninde/, '60 50 h7 24 H8 20 30 15 4 25 1x45°');
+  esit('inç çizim', (await cevir(degis(o => { o.birim = 'inc'; }))).dis.slice(-1)[0], { d: 1524, z: -1270, t: 'G1', r: '', k: '', kv: '', o: '' });
+  await servis(degis(o => { o.tur = 'okunamadi'; o.sorular = ['Bulanık.']; })); await H('CAM.kirli = false, 0'); await p.evaluate(() => document.querySelector('[data-camis="oku"]').click()); await p.waitForFunction(() => window.__ozerp.hesapla('CAM_D.hata'), null, { timeout: 10000 });
+  esit('okunamayan resim eski ölçüleri bozmaz', [/Bulanık/.test(await H('CAM_D.hata')), await H('CAM.dis.length')], [true, 9]);
   return { l, n };
 };
