@@ -39,6 +39,8 @@ async function programiAc(tarayici, port, hatalar){
   const ctx = await tarayici.newContext({ viewport: { width: 1400, height: 1000 }, timezoneId: 'Europe/Istanbul', locale: 'tr-TR', serviceWorkers: 'block' });
   // dış kaynaklar (yazı tipi, kütüphaneler) yüklenmez: test ağsız ve her yerde aynı çalışsın
   await ctx.route(u => u.hostname !== '127.0.0.1', r => r.fulfill({ status: 200, body: '' }));
+  // PDF okuyucu (pdf.js) dışarıdan değil test/node_modules'ten gelir; sürümü index.html'deki CAM_PDFJS ile aynı olmalı
+  await ctx.route(/\/pdf\.js\/3\.11\.174\/pdf(\.worker)?\.min\.js$/, r => r.fulfill({ path: path.join(__dirname, 'node_modules/pdfjs-dist/build', r.request().url().split('/').pop()), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
   const p = await ctx.newPage();
   await p.clock.setFixedTime(new Date(SAAT));
   p.on('pageerror', e => hatalar.push('sayfa hatası: ' + e.message));

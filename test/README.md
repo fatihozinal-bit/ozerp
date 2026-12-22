@@ -18,6 +18,10 @@ Test altı şeye bakar:
    sonucu denetlenir. Sonra doğru program bilerek bozulur (ölçü, nokta, hızlı dalma, F, G40…); benzetim yakalamazsa test başarısız olur.
    Resimden okuma da burada sınanır: servis yerine sabit bir yanıt verilir; ölçü tablosuna çevirme, tutmayan ölçülerin soru olarak çıkması ve
    onay verilmeden programın indirilememesi denetlenir. Resmin ne kadar doğru okunduğu burada **ölçülmez** (gerçek servise bağlanılmaz).
+   CAD programından çıkmış PDF'ler ise gerçekten okunur (`test/cam/*.pdf`; ölçüleri bilinen, üç ayrı PDF üreticisinden çıkmış çizimler).
+   Okunan ölçüler, her satırın dayanağı (yazılı / hesap / ölçüldü), yazıyla çizimin tutmadığı yerlerin söylenmesi, taranmış ve yazısı çizgiye
+   çevrilmiş PDF'lerin geri çevrilmesi denetlenir. PDF okuyucu (pdf.js) `test/node_modules`'ten gelir; `test/package.json`'daki sürüm
+   `index.html`'deki `CAM_PDFJS` ile aynı olmalıdır.
 
 GitHub'da her push'ta ve pull request'te kendiliğinden çalışır (Actions › Test). Başarısız olursa her sekmenin ekran görüntüsü indirilebilir.
 

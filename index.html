@@ -2400,7 +2400,7 @@
   @media (max-width: 767px){ #panel-cam .cam-tablo input[type=text], #panel-cam .cam-tablo select { font-size:16px; min-height:36px; } #panel-cam .cam-tablo input[type=text] { min-width:72px; } #panel-cam .cam-tablo select { min-width:104px; } #panel-cam .cam-dug .btn { min-width:36px; } #panel-cam #camNc { font-size:16px; } }
   @media (max-width: 1100px){ #panel-cam .cam-iki { grid-template-columns:minmax(0, 1fr); } #panel-cam .cam-sag { position:static; } }
   #panel-cam .cam-okuma { border-top:1px solid var(--border); padding-top:8px; margin-bottom:10px; font-size:12.5px; } #panel-cam .cam-okunan { display:flex; flex-wrap:wrap; gap:4px; margin:5px 0 8px; } #panel-cam .cam-okunan .cam-supheli { background:var(--warn-soft); outline:1px solid var(--warn-strong); }
-  #panel-cam .cam-onay { display:flex; align-items:center; gap:7px; font-weight:600; margin:8px 0 0; } #panel-cam .cam-dayanak { display:inline-block; margin-left:4px; padding:0 4px; font-size:10px; background:var(--surface-alt); } #panel-cam .cam-dayanak.cam-tahmin { background:var(--bad-soft); color:var(--bad); font-weight:600; }
+  #panel-cam .cam-onay { display:flex; align-items:center; gap:7px; font-weight:600; margin:8px 0 0; } #panel-cam .cam-dayanak { display:inline-block; margin-left:4px; padding:0 4px; font-size:10px; background:var(--surface-alt); } #panel-cam .cam-dayanak.cam-ölçüldü { background:var(--warn-soft); } #panel-cam .cam-dayanak.cam-tahmin { background:var(--bad-soft); color:var(--bad); font-weight:600; }
 </style>
 </head>
 <body>
@@ -2537,7 +2537,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-22-r466</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-22-r467</div>
     </div>
   </nav>
   <main>
@@ -34635,7 +34635,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     document.addEventListener('visibilitychange', function(){ if (!document.hidden) yeniSurumBak(); });
   }
 // ===== m26_cam.js — CNC programı (CAM): STEP / DXF okuma, Fanuc torna ve freze programı, benzetim (r465) =====
-  // Bölümler: geometri → dosya okuma → torna (plan, NC) → benzetim → freze → ekran. STEP / DXF bu sayfada okunur, bir yere gönderilmez; PDF / fotoğraf ancak "Ölçüleri resimden oku" denince okuma servisine gider (r466).
+  // Bölümler: geometri → dosya okuma → torna (plan, NC) → benzetim → freze → ekran. STEP / DXF bu sayfada okunur, bir yere gönderilmez; CAD'den çıkmış PDF de öyle (r467). Fotoğraf ancak "Yapay zekâ ile oku" denince ücretli okuma servisine gider.
   // Koordinatlar tornada (z, r) = (boy, yarıçap); ön alın Z0, ayna eksi yönde. Yay: c = { z, r, R, cw }. Frezede aynı parça (x, y) olarak kullanılır.
   // Benzetim (camTornaSim / camFrezeSim) üreticinin iç verisine bakmaz: NC metnini baştan okur. Elle düzeltilen metin de aynı denetimden geçer.
 // ===== m26_cam.js — CNC Programı (CAM): STEP / DXF / elle profil → takım yolu → Fanuc NC kodu, benzetim ve kontrol =====
@@ -35001,8 +35001,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     p.eksen = camY(eks); p.eksenNasil = nasil; p.yarim = /yarım/.test(nasil); p.grup = gi; p.gruplar = gr.slice(0, 12).map(function(q){ return camY(q.k.x1 - q.k.x0, 1) + ' × ' + camY(q.k.y1 - q.k.y0, 1); });
     if (p.yarim) p.uyari.push('Eksen çizgisi bulunamadı ve görünüş simetrik değil: yarım görünüş sayıldı, alt kenar eksen alındı. Çapları çizimle karşılaştırın.');
     // DXF görünüşünde iç çizgiler kesit mi kenar mı belli değil: iç profil dosyadan alınmaz
-    if (p.ic.length || p.icArka.length || p.boydan){ if (p.boydan) p.uyari.push('Görünüş eksene kadar kapanmıyor (içi boş çizilmiş olabilir). İç çapları kontrol edin.'); else { p.ic = []; p.icArka = []; } }
-    p.uyari.push('DXF\'ten yalnız dış profil alındı. Delik ve iç çapları "İç profil" tablosuna yazın.');
+    if (!o.kesit && (p.ic.length || p.icArka.length || p.boydan)){ if (p.boydan) p.uyari.push('Görünüş eksene kadar kapanmıyor (içi boş çizilmiş olabilir). İç çapları kontrol edin.'); else { p.ic = []; p.icArka = []; } }
+    if (!o.kesit) p.uyari.push('DXF\'ten yalnız dış profil alındı. Delik ve iç çapları "İç profil" tablosuna yazın.');
     return Object.assign(camOnSec(p), { yarim: p.yarim, grup: p.grup, gruplar: p.gruplar, eksenNasil: p.eksenNasil });
   }
   // Freze: kapalı konturlar ve daireler
@@ -35703,7 +35703,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return { hareket: har, uyari: uy, hata: ht, sure: sure + Object.keys(tl).length * 0.12, kesme: har.reduce(function(a, h){ return a + (h.hiz ? 0 : h.dk); }, 0) };
   }
   // ---------- Resimden ölçü okuma (r466) ----------
-  // PDF / fotoğraf → sayfanın tamamı + dört yakın çekim → Supabase işlevi (supabase/functions/cizim-oku) → ölçü tablosu.
+  // Fotoğraf / taranmış PDF, yalnız ücretli servis kuruluysa: sayfanın tamamı + dört yakın çekim → Supabase işlevi (supabase/functions/cizim-oku) → ölçü tablosu.
   // Okunan ölçü doğrulanmış sayılmaz: hesaplanan / tahmin edilen satırlar işaretlenir, tutmayanlar soru olarak çıkar;
   // kişi "çizimle karşılaştırdım" demeden program indirilmez, kopyalanmaz, Taslak dışında kaydedilmez.
   var CAM_PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', supaIstemci = null;
@@ -35720,11 +35720,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var o = Math.min(1, 2576 / Math.max(w, h)), sig = function(k){ return Math.ceil(w * k / 28) * Math.ceil(h * k / 28) <= 4784 && Math.ceil(Math.max(w, h) * k / 28) * 28 <= 2576; };
     while (!sig(o)) o *= 0.995; return { w: Math.max(1, Math.floor(w * o)), h: Math.max(1, Math.floor(h * o)) };
   }
+  function camPdfAc(d){ return scriptYukle(CAM_PDFJS + 'pdf.min.js').then(function(){ if (!window.pdfjsLib) throw 0; window.pdfjsLib.GlobalWorkerOptions.workerSrc = CAM_PDFJS + 'pdf.worker.min.js'; return d.dosya.arrayBuffer(); }).catch(function(){ throw new Error('PDF okuyucu yüklenemedi; internet bağlantısını kontrol edin.'); }).then(function(b){ return window.pdfjsLib.getDocument({ data: new Uint8Array(b), isEvalSupported: false }).promise; }); }
   function camResimAc(d){ // → { el, w, h, metin, sayfaSay }
     if (d.tur !== 'pdf') return new Promise(function(ok, hata){ var im = new Image(); im.onload = function(){ ok({ el: im, w: im.naturalWidth, h: im.naturalHeight, metin: '', sayfaSay: 1 }); }; im.onerror = function(){ hata(new Error('Resim açılamadı.')); }; im.src = d.url; });
-    return scriptYukle(CAM_PDFJS + 'pdf.min.js').then(function(){ window.pdfjsLib.GlobalWorkerOptions.workerSrc = CAM_PDFJS + 'pdf.worker.min.js'; return d.dosya.arrayBuffer(); })
-      .then(function(b){ return window.pdfjsLib.getDocument({ data: new Uint8Array(b), isEvalSupported: false }).promise; })
-      .then(function(pdf){
+    return camPdfAc(d).then(function(pdf){
         if (pdf.numPages > 1 && !d.sayfa) return { sayfaSay: pdf.numPages };
         return pdf.getPage(Math.max(1, Math.min(pdf.numPages, Number(d.sayfa) || 1))).then(function(s){
           var v = s.getViewport({ scale: 1 }), o = Math.min(4600 / Math.max(v.width, v.height), Math.sqrt(15e6 / (v.width * v.height))); v = s.getViewport({ scale: o });
@@ -35781,29 +35780,325 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function camOnaysiz(){ // okunan ölçüler doğrulanmadan program dışarı çıkmaz
     if (!CAM.okuma || CAM.okuma.onay) return false; toast('Önce okunan ölçüleri çizimle karşılaştırıp onay kutusunu işaretleyin.', true); var k = document.querySelector('#camDosyaBilgi [data-camonay]'); if (k){ k.scrollIntoView({ block: 'center' }); k.focus(); } return true;
   }
+  // İlk okuma yeni parçadır: ekranda kayıtlı başka bir program açıksa onun üstüne yazılmasın
+  function camOkuBas(d, is, ek){
+    var e = CAM, kim = { id: e.id, durum: e.durum, no: e.no, stokId: e.stokId, not: e.not, ad: e.ad };
+    if (!d.okundu){ if (e.id) kim = { no: camYeniNo(), ad: '' }; if (!kim.ad || kim.ad === d.eskiAd) kim.ad = d.ad.replace(/\.[^.]+$/, ''); } d.okundu = true;
+    CAM = Object.assign(camBos(is), kim, { makineId: e.makineId, alinPay: e.alinPay, ayar: e.is === is ? e.ayar : null, dosyaAd: d.ad, malzeme: e.malzeme, kirli: true }, ek);
+  }
+  // CAD'den çıkmış PDF: çizgi ve yazılar bu bilgisayarda okunur (ücretsiz, bir yere gönderilmez)
+  function camPdfOku(){
+    var d = CAM_D; if (!d || d.tur !== 'pdf' || !d.dosya || d.okuyor) return;
+    camBirak(function(){
+      var sn = _camSurum, gecerli = function(){ return sn === _camSurum && CAM_D === d; }; d.okuyor = 'pdf'; d.hata = ''; camDosyaCiz();
+      camPdfAc(d).then(function(pdf){ d.sayfaSay = pdf.numPages; return pdf.getPage(Math.max(1, Math.min(pdf.numPages, Number(d.sayfa) || 1))); }).then(function(s){ return camPdfVeri(s, window.pdfjsLib.OPS); }).then(function(ham){
+        d.okuyor = false; if (!gecerli()) return; var n = ham.cizgi.reduce(function(t, q){ return t + q.l.length; }, 0);
+        if (n < 8) throw new Error(ham.resim ? 'Bu PDF taranmış bir resim: içinde çizgi ve ölçü bilgisi yok. Müşteriden CAD programından kaydedilmiş PDF, DXF ya da STEP isteyin; yoksa ölçüleri tabloya yazın.' : 'Bu sayfada çizim bulunamadı' + (d.sayfaSay > 1 ? '; başka sayfa seçin.' : '.'));
+        var v = Object.assign({ pdf: true }, camPdfCoz(ham, d.olcek || '')); if (!v.yz.length) throw new Error('Bu sayfada okunabilen ölçü yok: yazılar çizgiye çevrilmiş olabilir. DXF ya da STEP dosyası isteyin; yoksa ölçüleri tabloya yazın.'); if (!v.gorunusler.length) throw new Error('Sayfada parça görünüşü ayırt edilemedi. Ölçüleri tabloya yazın ya da DXF yükleyin.');
+        d.ham = ham; d.v = v; d.grup = ''; d.ters = false; camOkuBas(d, d.istenen || camPdfTurBul(v), { kirli: false }); camDosyaUygula(); camHepsi(); toast('Ölçüler okundu. Çizimle karşılaştırıp onaylayın.');
+      }).catch(function(x){ d.okuyor = false; if (!gecerli()) return; d.hata = x && x.name === 'PasswordException' ? 'PDF parola korumalı.' : x && x.message || 'Okunamadı.'; camDosyaCiz(); });
+    }, 'Kaydetmeden oku');
+  }
   function camResimOku(){
     var d = CAM_D; if (!d || !d.url || d.okuyor) return;
     camBirak(function(){
       var sn = _camSurum, t0 = Date.now(), sayac = setInterval(function(){ var e = byId('camOkuSure'); if (e) e.textContent = Math.round((Date.now() - t0) / 1000) + ' sn'; }, 1000), gecerli = function(){ return sn === _camSurum && CAM_D === d; }, metin = '';
-      var bitti = function(){ clearInterval(sayac); d.okuyor = false; }; d.okuyor = true; d.hata = ''; camDosyaCiz();
+      var bitti = function(){ clearInterval(sayac); d.okuyor = false; }; d.okuyor = 'ai'; d.hata = ''; camDosyaCiz();
       camResimAc(d).then(function(k){
         d.sayfaSay = k.sayfaSay; if (!k.el){ d.sayfa = '1'; bitti(); if (gecerli()){ camDosyaCiz(); toast('PDF ' + k.sayfaSay + ' sayfa. Okunacak sayfayı seçip yeniden basın.'); } return null; }
         if (Math.max(k.w, k.h) < 900) throw new Error('Resim çok küçük (' + k.w + '×' + k.h + ' piksel), rakamlar okunmaz. Daha net bir fotoğraf ya da PDF yükleyin.');
         metin = k.metin; return camOkuIstek({ resimler: camResimParca(k), metin: metin, istenen: d.istenen || '' });
       }).then(function(y){
         if (!y) return; bitti(); if (!gecerli()) return; var o = y.okunan; if (!o || o.tur === 'okunamadi' || !o.torna || !o.freze) throw new Error('Ölçüler okunamadı' + (o && o.sorular && o.sorular.length ? ': ' + o.sorular.join(' ') : '.'));
-        var s = camOkuCevir(o, metin), e = CAM, kim = { id: e.id, durum: e.durum, no: e.no, stokId: e.stokId, not: e.not, ad: e.ad };
-        // ilk okuma yeni parçadır: ekranda kayıtlı başka bir program açıksa onun üstüne yazılmasın
-        if (!d.okundu){ if (e.id) kim = { no: camYeniNo(), ad: '' }; if (!kim.ad || kim.ad === d.eskiAd) kim.ad = d.ad.replace(/\.[^.]+$/, ''); } d.okundu = true;
-        CAM = Object.assign(camBos(s.is), kim, { makineId: e.makineId, alinPay: e.alinPay, ayar: e.is === s.is ? e.ayar : null, dosyaAd: d.ad, malzeme: s.malzeme || e.malzeme, dis: s.dis, ic: s.ic, disler: s.disler, geo: s.geo, kalinlik: s.kalinlik, kirli: true, okuma: { onay: false, olculer: s.olculer, sorular: s.sorular } });
+var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malzeme || CAM.malzeme, dis: s.dis, ic: s.ic, disler: s.disler, geo: s.geo, kalinlik: s.kalinlik, okuma: { onay: false, olculer: s.olculer, sorular: s.sorular, dosya: d.ad } });
         camFrezeTaraf(CAM.geo); camHepsi(); toast('Ölçüler okundu. Çizimle karşılaştırıp onaylayın.');
       }).catch(function(x){ bitti(); if (!gecerli()) return; d.hata = x && x.message || 'Okunamadı.'; camDosyaCiz(); });
     }, 'Kaydetmeden yeniden oku');
   }
   function camOkumaCiz(){ // okunan ölçüler, sorular, onay
     var o = CAM.okuma; if (!o) return '';
-    return '<div class="cam-okuma"><b>Çizimde okunan ölçüler</b><div class="cam-okunan">' + o.olculer.map(function(x){ return '<span class="pill' + (x.supheli ? ' cam-supheli' : '') + '" title="' + escAttr(x.konu) + '">' + esc(x.yazi) + '</span>'; }).join('') + '</div>' +
+    return '<div class="cam-okuma"><b>Çizimde okunan ölçüler' + (o.dosya && CAM_D && CAM_D.ad !== o.dosya ? ' (' + esc(o.dosya) + ')' : '') + '</b><div class="cam-okunan">' + o.olculer.map(function(x){ return '<span class="pill' + (x.supheli ? ' cam-supheli' : '') + '" title="' + escAttr(x.konu) + '">' + esc(x.yazi) + '</span>'; }).join('') + '</div>' +
       o.sorular.map(function(s){ return '<div class="cam-mesaj cam-uy"><b>Bakın</b> ' + esc(s) + '</div>'; }).join('') + '<label class="cam-onay"><input type="checkbox" data-camonay' + (o.onay ? ' checked' : '') + '> Tablodaki ölçüleri çizimle tek tek karşılaştırdım, doğru</label></div>';
+  }
+  // ---------- CAD'den çıkmış PDF'ten ölçü okuma (r467) ----------
+  // CAD programının PDF'inde çizgiler ve ölçü yazıları resim değil, konumlu veridir: yapay zekâ olmadan, bu bilgisayarda okunur.
+  // 1) çizgi + ok ucu + yazı çıkarılır, 2) ölçek, yazılı ölçülerin ok uçları arasındaki boya oranından bulunur, 3) köşelerin yeri yazılı
+  // ölçülerden zincirle hesaplanır; yazılı ölçüsü olmayan yer çizginin boyundan ölçülür ve tabloda "ölçüldü" diye işaretlenir.
+  // Taranmış PDF / fotoğrafta çizgi verisi yoktur, buradan okunamaz. Kâğıt birimi mm, y yukarı.
+  function camCarp(m, n){ return [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]; }
+  function camUcNokta(a, b, c){ // üç noktadan geçen daire
+    var d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1])); if (Math.abs(d) < 1e-9) return null;
+    var A = a[0] * a[0] + a[1] * a[1], B = b[0] * b[0] + b[1] * b[1], C = c[0] * c[0] + c[1] * c[1], x = (A * (b[1] - c[1]) + B * (c[1] - a[1]) + C * (a[1] - b[1])) / d, y = (A * (c[0] - b[0]) + B * (a[0] - c[0]) + C * (b[0] - a[0])) / d;
+    return { z: x, r: y, R: camUz(x, y, a[0], a[1]) };
+  }
+  function camYayNokta(p){ // noktalar tek bir yayın üstündeyse yay, değilse null
+    var n = p.length - 1, o = p[Math.round(n / 2)], c = camUcNokta(p[0], o, p[n]); if (!c && camUz(p[0][0], p[0][1], p[n][0], p[n][1]) < 0.01 && n > 5) c = camUcNokta(p[0], p[Math.round(n / 3)], p[Math.round(2 * n / 3)]);
+    if (!c || c.R > 3000 || p.some(function(q){ return Math.abs(camUz(q[0], q[1], c.z, c.r) - c.R) > 0.008 + 0.0015 * c.R; })) return null;
+    var e = camUz(p[0][0], p[0][1], p[n][0], p[n][1]) < 0.01 ? p[Math.round(2 * n / 3)] : p[n], q0 = e === p[n] ? o : p[Math.round(n / 3)]; c.cw = (q0[0] - p[0][0]) * (e[1] - q0[1]) - (q0[1] - p[0][1]) * (e[0] - q0[0]) < 0; return camSeg(p[0][0], p[0][1], p[n][0], p[n][1], c);
+  }
+  // Kısa kırıklarla çizilmiş yaylar: uzunlukları ve dönüşleri birbirine yakın ardışık doğrular
+  function camKirikYay(l){
+    var out = [], i = 0, ac = function(s){ return Math.atan2(s.r1 - s.r0, s.z1 - s.z0); }, don = function(a, b){ var t = ac(b) - ac(a); while (t > Math.PI) t -= 2 * Math.PI; while (t <= -Math.PI) t += 2 * Math.PI; return t; };
+    while (i < l.length){
+      var j = i, t0 = null; if (!l[i].c) while (j + 1 < l.length && !l[j + 1].c && camUz(l[j].z1, l[j].r1, l[j + 1].z0, l[j + 1].r0) < 1e-6){ var t = don(l[j], l[j + 1]), b0 = camBoy(l[j]), b1 = camBoy(l[j + 1]); if (Math.abs(t) < 0.004 || Math.abs(t) > 0.5 || (t0 != null && Math.abs(t / t0 - 1) > 0.35) || (j > i && Math.abs(b1 / b0 - 1) > 0.35 && j + 2 < l.length && t0 == null)) break; t0 = t0 == null ? t : t0; j++; }
+      var y = j - i >= 5 ? camYayNokta([[l[i].z0, l[i].r0]].concat(l.slice(i, j + 1).map(function(s){ return [s.z1, s.r1]; }))) : null;
+      if (y){ out.push(y); i = j + 1; } else { out.push(l[i]); i++; }
+    }
+    return out;
+  }
+  function camPdfVeri(s, OPS){ // pdf.js sayfası → { cizgi: [{ l, en, renk, kesik }], ok: [{ x, y, a }], yazi: [{ t, x, y, a, h, w }], resim, W, H }
+    var vp = s.getViewport({ scale: 25.4 / 72 * (s.userUnit || 1) }), T0 = vp.transform, H = vp.height, ana = [T0[0], -T0[1], T0[2], -T0[3], T0[4], H - T0[5]];
+    return Promise.all([s.getOperatorList(), s.getTextContent()]).then(function(x){
+      var fn = x[0].fnArray, ar = x[0].argsArray, d = { m: ana, en: 1, kesik: [], renk: '#000000', dolgu: '#000000' }, yig = [], alt = [], v = { cizgi: [], ok: [], yazi: [], resim: 0, W: vp.width, H: H }, i;
+      var nk = function(a, b){ return [d.m[0] * a + d.m[2] * b + d.m[4], d.m[1] * a + d.m[3] * b + d.m[5]]; }, renk = function(a){ return typeof a[0] === 'string' ? a[0] : a.length === 3 || a[0] && a[0].length === 3 ? '#' + [].slice.call(a.length === 3 ? a : a[0]).map(function(c){ return ('0' + Math.round(c).toString(16)).slice(-2); }).join('') : '#000000'; };
+      var ciz = function(kapat){ if (/^#f[a-f0-9]f[a-f0-9]f[a-f0-9]$/i.test(d.renk)) return; var o = Math.sqrt(Math.abs(d.m[0] * d.m[3] - d.m[1] * d.m[2]));
+        alt.forEach(function(p){ var l = p.l; if (kapat && l.length && camUz(p.x, p.y, l[0].z0, l[0].r0) > 1e-6) l = l.concat([camSeg(p.x, p.y, l[0].z0, l[0].r0)]); l = camKirikYay(l.filter(function(q){ return q.c || camBoy(q) > 1e-4; })); if (l.length) v.cizgi.push({ l: l, en: Math.round(d.en * o * 100) / 100, renk: d.renk, kesik: d.kesik.map(function(k){ return k * o; }), serbest: p.serbest }); }); };
+      var dol = function(){ alt.forEach(function(p){ // küçük dolu üçgen: ölçü okunun ucu
+        var n = []; p.l.forEach(function(q){ [[q.z0, q.r0], [q.z1, q.r1]].forEach(function(a){ if (!n.some(function(b){ return camUz(a[0], a[1], b[0], b[1]) < 0.02; })) n.push(a); }); }); if (n.length < 3 || n.length > 5) return;
+        var en = null; n.forEach(function(a, k){ var u = n.filter(function(_, j){ return j !== k; }), ox = 0, oy = 0, top = 0; u.forEach(function(b){ ox += b[0] / u.length; oy += b[1] / u.length; }); u.forEach(function(b){ top = Math.max(top, camUz(b[0], b[1], u[0][0], u[0][1])); }); var b = camUz(a[0], a[1], ox, oy); if (!en || b / (top + 1e-6) > en.o) en = { o: b / (top + 1e-6), b: b, x: a[0], y: a[1], a: Math.atan2(a[1] - oy, a[0] - ox) }; });
+        if (en.o > 0.9 && en.b > 0.6 && en.b < 9) v.ok.push({ x: en.x, y: en.y, a: en.a, b: en.b }); }); };
+      for (i = 0; i < fn.length; i++){ var a = ar[i];
+        switch (fn[i]){
+          case OPS.save: yig.push(Object.assign({}, d)); break;
+          case OPS.restore: if (yig.length) d = yig.pop(); break;
+          case OPS.transform: d.m = camCarp(d.m, a); break;
+          case OPS.paintFormXObjectBegin: yig.push(Object.assign({}, d)); if (a && a[0]) d.m = camCarp(d.m, a[0]); break;
+          case OPS.paintFormXObjectEnd: if (yig.length) d = yig.pop(); break;
+          case OPS.setLineWidth: d.en = a[0]; break;
+          case OPS.setDash: d.kesik = [].slice.call(a[0] || []); break;
+          case OPS.setGState: a[0].forEach(function(q){ if (q[0] === 'LW') d.en = q[1]; if (q[0] === 'D') d.kesik = [].slice.call(q[1][0] || []); }); break;
+          case OPS.setStrokeRGBColor: d.renk = renk(a); break;
+          case OPS.paintImageXObject: case OPS.paintJpegXObject: case OPS.paintInlineImageXObject: case OPS.paintImageMaskXObject: v.resim++; break;
+          case OPS.constructPath: (function(){
+            var is = a[0], k = a[1], j = 0, p = alt[alt.length - 1], yeni = function(q){ p = { l: [], x: q[0], y: q[1], bx: q[0], by: q[1] }; alt.push(p); }, git = function(q){ if (!p) return yeni(q); p.l.push(camSeg(p.x, p.y, q[0], q[1])); p.x = q[0]; p.y = q[1]; };
+            var egri = function(q1, q2, q3){ if (!p) yeni(q1); var q0 = [p.x, p.y], n = [], u, w; for (var t = 0; t <= 8; t++){ u = t / 8; w = 1 - u; n.push([0, 1].map(function(e){ return w * w * w * q0[e] + 3 * w * w * u * q1[e] + 3 * w * u * u * q2[e] + u * u * u * q3[e]; })); }
+              var boy = camUz(q0[0], q0[1], q3[0], q3[1]), sap = Math.max.apply(null, n.map(function(e){ return boy < 1e-6 ? 1 : Math.abs((e[0] - q0[0]) * (q3[1] - q0[1]) - (e[1] - q0[1]) * (q3[0] - q0[0])) / boy; })), y = sap < 0.004 ? camSeg(q0[0], q0[1], q3[0], q3[1]) : camYayNokta(n), s0 = p.l[p.l.length - 1];
+              if (y && y.c && s0 && s0.c && s0.c.cw === y.c.cw && camUz(s0.c.z, s0.c.r, y.c.z, y.c.r) < 0.02 + 0.002 * y.c.R && Math.abs(s0.c.R - y.c.R) < 0.02 + 0.002 * y.c.R) p.l[p.l.length - 1] = camSeg(s0.z0, s0.r0, y.z1, y.r1, s0.c);
+              else if (y) p.l.push(y); else { p.serbest = true; p.l = p.l.concat(camNoktaSeg(n)); } p.x = q3[0]; p.y = q3[1]; };
+            is.forEach(function(o){
+              if (o === OPS.moveTo){ yeni(nk(k[j], k[j + 1])); j += 2; } else if (o === OPS.lineTo){ git(nk(k[j], k[j + 1])); j += 2; }
+              else if (o === OPS.rectangle){ var X = k[j], Y = k[j + 1], w = k[j + 2], h = k[j + 3]; j += 4; yeni(nk(X, Y)); git(nk(X + w, Y)); git(nk(X + w, Y + h)); git(nk(X, Y + h)); git([p.bx, p.by]); }
+              else if (o === OPS.curveTo){ egri(nk(k[j], k[j + 1]), nk(k[j + 2], k[j + 3]), nk(k[j + 4], k[j + 5])); j += 6; }
+              else if (o === OPS.curveTo2){ egri([p.x, p.y], nk(k[j], k[j + 1]), nk(k[j + 2], k[j + 3])); j += 4; } else if (o === OPS.curveTo3){ egri(nk(k[j], k[j + 1]), nk(k[j + 2], k[j + 3]), nk(k[j + 2], k[j + 3])); j += 4; }
+              else if (o === OPS.closePath && p){ if (camUz(p.x, p.y, p.bx, p.by) > 1e-6) git([p.bx, p.by]); }
+            }); })(); break;
+          case OPS.stroke: ciz(); alt = []; break; case OPS.closeStroke: ciz(true); alt = []; break;
+          case OPS.fill: case OPS.eoFill: dol(); alt = []; break;
+          case OPS.fillStroke: case OPS.eoFillStroke: case OPS.closeFillStroke: case OPS.closeEOFillStroke: var n0 = v.ok.length; dol(); if (v.ok.length === n0) ciz(fn[i] === OPS.closeFillStroke || fn[i] === OPS.closeEOFillStroke); alt = []; break;
+          case OPS.endPath: alt = []; break;
+        }
+      }
+      // yazılar: aynı satırda bitişik parçalar birleştirilir
+      var y = x[1].items.filter(function(t){ return t.str && t.str.trim(); }).map(function(t){ var m = camCarp(ana, t.transform), h = Math.sqrt(m[2] * m[2] + m[3] * m[3]), o = Math.sqrt(Math.abs(ana[0] * ana[3] - ana[1] * ana[2])); return { t: t.str.trim(), x: m[4], y: m[5], a: Math.atan2(m[1], m[0]), h: h, w: t.width * o }; });
+      for (i = 0; i < y.length; i++){ var g = y[i]; if (!g) continue; for (var j = 0; j < y.length; j++){ var q = y[j]; if (!q || q === g || Math.abs(Math.sin(q.a - g.a)) > 0.02 || Math.cos(q.a - g.a) < 0) continue; var dx = q.x - g.x, dy = q.y - g.y, bo = dx * Math.cos(g.a) + dy * Math.sin(g.a), en = -dx * Math.sin(g.a) + dy * Math.cos(g.a);
+        if (Math.abs(en) < 0.15 * g.h && bo > 0 && bo - g.w > -0.3 * g.h && bo - g.w < 0.75 * g.h){ g.t += (bo - g.w > 0.18 * g.h ? ' ' : '') + q.t; g.w = bo + q.w; y[j] = null; j = -1; } } }
+      v.yazi = y.filter(Boolean).map(function(t){ var c = Math.cos(t.a), s2 = Math.sin(t.a), h = t.h * 0.36; return Object.assign(t, { ox: t.x + c * t.w / 2 - s2 * h, oy: t.y + s2 * t.w / 2 + c * h }); });
+      return v;
+    });
+  }
+  // Ölçü yazısı → { v: sayı, tur: '' | 'cap' | 'r' | 'm' | 'pah', hatve, adet } (ölçü değilse null)
+  function camOlcuYazi(t){
+    var m, s = String(t).trim().replace(/%%c/ig, 'Ø').replace(/[⌀∅φΦø]/g, 'Ø').replace(/^\((.*)\)$/, '$1').trim(), n = function(q){ return Number(q.replace(',', '.')); };
+    if ((m = /^(\d+(?:[.,]\d+)?)\s*[x×X*]\s*45\s*°?$/.exec(s)) || (m = /^C\s?(\d+(?:[.,]\d+)?)$/.exec(s) ) && n(m[1]) <= 10) return { v: n(m[1]), tur: 'pah' };
+    m = /^(?:(\d+)\s*[x×X*]\s*)?(S?\s?Ø|S?R|M|n(?=\d))?\s*(\d+(?:[.,]\d+)?)(.*)$/.exec(s); if (!m || m[1] && !m[2]) return null;
+    var kalan = m[4].trim(), v = n(m[3]), tur = !m[2] ? '' : m[2] === 'M' ? 'm' : /R$/.test(m[2]) ? 'r' : 'cap', h = /^[x×X*]\s*(\d+(?:[.,]\d+)?)/.exec(kalan); if (tur !== 'm') h = null;
+    if (/^[:/.\-°]|^['"]/.test(kalan) || !(v > 0) || v > 20000) return null; if (!h && kalan && !/^(?:[a-zA-Z]{1,2}\d{1,2}\b.*|[±+\-(].*|\d+(?:[.,]\d+)?.*|[x×].*|LH|H)$/.test(kalan)) return null;
+    return { v: v, tur: tur, hatve: h ? n(h[1]) : 0, adet: Number(m[1]) || 1 };
+  }
+  var CAM_ISO_DIS = { 3: 0.5, 4: 0.7, 5: 0.8, 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 14: 2, 16: 2, 18: 2.5, 20: 2.5, 22: 2.5, 24: 3, 27: 3, 30: 3.5, 33: 3.5, 36: 4, 39: 4, 42: 4.5, 48: 5 }, CAM_OLCEK = [10, 5, 4, 2.5, 2, 1, 1 / 2, 1 / 2.5, 1 / 4, 1 / 5, 1 / 10, 1 / 20, 1 / 50];
+  function camOlcekAd(o){ return o >= 0.999 ? camYz(camY(o, 2)) + ':1' : '1:' + camYz(camY(1 / o, 2)); }
+  function camGuzel(m, eps){ var l = [1, 0.5, 0.1, 0.05], i, y; for (i = 0; i < l.length; i++){ y = Math.round(m / l[i]) * l[i]; if (Math.abs(y - m) <= eps) return camY(y); } return camY(m, 2); }
+  // Kesik / eksen çizgisi parça parça çizilmişse tek çizgiye toplar
+  function camKesikTopla(l){
+    var g = {}, out = [];
+    l.forEach(function(q){ if (q.l.length !== 1 || q.l[0].c){ out.push(q); return; } var s = q.l[0], a = Math.atan2(s.r1 - s.r0, s.z1 - s.z0); if (a < -0.0005) a += Math.PI; if (a > Math.PI - 0.0005) a -= Math.PI; var p = -Math.sin(a) * s.z0 + Math.cos(a) * s.r0, k = q.en + q.renk + '|' + Math.round(a * 300) + '|' + Math.round(p * 25), t0 = Math.cos(a) * s.z0 + Math.sin(a) * s.r0, t1 = Math.cos(a) * s.z1 + Math.sin(a) * s.r1; (g[k] = g[k] || []).push({ q: q, a: a, p: p, t0: Math.min(t0, t1), t1: Math.max(t0, t1) }); });
+    Object.keys(g).forEach(function(k){
+      var d = g[k].sort(function(a, b){ return a.t0 - b.t0; }), i = 0;
+      while (i < d.length){ var j = i; while (j + 1 < d.length && d[j + 1].t0 - d[j].t1 > 0.15 && d[j + 1].t0 - d[j].t1 < 5 && (j === i || Math.abs((d[j + 1].t0 - d[j].t1) / (d[i + 1].t0 - d[i].t1) - 1) < 0.25)) j++;
+        if (j - i >= 3){ var by = d.slice(i, j + 1).map(function(e){ return e.t1 - e.t0; }), ic = by.slice(1, -1).sort(function(a, b){ return a - b; }), kisa = ic[0], uzun = ic[ic.length - 1], a = d[i].a, c = Math.cos(a), s = Math.sin(a), n = d[i].p;
+          out.push(Object.assign({}, d[i].q, { l: [camSeg(c * d[i].t0 - s * n, s * d[i].t0 + c * n, c * d[j].t1 - s * n, s * d[j].t1 + c * n)], tur: uzun > 1.8 * kisa || ic.length < 3 && Math.max.apply(null, by) > 1.8 * Math.min.apply(null, by) ? 'eksen' : 'kesik' })); }
+        else for (var e = i; e <= j; e++) out.push(d[e].q); i = j + 1; }
+    });
+    return out;
+  }
+  // Çizgi verisi → ölçek, ölçüler, görünüşler
+  function camPdfCoz(v, zorla){
+    var C = camKesikTopla(v.cizgi), ok = v.ok, uz = function(a, b){ return camUz(a.x, a.y, b.x, b.y); };
+    C.forEach(function(q){ if (!q.tur && q.kesik.length && q.kesik.some(function(k){ return k > 0.2; })) q.tur = q.kesik.length >= 4 ? 'eksen' : 'kesik'; });
+    // tarama: aynı kalemle çizilmiş, eğik, birbirine koşut çok sayıda çizgi
+    var tg = {}; C.forEach(function(q){ var s = q.l[0], a; if (q.tur || q.l.length > 1 || s.c) return; a = Math.atan2(s.r1 - s.r0, s.z1 - s.z0) / Math.PI * 180; a = (a + 360) % 180; if (a < 8 || a > 172 || Math.abs(a - 90) < 8) return; var k = q.en + q.renk + Math.round(a); (tg[k] = tg[k] || []).push(q); });
+    // iki ucu da başka çizgilerin ucuna değen eğik çizgi pahtır, tarama değildir (tarama kenarların ortasında biter)
+    var uclar = {}, uk = function(x, y){ return Math.round(x * 10) + ',' + Math.round(y * 10); }, var2 = function(x, y){ for (var i = -1; i < 2; i++) for (var j = -1; j < 2; j++) if ((uclar[uk(x + i * 0.1, y + j * 0.1)] || []).some(function(u){ return camUz(u[0], u[1], x, y) < 0.06; })) return true; return false; };
+    Object.keys(tg).forEach(function(k){ var l = tg[k]; if (l.length < 6) return; l.forEach(function(q){ var s = q.l[0], a = Math.atan2(s.r1 - s.r0, s.z1 - s.z0); if (a < 0) a += Math.PI; q.dik = -Math.sin(a) * s.z0 + Math.cos(a) * s.r0; });
+      var dz = camKumele(l.map(function(q){ return q.dik; }), 0.03), ar = dz.slice(1).map(function(x, i){ return x - dz[i]; }).sort(function(a, b){ return a - b; }), p = ar[ar.length >> 1]; if (!(p > 0.2)) return;
+      l.forEach(function(q){ q.egik = l.filter(function(e){ var f = Math.abs(e.dik - q.dik) / p; return e !== q && f < 12.5 && Math.abs(f - Math.round(f)) < 0.06; }).length >= 4 ? 1 : 0; }); });
+    C.forEach(function(q){ if (q.tur || q.egik) return; q.l.forEach(function(s){ [[s.z0, s.r0], [s.z1, s.r1]].forEach(function(u){ var k = uk(u[0], u[1]); (uclar[k] = uclar[k] || []).push(u); }); }); });
+    C.forEach(function(q){ if (!q.egik) return; var s = q.l[0]; if (!(var2(s.z0, s.r0) && var2(s.z1, s.r1))) q.tur = 'tarama'; });
+    // ölçü okları: birbirine bakan / sırt sırta iki uç, aynı doğruda
+    var cift = []; ok.forEach(function(a, i){ ok.forEach(function(b, j){ if (j <= i) return; var L = uz(a, b); if (L < 0.4 || Math.cos(a.a - b.a) > -0.98) return; var u = Math.atan2(b.y - a.y, b.x - a.x); if (Math.abs(Math.sin(u - a.a)) > 0.03 + 0.05 / L || Math.abs(Math.sin(u - a.a)) * L > 0.2 + 0.008 * L) return; cift.push({ a: a, b: b, L: L, u: u, ok: true, dis: Math.cos(u - a.a) < 0 }); }); });
+    var duz = []; C.forEach(function(q){ if (q.tur) return; q.l.forEach(function(s){ var L = camBoy(s); if (!s.c && L > 2) duz.push({ a: { x: s.z0, y: s.r0 }, b: { x: s.z1, y: s.r1 }, L: L, u: Math.atan2(s.r1 - s.r0, s.z1 - s.z0), ok: false }); }); });
+    var yz = v.yazi.map(function(t){ var o = camOlcuYazi(t.t); return o && Object.assign(o, { y: t, t: t.t }); }).filter(Boolean), oy = [];
+    var yakin = function(o, p){ var dx = o.y.ox - p.a.x, dy = o.y.oy - p.a.y, t = dx * Math.cos(p.u) + dy * Math.sin(p.u), e = Math.abs(-dx * Math.sin(p.u) + dy * Math.cos(p.u)), h = o.y.h, ic = t > -0.3 * h && t < p.L + 0.3 * h; if (e > 1.9 * h) return null; if (!ic && (!p.ok || t < -o.y.w / 2 - 5 * h || t > p.L + o.y.w / 2 + 5 * h)) return null; return { ic: ic, e: e, w: (ic ? 1 : 0.5) * (p.ok ? 1 : 0.45) }; };
+    yz.forEach(function(o){ if (o.tur === 'pah' || o.tur === 'r') return; o.aday = []; cift.concat(duz).forEach(function(p){ var y = yakin(o, p); if (y){ y.p = p; y.r = p.L / o.v; o.aday.push(y); oy.push(y.r); } }); });
+    var yazan = null; v.yazi.forEach(function(t){ var m = /(\d+(?:[.,]\d+)?)\s*:\s*(\d+(?:[.,]\d+)?)(?!\d*:)/.exec(t.t); if (m && !yazan){ var r = Number(m[1].replace(',', '.')) / Number(m[2].replace(',', '.')); if (r > 0.004 && r < 60) yazan = r; } });
+    var tut = function(a, r){ return Math.abs(a.r / r - 1) < 0.003 + 0.03 / a.p.L; }, puan = function(r){ var say = 0, p = yz.reduce(function(t, o){ var w = 0; (o.aday || []).forEach(function(a){ if (tut(a, r)) w = Math.max(w, a.w); }); if (w) say++; return t + w; }, 0); if (CAM_OLCEK.some(function(k){ return Math.abs(k / r - 1) < 0.002; })) p += 0.6; if (yazan && Math.abs(yazan / r - 1) < 0.002) p += 1; return { p: p, n: say }; };
+    var en = null; CAM_OLCEK.concat(yazan || [], oy).forEach(function(r){ var p = puan(r); if (!en || p.p > en.p + 1e-6) en = { r: r, p: p.p, n: p.n }; });
+    var guven = !!en && (en.n >= 3 || en.n >= 2 && en.p > 2.4 || !!yazan && en.n >= 1 && Math.abs(yazan / en.r - 1) < 0.002), r = zorla ? Number(zorla) : guven ? en.r : yazan || 1;
+    var adli = function(r){ return CAM_OLCEK.concat(yazan || []).filter(function(k){ return Math.abs(k / r - 1) < 0.004; })[0] || r; };
+    // yazıcı "sayfaya sığdır" dediyse ölçek birkaç binde kaymıştır: uzun ölçülerden inceltilir (ortanca)
+    var ad = r, ort = []; yz.forEach(function(o){ (o.aday || []).forEach(function(a){ if (a.p.ok && a.ic && tut(a, r)) ort.push([a.r, a.p.L]); }); }); ort.sort(function(a, b){ return b[1] - a[1]; }); if (!zorla && ort.length > 1){ var uzn = ort.filter(function(q){ return q[1] > ort[0][1] * 0.5; }).map(function(q){ return q[0]; }).sort(function(a, b){ return a - b; }); r = uzn[uzn.length >> 1]; if (Math.abs(r / ad - 1) < 0.0002) r = ad; }
+    // her yazıyı bir ok çiftine bağla; bir çift yalnız bir yazının olur (en yakın olan alır)
+    var olcu = [], uymaz = [], es = []; yz.forEach(function(o){ (o.aday || []).forEach(function(a){ if (tut(a, r)) es.push({ o: o, a: a }); }); });
+    es.sort(function(a, b){ return b.a.w - a.a.w || a.a.e - b.a.e || a.a.p.L - b.a.p.L; }).forEach(function(q){ if (q.o.p || q.a.p.sahip) return; q.o.p = q.a.p; q.o.p.sahip = true; olcu.push(q.o); });
+    // tutmayan yazı: başka yazının sahiplenmediği ölçü çizgilerinden yazıya en yakını
+    yz.forEach(function(o){ if (o.p) return; var l;
+      l = (o.aday || []).filter(function(a){ return a.p.ok && a.ic && !a.p.sahip && (a.p.dis || a.p.L < 3 * o.y.h); }).sort(function(a, b){ return Math.abs(a.e - b.e) > 0.3 * o.y.h ? a.e - b.e : Math.abs(Math.log(a.r / r)) - Math.abs(Math.log(b.r / r)); }); if (l.length){ o.uymaz = camY(l[0].p.L / r, 2); uymaz.push(o); } });
+    return { cizgi: C, ok: ok, yazi: v.yazi, yz: yz, olcu: olcu, uymaz: uymaz, olcek: r, sapma: (function(){ var l = olcu.filter(function(o){ return o.p.ok; }).map(function(o){ return Math.abs(o.p.L - o.v * r); }).sort(function(a, b){ return a - b; }); return Math.min(0.05, Math.max(0.008, l.length ? 3 * l[l.length >> 1] : 0.03)); })(), olcekAd: adli(r), oto: guven ? adli(en.r) : null, guven: guven || !!zorla, yazan: yazan, elle: !!zorla, W: v.W, H: v.H, gorunusler: camPdfGorunus(C, ok, cift, olcu, v) };
+  }
+  // Ölçü / uzatma çizgisi, çerçeve ve antet ayıklanır; kalan çizgiler görünüşlere ayrılır, ölçülerin en çok oturduğu kalem kalınlığı seçilir
+  function camPdfGorunus(C, ok, cift, olcu, v){
+    var parca = []; C.forEach(function(q){ q.l.forEach(function(s){ parca.push({ s: s, q: q, k: camY(q.en, 2) }); }); });
+    // uzatma çizgisinin oku geçen ucu boştadır; parça kenarının iki ucu da başka çizgiye bağlıdır
+    var uclar = {}, uk = function(x, y){ return Math.round(x * 10) + ',' + Math.round(y * 10); }, bos = function(x, y, a){ var n = 0; // a: çizginin yönü; üst üste çizilmiş eş uzatma çizgileri sayılmaz
+      for (var i = -1; i < 2; i++) for (var j = -1; j < 2; j++) (uclar[uk(x + i * 0.1, y + j * 0.1)] || []).forEach(function(e){ if (camUz(e[0], e[1], x, y) < 0.06 && (e[2] == null || Math.abs(Math.sin(e[2] - a)) > 0.02)) n++; }); return !n; };
+    parca.forEach(function(p){ if (!p.q.tur) [[p.s.z0, p.s.r0], [p.s.z1, p.s.r1]].forEach(function(e){ var k = uk(e[0], e[1]); (uclar[k] = uclar[k] || []).push([e[0], e[1], p.s.c ? null : Math.atan2(p.s.r1 - p.s.r0, p.s.z1 - p.s.z0)]); }); });
+    parca.forEach(function(p){ var s = p.s; if (p.q.tur || s.c) return; var u = Math.atan2(s.r1 - s.r0, s.z1 - s.z0), L = camBoy(s);
+      ok.forEach(function(o){ var par = Math.abs(Math.sin(u - o.a)) < 0.01, uc = Math.min(camUz(s.z0, s.r0, o.x, o.y), camUz(s.z1, s.r1, o.x, o.y)), dik = Math.abs(-(o.x - s.z0) * Math.sin(u) + (o.y - s.r0) * Math.cos(u)), t = (o.x - s.z0) * Math.cos(u) + (o.y - s.r0) * Math.sin(u);
+        if (par && dik < 0.06 && uc < o.b + 0.4 && uc < L + o.b) p.olcu = true; // ölçü çizgisi ok ucunda ya da okun tabanında biter
+        if (!par && Math.abs(Math.cos(u - o.a)) < 0.02 && dik < 0.06 && Math.min(Math.abs(t), Math.abs(L - t)) < 5 && t > 0.2 && t < L - 0.2 && (t < L / 2 ? bos(s.z0, s.r0, u) : bos(s.z1, s.r1, u))) p.uzat = true; }); });
+    var kal = {}; parca.forEach(function(p){ if (!p.q.tur && !p.olcu) kal[p.k] = (kal[p.k] || 0) + 1; }); var enler = Object.keys(kal).map(Number).sort(function(a, b){ return b - a; }), dene = enler.map(function(e, i){ return enler.slice(0, i + 1); }).concat(enler.slice(1).map(function(e){ return [e]; })), en = null;
+    var olcuEn = {}; parca.forEach(function(p){ if (p.olcu) olcuEn[p.k] = 1; });
+    dene.forEach(function(set){
+      var sec = parca.filter(function(p){ return !p.q.tur && !p.olcu && set.indexOf(p.k) > -1; }), serbest = sec.filter(function(p){ return !p.uzat || !olcuEn[p.k]; }); if (!serbest.length) return; if (serbest.length > 6000) serbest = serbest.slice(0, 6000);
+      var g = camPdfGrup(serbest, v), top = 0; g.forEach(function(w){ w.puan = camPdfPuan(w, olcu); top += w.puan; }); g.sort(function(a, b){ return b.puan - a.puan || b.alan - a.alan; });
+      var p = top + (g[0] ? g[0].puan * 0.5 : 0) - 0.15 * set.length; if (g.length && (!en || p > en.p + 1e-6)) en = { p: p, g: g, set: set };
+    });
+    if (!en) return [];
+    en.g.forEach(function(w){ var k = w.k; w.eksen = C.filter(function(q){ return q.tur === 'eksen' && q.l.length === 1 && !q.l[0].c; }).map(function(q){ return q.l[0]; }).filter(function(s){ return Math.max(s.z0, s.z1) > k.x0 && Math.min(s.z0, s.z1) < k.x1 && Math.max(s.r0, s.r1) > k.y0 - 0.3 && Math.min(s.r0, s.r1) < k.y1 + 0.3; });
+      w.tarama = C.filter(function(q){ return q.tur === 'tarama' && camBoy(q.l[0]) > 0.6; }).map(function(q){ return camNokta(q.l[0], 0.5); }).filter(function(n){ return n.z > k.x0 && n.z < k.x1 && n.r > k.y0 && n.r < k.y1; }); w.kesik = C.filter(function(q){ return q.tur === 'kesik'; }).filter(function(q){ var n = camNokta(q.l[0], 0.5); return n.z > k.x0 && n.z < k.x1 && n.r > k.y0 && n.r < k.y1; }).length; });
+    return en.g.filter(function(w){ return w.k.x1 - w.k.x0 > 1.5 && w.k.y1 - w.k.y0 > 1.5; });
+  }
+  function camKumele(l, tol){ l = l.slice().sort(function(a, b){ return a - b; }); var g = [], b = null; l.forEach(function(x){ if (b && x - b[0] < tol){ b.push(x); return; } b = [x]; g.push(b); }); return g.map(function(q){ return q[q.length >> 1]; }); }
+  function camYakini(l, x, tol){ var lo = 0, hi = l.length - 1; while (lo < hi){ var m = (lo + hi) >> 1; if (l[m] < x) lo = m + 1; else hi = m; } var e = lo > 0 && Math.abs(l[lo - 1] - x) < Math.abs(l[lo] - x) ? lo - 1 : lo; return l.length && Math.abs(l[e] - x) <= tol ? e : -1; }
+  function camPdfGrup(parca, v){
+    // uçları kâğıtta 0,04 mm içinde topla: PDF'te yuvarlanan sayılar yüzünden ağ kopmasın
+    var xs = [], ys = [], segs = []; parca.forEach(function(p){ var bol = p.s.c ? camYayBol(p.s) : [p.s]; bol.forEach(function(s){ segs.push({ s: s, p: p }); if (!p.q.serbest || p.s.c || camBoy(s) > 1){ xs.push(s.z0, s.z1); ys.push(s.r0, s.r1); } }); });
+    xs = camKumele(xs, 0.04); ys = camKumele(ys, 0.04); var X = function(x){ var i = camYakini(xs, x, 0.04); return i < 0 ? x : xs[i]; }, Y = function(y){ var i = camYakini(ys, y, 0.04); return i < 0 ? y : ys[i]; };
+    var l = segs.map(function(q){ var s = q.s; return camSeg(X(s.z0), Y(s.r0), X(s.z1), Y(s.r1), s.c); }).filter(function(s){ return camUz(s.z0, s.r0, s.z1, s.r1) > 1e-6; }), g = camGruplar(l), S = v.W * v.H, ic = g.filter(function(w){ return w.alan < 0.55 * S; }); if (!ic.length) ic = g;
+    // iç içe olanlar (delikler, iç çizgiler) dıştakine katılır
+    var ust = []; ic.forEach(function(w){ var u = ust.filter(function(e){ return w.k.x0 > e.k.x0 - 0.05 && w.k.x1 < e.k.x1 + 0.05 && w.k.y0 > e.k.y0 - 0.05 && w.k.y1 < e.k.y1 + 0.05; })[0]; if (u) u.l = u.l.concat(w.l); else ust.push({ l: w.l.slice(), k: w.k, alan: w.alan }); });
+    ust.forEach(function(w){ // tam daireler
+      var d = {}; w.l.forEach(function(s){ if (!s.c) return; var k = Math.round(s.c.z * 12) + ',' + Math.round(s.c.r * 12) + ',' + Math.round(s.c.R * 12); (d[k] = d[k] || []).push(s); }); w.daire = [];
+      Object.keys(d).forEach(function(k){ var t = d[k].reduce(function(a, s){ return a + camSupurme(s); }, 0); if (t > 2 * Math.PI - 0.05){ var c = d[k][0].c; w.daire.push({ x: c.z, y: c.r, R: c.R }); d[k].forEach(function(s){ s.daire = 1; }); } });
+      w.daire.sort(function(a, b){ return b.R - a.R; }); w.yuvarlak = w.daire[0] && Math.abs(2 * w.daire[0].R - (w.k.x1 - w.k.x0)) < 0.1 && Math.abs(2 * w.daire[0].R - (w.k.y1 - w.k.y0)) < 0.1 ? w.daire[0] : null;
+      w.cizgi = w.l.filter(function(s){ return !s.daire; });
+      w.xs = camKumele([].concat.apply([], w.cizgi.map(function(s){ return [s.z0, s.z1]; })).concat([].concat.apply([], w.daire.map(function(c){ return [c.x, c.x - c.R, c.x + c.R]; }))), 0.04); w.ys = camKumele([].concat.apply([], w.cizgi.map(function(s){ return [s.r0, s.r1]; })).concat([].concat.apply([], w.daire.map(function(c){ return [c.y, c.y - c.R, c.y + c.R]; }))), 0.04);
+    });
+    return ust;
+  }
+  function camYatik(p){ return Math.abs(p.a.y - p.b.y) < 0.12 ? 'x' : Math.abs(p.a.x - p.b.x) < 0.12 ? 'y' : ''; }
+  function camPdfPuan(w, olcu){ // bu görünüşün köşelerine iki ucuyla oturan ölçü sayısı
+    var n = 0; olcu.forEach(function(o){ var p = o.p, y = camYatik(p); if (!y) return; var l = y === 'x' ? w.xs : w.ys, uz = y === 'x' ? Math.max(w.k.y0 - p.a.y, p.a.y - w.k.y1) : Math.max(w.k.x0 - p.a.x, p.a.x - w.k.x1); if (uz > 90) return; if (camYakini(l, p.a[y], 0.15) > -1 && camYakini(l, p.b[y], 0.15) > -1) n += uz < 45 ? 1 : 0.6; }); return n;
+  }
+  // Tek eksende köşe konumları: yazılı ölçüler zincirle, kalan yerler çizimden ölçülerek. sim: dönme ekseninin kâğıttaki yeri (torna çapları)
+  function camEksenCoz(l, olcu, yon, r, bas, sim, sapma){
+    var X = [], N = [], eps = Math.max(0.01, (sapma || 0.03) / r), ken = [], uy = [], kuyruk = [], koy = function(i, x, n){ if (X[i] != null) return; X[i] = camY(x, 4); N[i] = n; kuyruk.push(i); };
+    olcu.forEach(function(o){ if (camYatik(o.p) !== yon) return; var a = camYakini(l, o.p.a[yon], 0.15), b = camYakini(l, o.p.b[yon], 0.15); if (a < 0 || b < 0 || a === b) return; o.oturdu = true; ken.push(l[a] < l[b] ? { a: a, b: b, v: o.v, o: o } : { a: b, b: a, v: o.v, o: o }); });
+    var ak = function(){ while (kuyruk.length){ var i = kuyruk.shift(); ken.forEach(function(k){ var j = k.a === i ? k.b : k.b === i ? k.a : -1; if (j < 0) return; var x = X[i] + (k.a === i ? k.v : -k.v); if (X[j] == null) koy(j, x, N[i] === 'bas' ? '' : N[i] === 'ölçüldü' ? 'ölçüldü' : 'hesap'); else if (Math.abs(X[j] - x) > 0.011 && !k.uy){ k.uy = 1; uy.push(k.o); } }); } };
+    if (sim != null){ // çap ölçüsü: eksene göre iki yana eşit
+      ken.forEach(function(k){ if (Math.abs((l[k.a] + l[k.b]) / 2 - sim) < 0.1){ koy(k.a, -k.v / 2, ''); koy(k.b, k.v / 2, ''); } });
+      var e = camYakini(l, sim, 0.06); if (e > -1) koy(e, 0, 'bas'); ak();
+      l.forEach(function(q, i){ if (X[i] != null) return; var es = camYakini(l, 2 * sim - q, 0.08); if (es > -1 && X[es] != null) koy(i, -X[es], N[es]); else koy(i, camGuzel(2 * (q - sim) / r, 2 * eps) / 2, 'ölçüldü'); ak(); });
+    } else { var b = camYakini(l, bas, 0.1); if (b < 0) b = 0; koy(b, 0, 'bas'); ak(); l.forEach(function(q, i){ if (X[i] == null){ koy(i, camGuzel((q - l[b]) / r, eps), 'ölçüldü'); ak(); } }); }
+    return { l: l, X: X, N: N, uy: uy, al: function(q){ var i = camYakini(l, q, 0.06); if (i > -1) return X[i]; var e = 0; l.forEach(function(x, j){ if (Math.abs(x - q) < Math.abs(l[e] - q)) e = j; }); return X[e] + (q - l[e]) / r; }, ne: function(x){ var y = null; X.forEach(function(q, i){ if (Math.abs(q - x) < 0.006 && (y == null || N[i] === '' || N[i] === 'bas')) y = N[i]; }); return y === 'bas' ? '' : y == null ? 'ölçüldü' : y; } };
+  }
+  // Taralı bölgelerin sınırı: kesit görünüşte iç profil böyle bulunur
+  function camTaramaSinir(l, nokta){
+    var ag = camAg(camAyir(l)), yuz = {}, gez = {}, say = 0, ck = function(i, d){ return camCikan(ag, i, d); };
+    ag.ken.forEach(function(k, i){ [k.a, k.b].forEach(function(d0){ if (gez[i + ':' + d0] || k.a === k.b) return; var d = d0, e = i, poly = [], hl = [], n = 0;
+      while (n++ < ag.ken.length * 2 + 4){ var c = ck(e, d); hl.push(e + ':' + d); gez[e + ':' + d] = 1; for (var t = 0; t < (c.s.c ? 8 : 1); t++){ var q = camNokta(c.s, t / 8); poly.push([q.z, q.r]); }
+        var gelen = camTeget(c.s, true), h = c.h, sec = null; camKenarlar(ag, h).forEach(function(j){ if (ag.ken[j].a === ag.ken[j].b) return; var y = ck(j, h), a = camTeget(y.s) - gelen; while (a > Math.PI) a -= 2 * Math.PI; while (a <= -Math.PI) a += 2 * Math.PI; if (j === e || Math.abs(Math.abs(a) - Math.PI) < 1e-6) a = -Math.PI; if (!sec || a > sec.a + 1e-6) sec = { a: a, j: j }; }); if (!sec) break; e = sec.j; d = h; if (e === i && d === d0) break; }
+      // solu dolaşan yüz (alanı artı) içtir
+      var A = 0; poly.forEach(function(p, m){ var q = poly[(m + 1) % poly.length]; A += p[0] * q[1] - p[1] * q[0]; }); if (A <= 1e-6) return; var ic = nokta.some(function(p){ var s = false; for (var m = 0, w = poly.length - 1; m < poly.length; w = m++) if ((poly[m][1] > p.r) !== (poly[w][1] > p.r) && p.z < (poly[w][0] - poly[m][0]) * (p.r - poly[m][1]) / (poly[w][1] - poly[m][1]) + poly[m][0]) s = !s; return s; });
+      if (ic){ say++; hl.forEach(function(k2){ yuz[k2] = 1; }); } }); });
+    return say ? ag.ken.filter(function(k, i){ return !yuz[i + ':' + k.a] !== !yuz[i + ':' + k.b]; }).map(function(k){ return k.s; }) : null;
+  }
+  // Seçilen görünüş → gerçek ölçüde DXF benzeri veri
+  function camPdfGercek(w, v, sim, dikey){
+    var m0 = sim == null && w.yuvarlak, r = v.olcek, ox = sim != null && dikey ? sim : null, oy = sim != null && !dikey ? sim : null, x = camEksenCoz(w.xs, v.olcu, 'x', r, sim != null ? w.k.x1 : m0 ? m0.x : w.k.x0, ox, v.sapma), y = camEksenCoz(w.ys, v.olcu, 'y', r, m0 ? m0.y : w.k.y0, oy, v.sapma), eps = Math.max(0.015, 1.5 * v.sapma / r);
+    var yr = v.yz.filter(function(o){ return o.tur === 'r'; }), cp = v.yz.filter(function(o){ return o.tur === 'cap' || o.tur === ''; }), yarR = function(R){ var m = R / r, b = yr.filter(function(o){ return Math.abs(o.v - m) < eps + 0.004 * m; }).sort(function(a, c){ return Math.abs(a.v - m) - Math.abs(c.v - m); })[0]; if (b){ b.oturdu = true; return b.v; } return camGuzel(m, eps); };
+    var cev = function(s){ var z0 = x.al(s.z0), r0 = y.al(s.r0), z1 = x.al(s.z1), r1 = y.al(s.r1); if (!s.c) return camSeg(z0, r0, z1, r1); if (camUz(z0, r0, z1, r1) < 1e-6) return null; var R = yarR(s.c.R); return camYayR(z0, r0, z1, r1, R, s.c.cw) || camYayR(z0, r0, z1, r1, Math.max(R, camUz(z0, r0, z1, r1) / 2 + 1e-6), s.c.cw); };
+    var daire = w.daire.map(function(c){ var m = 2 * c.R / r, b = cp.filter(function(o){ return Math.abs(o.v - m) < 2 * eps + 0.002 * m && (o.tur === 'cap' || o.oturdu); }).sort(function(a, e){ return (e.tur === 'cap') - (a.tur === 'cap') || Math.abs(a.v - m) - Math.abs(e.v - m); })[0]; if (b) b.oturdu = true; return { x: x.al(c.x), y: y.al(c.y), R: (b ? b.v : camGuzel(m, 2 * eps)) / 2, o: b ? '' : 'ölçüldü' }; });
+    return { x: x, y: y, l: w.cizgi.map(cev).filter(Boolean), daire: daire, eksen: w.eksen.map(function(s){ return camSeg(x.al(s.z0), y.al(s.r0), x.al(s.z1), y.al(s.r1)); }), cev: cev, tarama: w.tarama.map(function(n){ return { z: x.al(n.z), r: y.al(n.r) }; }) };
+  }
+  function camPdfEksen(w){ // dönme ekseni: { y | x, dikey } ya da null. Görünüş eksen çizgisine göre bakışık olmalı
+    var k = w.k, dene = function(dikey){ var a = dikey ? k.x0 : k.y0, b = dikey ? k.x1 : k.y1, l = dikey ? w.xs : w.ys, o = (a + b) / 2, es = l.filter(function(q){ return camYakini(l, 2 * o - q, 0.1) > -1; }).length / l.length;
+      var c = w.eksen.filter(function(s){ var u = dikey ? Math.abs(s.z0 - s.z1) < 0.05 : Math.abs(s.r0 - s.r1) < 0.05, p = dikey ? s.z0 : s.r0, boy = dikey ? Math.min(Math.max(s.r0, s.r1), k.y1) - Math.max(Math.min(s.r0, s.r1), k.y0) : Math.min(Math.max(s.z0, s.z1), k.x1) - Math.max(Math.min(s.z0, s.z1), k.x0); return u && Math.abs(p - o) < 0.15 && boy > 0.6 * (dikey ? k.y1 - k.y0 : k.x1 - k.x0); })[0]; return { p: c ? (dikey ? c.z0 : c.r0) : o, es: es, cizgi: !!c, dikey: dikey }; };
+    var y = dene(false), d = dene(true), iyi = function(e){ return e.es > 0.8 ? (e.cizgi ? 2 : 1) : 0; }; if (!iyi(y) && !iyi(d)) return null; return iyi(d) > iyi(y) || iyi(d) === iyi(y) && d.cizgi && k.y1 - k.y0 > 1.3 * (k.x1 - k.x0) ? d : y;
+  }
+  function camPdfTornaMi(v, w){ var e = camPdfEksen(w); if (!e || w.daire.length) return false; return e.cizgi || v.olcu.some(function(o){ return (o.tur === 'cap' || o.tur === 'm') && camYatik(o.p); }); }
+  function camPdfSec(v, is, grup){ // seçili iş türüne göre görünüş sırası
+    var g = v.gorunusler.slice(), t = function(w){ return camPdfTornaMi(v, w) ? 1 : 0; }; g.sort(function(a, b){ return is === 'torna' ? t(b) - t(a) || b.puan - a.puan || b.alan - a.alan : (b.daire.length > 0) - (a.daire.length > 0) || t(a) - t(b) || b.puan - a.puan || b.alan - a.alan; }); return { g: g, w: g[grup === '' || grup == null ? 0 : Number(grup)] || g[0], no: grup === '' || grup == null ? 0 : Number(grup) };
+  }
+  function camPdfTurBul(v){ return v.gorunusler.length && camPdfTornaMi(v, v.gorunusler[0]) || !v.gorunusler.some(function(w){ return w.daire.length && w.puan > 0; }) && v.gorunusler.some(function(w){ return camPdfTornaMi(v, w); }) ? 'torna' : 'freze'; }
+  function camPdfGrupAd(v, g){ return g.slice(0, 12).map(function(w){ return camYz(camY((w.k.x1 - w.k.x0) / v.olcek, 1)) + ' × ' + camYz(camY((w.k.y1 - w.k.y0) / v.olcek, 1)); }); }
+  // Torna / freze ölçüleri. Dönen: { dis, ic, disler, geo, kalinlik, sorular, olculer, gruplar }
+  function camPdfOlcu(d, is){
+    var v = d.v, soru = [], c = { dis: [], ic: [], disler: [], geo: { kontur: [], delik: [] }, kalinlik: '', sorular: soru, gruplar: [] }, s = camPdfSec(v, is, d.grup), w = s.w; v.yz.forEach(function(o){ o.oturdu = false; o.kullan = false; });
+    c.gruplar = camPdfGrupAd(v, s.g); if (!w){ soru.push('Sayfada parça görünüşü bulunamadı; ölçüleri elle girin.'); c.olculer = []; return c; }
+    if (v.elle && v.oto && Math.abs(v.olcek / v.oto - 1) > 0.003) soru.push('Seçilen ölçek ' + camOlcekAd(v.olcek) + '; çizimdeki ölçü yazıları ise ' + camOlcekAd(v.oto) + ' gösteriyor. Tablodaki ölçüler yazılanlarla tutmaz; "Ölçek" kutusunu Otomatik yapın.'); else if (v.elle && !v.oto) soru.push('Ölçek elle seçildi (' + camOlcekAd(v.olcek) + '); en az bir ölçüyü çizimdeki yazıyla karşılaştırın.');
+    if (!v.guven) soru.push('Ölçek yazılı ölçülerden bulunamadı, ' + camOlcekAd(v.olcek) + ' sayıldı. "Ölçek" kutusundan doğrusunu seçin; bütün ölçüler buna bağlı.'); else if (v.yazan && !v.elle && Math.abs(v.yazan / v.olcekAd - 1) > 0.003) soru.push('Antette ölçek ' + camOlcekAd(v.yazan) + ' yazıyor, ölçü yazıları ' + camOlcekAd(v.olcekAd) + ' gösteriyor; ikincisi kullanıldı.');
+    if (is === 'torna') camPdfTorna(v, w, d, c); else camPdfFreze(v, w, d, c);
+    v.uymaz.forEach(function(o){ soru.push('"' + o.t + '" yazan ölçü çizimde ' + camYz(o.uymaz) + ' mm ölçülüyor: ölçeksiz çizilmiş olabilir, bu ölçüyü elle düzeltin.'); });
+    var bos = v.yz.filter(function(o){ return !o.oturdu && !o.kullan && v.uymaz.indexOf(o) < 0 && camUz(o.y.ox, o.y.oy, Math.max(w.k.x0, Math.min(w.k.x1, o.y.ox)), Math.max(w.k.y0, Math.min(w.k.y1, o.y.oy))) < 60 && (o.tur || o.p); }).map(function(o){ return o.t; }).filter(function(t, i, l){ return l.indexOf(t) === i; });
+    if (bos.length) soru.push('Tabloda karşılığı bulunamayan ölçüler: ' + bos.slice(0, 14).join(' · ') + '. Eksik kalan yer varsa elle ekleyin.');
+    c.olculer = v.yz.filter(function(o){ return o.oturdu || o.kullan || o.p || o.tur; }).map(function(o){ return { yazi: o.t, konu: o.oturdu || o.kullan ? 'Tabloda kullanıldı' : 'Tabloda kullanılmadı', supheli: !(o.oturdu || o.kullan) }; }); return c;
+  }
+  function camPdfTorna(v, w, d, c){
+    var e = camPdfEksen(w), soru = c.sorular; if (!e){ soru.push('Bu görünüş dönel parça gibi durmuyor (eksene göre bakışık değil). "Görünüş" kutusundan yan görünüşü seçin.'); return; }
+    var g = camPdfGercek(w, v, e.p, e.dikey), kesit = null, l = g.l; if (w.tarama.length > 5) kesit = camTaramaSinir(l, g.tarama);
+    // yarım kesit: tarama yalnız altta ise üste aynalanır
+    if (kesit && !e.dikey){ var ustte = g.tarama.some(function(n){ return n.r > 0; }); if (!ustte) kesit = kesit.map(function(s){ return camSeg(s.z0, -s.r0, s.z1, -s.r1, s.c ? { z: s.c.z, r: -s.c.r, R: s.c.R, cw: !s.c.cw } : null); }); }
+    var dxf = { nesne: [{ l: kesit || l, kat: '0' }], eksenler: [] }, p = camDxfTorna(dxf, { kapali: {}, eksenYon: e.dikey ? 'dikey' : 'yatay', eksen: 0, kesit: !!kesit }); if (p.hata){ soru.push(p.hata); return; } if (d.ters) p = camCevir(p);
+    var L = e.dikey ? g.y : g.x, D = e.dikey ? g.x : g.y, mak = -1e9, mik = 1e9; (kesit || l).forEach(function(s){ [e.dikey ? [s.r0, s.r1] : [s.z0, s.z1]][0].forEach(function(q){ mak = Math.max(mak, q); mik = Math.min(mik, q); }); });
+    var sat = function(yol){ return camYolSatir(yol).map(function(r){ return { d: camY(r.d), z: camY(r.z), t: r.t, r: r.r ? camY(r.r) : '', k: '', kv: '' }; }); }; c.dis = sat(p.dis); c.ic = p.ic && p.ic.length ? sat(p.ic) : [];
+    // hangi uç önde: tablo z'leri köşelerle hangi yönde örtüşüyor (dikey resimde z = -y)
+    var tum = c.dis.concat(c.ic), isz = e.dikey ? -1 : 1, on = [isz > 0 ? mak : mik, isz > 0 ? mik : mak], uyar = function(b, y){ return tum.filter(function(r){ return L.X.some(function(q){ return Math.abs(q - (b + y * r.z)) < 0.006; }); }).length; }, duz = uyar(on[0], isz) >= uyar(on[1], -isz), zg = function(z){ return duz ? on[0] + isz * z : on[1] - isz * z; };
+    tum.forEach(function(r){ var a = r.d ? D.ne(r.d / 2) : '', b = r.z ? L.ne(zg(r.z)) : ''; r.o = a === 'ölçüldü' || b === 'ölçüldü' ? 'ölçüldü' : a || b; });
+    // oku başka biçimde çizilmiş Ø yazısı (kılavuz çizgili) ölçülen çapla aynıysa çap yazılı sayılır
+    v.yz.filter(function(o){ return o.tur === 'cap' && !o.oturdu; }).forEach(function(o){ tum.forEach(function(r){ if (Math.abs(r.d - o.v) > 0.006) return; o.kullan = true; if (r.o === 'ölçüldü' && (!r.z || L.ne(zg(r.z)) !== 'ölçüldü')) r.o = ''; }); });
+    // 45° pah yazılıysa ölçülen köşe yazılıya çekilir
+    v.yz.filter(function(o){ return o.tur === 'pah'; }).forEach(function(o){ [c.dis, c.ic].forEach(function(t){ t.forEach(function(r, i){ if (!i) return; var q = t[i - 1], dz = Math.abs(r.z - q.z), dr = Math.abs(r.d - q.d) / 2; if (r.t === 'G1' && Math.abs(dz - o.v) < 0.011 && Math.abs(dr - o.v) < 0.011){ o.kullan = true; if (r.o === 'ölçüldü') r.o = 'hesap'; if (q.o === 'ölçüldü') q.o = 'hesap'; } }); }); });
+    (p.uyari || []).forEach(function(u){ if (!/yalnız dış profil/.test(u) && !(kesit && /eksene kadar kapanmıyor/.test(u))) soru.push(u); });
+    if (kesit && !c.ic.length) soru.push('Kesit görünüşte iç profil çıkarılamadı. Parçada delik varsa "İç profil" tablosuna yazın.');
+    if (!kesit) soru.push('Yalnız dış profil okundu. ' + (w.kesik ? 'Kesik çizgiyle iç hat var: d' : 'Parçada delik varsa d') + 'elik ve iç çapları "İç profil" tablosuna yazın.');
+    // M ölçüsü: aynı çaptaki düz kısım diş sayılır
+    v.yz.filter(function(o){ return o.tur === 'm'; }).forEach(function(o){ var P = o.hatve || CAM_ISO_DIS[o.v]; if (!P) return; for (var i = 1; i < c.dis.length; i++){ var a = c.dis[i - 1], b = c.dis[i]; if (b.t !== 'G1' || a.d !== b.d || Math.abs(a.d - o.v) > 0.05 || a.z - b.z < 2 * P) continue; o.kullan = true; var kanal = c.dis[i + 1] && c.dis[i + 1].d < b.d - 0.5; c.disler.push({ ic: '', d: o.v, p: P, z0: 0, z1: camY(-b.z), kanal: !!kanal }); if (a.z < -3 * P) c.disler[c.disler.length - 1].z0 = camY(-a.z); soru.push(o.t + ' dişi: hatve ' + camYz(P) + (o.hatve ? '' : ' (yazmıyor, ISO kaba diş alındı)') + ', diş boyu ' + camYz(camY(-b.z)) + ' mm sayıldı; "Dişler" tablosunda kontrol edin.'); return; } });
+    camPdfOrtak(v, c, c.dis.concat(c.ic), [g.x, g.y]);
+  }
+  function camPdfOrtak(v, c, sat, ek){
+    ek.forEach(function(e){ e.uy.forEach(function(o){ c.sorular.push('"' + o.t + '" ölçüsü öteki ölçülerin toplamıyla tutmuyor; çizimden bakın.'); }); });
+    var n = sat.filter(function(r){ return r.o === 'ölçüldü'; }).length; if (n) c.sorular.push(n + ' satırda çizimde yazmayan bir ölçü var, çizginin boyundan ölçüldü; tabloda "ölçüldü" yazan satırları kontrol edin.');
+  }
+  function camPdfFreze(v, w, d, c){
+    var g = camPdfGercek(w, v, null, false), f = camDxfFreze({ nesne: [{ l: g.l, kat: '0' }], eksenler: [] }, { kapali: {} }), soru = c.sorular; c.geo.kontur = f.kontur;
+    if (w.yuvarlak){ var dk = g.daire.shift(), yr = function(a, b){ return camSeg(dk.x + a * dk.R, dk.y, dk.x + b * dk.R, dk.y, { z: dk.x, r: dk.y, R: dk.R, cw: false }); }; c.geo.kontur.push({ l: [yr(1, -1), yr(-1, 1)] }); soru.push('Dış kenar Ø' + camYz(camY(2 * dk.R)) + (dk.o ? ' (çizimden ölçüldü)' : '') + ' daire; X0 Y0 merkezde.'); }
+    // delik çemberi: yazılı Ø, en az üç deliğin ortak merkeze uzaklığının iki katıysa delik yerleri açıdan hesaplanır
+    var pay = 0.05 + 3 * v.sapma / v.olcek, ort = g.daire.map(function(h){ return { x: h.x, y: h.y }; }); if (w.yuvarlak) ort.unshift({ x: 0, y: 0 });
+    v.yz.filter(function(o){ return o.tur === 'cap' && o.adet === 1 && !o.oturdu; }).forEach(function(o){ var en = []; ort.forEach(function(m){ var l = g.daire.filter(function(h){ return Math.abs(camUz(h.x, h.y, m.x, m.y) - o.v / 2) < pay; }); if (l.length > 2 && l.length > en.length){ en = l; en.m = m; } }); if (!en.m) return; o.kullan = true;
+      en.forEach(function(h){ if (g.x.ne(h.x) !== 'ölçüldü' && g.y.ne(h.y) !== 'ölçüldü') return; var a = Math.atan2(h.y - en.m.y, h.x - en.m.x) * 180 / Math.PI, t = 0.05 + pay / o.v * 120; a = (Math.abs(Math.round(a) - a) < t ? Math.round(a) : camGuzel(a, t)) * Math.PI / 180; h.x = camY(en.m.x + o.v / 2 * Math.cos(a)); h.y = camY(en.m.y + o.v / 2 * Math.sin(a)); h.cember = 1; }); });
+    // dairenin içindeki daire (havşa / diş çizgisi) aynı merkezde: ayrı satır
+    c.geo.delik = g.daire.map(function(q){ var a = q.cember ? 'hesap' : g.x.ne(q.x), b = q.cember ? 'hesap' : g.y.ne(q.y); return { x: camY(q.x), y: camY(q.y), d: camY(2 * q.R), z0: 0, z1: '', gecis: true, o: a === 'ölçüldü' || b === 'ölçüldü' || q.o ? 'ölçüldü' : a || b }; }); (f.uyari || []).forEach(function(u){ soru.push(u.replace(' (ölçü, çerçeve, yazı çizgisi olabilir; ilgisiz katmanları kapatın)', '')); });
+    if (!f.kontur.length) soru.push('Kapalı dış kenar bulunamadı; "+ Dikdörtgen kontur" ile ekleyin ya da başka görünüş seçin.');
+    // aynı eksende kaçık merkezli iki daire: havşa / fatura olabilir, derinliği resimden çıkmaz
+    var es = c.geo.delik.filter(function(a, i){ return c.geo.delik.some(function(b, j){ return j !== i && b.d < a.d && camUz(a.x, a.y, b.x, b.y) < 0.02; }); }); if (es.length) soru.push(es.length + ' delikte iç içe iki daire var (fatura, havşa ya da diş çizgisi): büyük olanın derinliğini yazın ya da satırı silin.');
+    // kalınlık: aynı boyda duran komşu dikdörtgen görünüş
+    var yan = v.gorunusler.filter(function(q){ return q !== w && !q.daire.length; }).map(function(q){ var y = Math.abs(q.k.y0 - w.k.y0) < 0.1 && Math.abs(q.k.y1 - w.k.y1) < 0.1, x = Math.abs(q.k.x0 - w.k.x0) < 0.1 && Math.abs(q.k.x1 - w.k.x1) < 0.1; return y ? { q: q, yon: 'x', m: q.k.x1 - q.k.x0 } : x ? { q: q, yon: 'y', m: q.k.y1 - q.k.y0 } : null; }).filter(Boolean)[0];
+    if (yan){ var e = camEksenCoz(yan.yon === 'x' ? yan.q.xs : yan.q.ys, v.olcu, yan.yon, v.olcek, yan.yon === 'x' ? yan.q.k.x0 : yan.q.k.y0, null, v.sapma); c.kalinlik = camY(Math.max.apply(null, e.X)); if (e.ne(c.kalinlik) === 'ölçüldü') soru.push('Kalınlık (' + camYz(c.kalinlik) + ' mm) yan görünüşten ölçüldü, yazılı ölçü bulunamadı; kontrol edin.'); } else soru.push('Kalınlık bulunamadı; elle yazın.');
+    if (c.geo.delik.length) soru.push('Bütün delikler boydan sayıldı; kör delik varsa türünü ve derinliğini değiştirin.');
+    v.yz.filter(function(o){ return o.tur === 'm'; }).forEach(function(o){ var P = o.hatve || CAM_ISO_DIS[o.v] || 0, h = c.geo.delik.filter(function(q){ return Math.abs(q.d - (o.v - P)) < 0.25 || Math.abs(q.d - o.v) < 0.03; }); if (!h.length) return; o.kullan = true; h.forEach(function(q){ if (Math.abs(q.d - o.v) < 0.03) q.d = camY(o.v - P); }); soru.push(o.t + ' kılavuz: program yalnız Ø' + camYz(h[0].d) + ' diş dibini deler; kılavuzu ayrıca çekin.'); });
+    v.yz.filter(function(o){ return o.tur === 'cap' && o.adet > 1; }).forEach(function(o){ var n = c.geo.delik.filter(function(q){ return Math.abs(q.d - o.v) < 0.005; }).length; if (n && n !== o.adet) soru.push('"' + o.t + '" yazıyor ama çizimde ' + n + ' delik bulundu.'); });
+    camPdfOrtak(v, c, c.geo.delik, [g.x, g.y]);
   }
   // ---------- Ekran ----------
   // Sayfa bir kez kurulur; yazılan her şey CAM'de durur, 250 ms sonra plan → NC → benzetim yeniden hesaplanır.
@@ -35862,7 +36157,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // ---- tablolar ----
   function camInp(yol, v, ek){ return '<input type="text" inputmode="decimal" autocomplete="off" data-cam="' + yol + '" value="' + escAttr(camYz(v)) + '"' + (ek || '') + '>'; }
   function camSel(yol, l, v){ return '<select data-cam="' + yol + '">' + l.map(function(o){ var d = Array.isArray(o) ? o : [o, o]; return '<option value="' + escAttr(d[0]) + '"' + (String(d[0]) === String(v) ? ' selected' : '') + '>' + esc(d[1]) + '</option>'; }).join('') + '</select>'; }
-  function camDayanak(r){ return r.o ? '<span class="cam-dayanak cam-' + escAttr(r.o) + '" title="' + (r.o === 'tahmin' ? 'Çizimde yazılı ölçüden çıkmıyor; mutlaka düzeltin' : 'Çizimdeki ölçülerden hesaplandı') + '">' + esc(r.o) + '</span>' : ''; }
+  function camDayanak(r){ return r.o ? '<span class="cam-dayanak cam-' + escAttr(r.o) + '" title="' + (r.o === 'tahmin' ? 'Çizimde yazılı ölçüden çıkmıyor; mutlaka düzeltin' : r.o === 'ölçüldü' ? 'Çizimde yazmıyor; çizginin boyundan ölçüldü' : 'Çizimdeki ölçülerden hesaplandı') + '">' + esc(r.o) + '</span>' : ''; }
   function camProfilTablo(ad, l){
     if (!l.length) return '<div class="empty">Satır yok</div>';
     return '<div class="tablewrap"><table class="cam-tablo"><thead><tr><th>#</th><th>Şekil</th><th>Ø (mm)</th><th>Z (mm)</th><th>R</th><th>Köşe</th><th>mm</th><th></th></tr></thead><tbody>' + l.map(function(r, i){ var y = ad + '.' + i + '.';
@@ -35942,7 +36237,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   function camDosyaOku(f){
     var u = (/\.([a-z0-9_]+)$/i.exec(f.name || '') || [])[1], uz = String(u || '').toLowerCase(), sn = ++_camSurum, ok = function(fn){ return function(x){ if (sn !== _camSurum) return; try { fn(x); } catch(e){ toast('Dosya okunamadı: ' + (e && e.message || e), true); } }; }, ht = function(){ toast('Dosya okunamadı.', true); };
-    if (/^(pdf|png|jpe?g|webp|gif)$/.test(uz)){ if (CAM_D && CAM_D.url) URL.revokeObjectURL(CAM_D.url); CAM_D = { tur: uz === 'pdf' ? 'pdf' : 'resim', ad: f.name, url: URL.createObjectURL(f), dosya: f, eskiAd: CAM.ad }; CAM.dosyaAd = f.name; if (!CAM.ad) CAM.ad = f.name.replace(/\.[^.]+$/, ''); if (CAM.is === 'torna' && !CAM.dis.length) CAM.dis = [{ d: '', z: 0, t: 'G1' }, { d: '', z: '', t: 'G1' }]; camHepsi(); toast('Resim açıldı. "Ölçüleri resimden oku" deyin ya da ölçüleri tabloya yazın.'); return; }
+    if (/^(pdf|png|jpe?g|webp|gif)$/.test(uz)){ if (CAM_D && CAM_D.url) URL.revokeObjectURL(CAM_D.url); CAM_D = { tur: uz === 'pdf' ? 'pdf' : 'resim', ad: f.name, url: URL.createObjectURL(f), dosya: f, eskiAd: CAM.ad }; CAM.dosyaAd = f.name; if (!CAM.ad) CAM.ad = f.name.replace(/\.[^.]+$/, ''); if (CAM.is === 'torna' && !CAM.dis.length) CAM.dis = [{ d: '', z: 0, t: 'G1' }, { d: '', z: '', t: 'G1' }]; camHepsi(); toast(uz === 'pdf' ? 'PDF açıldı. "Ölçüleri oku" deyin.' : 'Resim yanda açıldı. Ölçüleri tabloya yazın.'); return; }
     if (/^(nc|txt|tap|cnc|prg|min|eia)$/.test(uz)){ f.text().then(ok(function(t){ CAM.nc = t.replace(/\r/g, ''); CAM.elle = true; camYenile(true); toast('NC metni açıldı; ölçüler girildiyse benzetimle karşılaştırılır.'); }), ht); return; }
     if (uz === 'dwg'){ toast('DWG okunamıyor. CAD programında "Farklı kaydet › DXF" yapıp DXF yükleyin.', true); return; }
     if (!/^(stp|step|dxf)$/.test(uz)){ toast('"' + (uz || f.name) + '" okunamıyor. 3D için STEP (.stp), 2D için DXF kaydedip yükleyin.', true); return; }
@@ -35962,6 +36257,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   function camDosyaOlcu(d, c){
     d.uyari = []; c.ez = {}; c.elle = false; c.adim = null;
+    if (d.v.pdf){ var o = camPdfOlcu(d, c.is); d.gruplar = o.gruplar; if (c.is === 'torna'){ c.dis = o.dis; c.ic = o.ic; c.disler = o.disler; } else { c.geo = camFrezeTaraf(o.geo); c.kalinlik = o.kalinlik; } c.okuma = { onay: false, olculer: o.olculer, sorular: o.sorular, dosya: d.ad }; return; }
     if (c.is === 'torna'){
       var p = d.tur === 'step' ? camStepTorna(d.v) : camDxfTorna(d.v, d); if (p.hata){ d.uyari = [p.hata]; c.dis = []; c.ic = []; return; } d.gruplar = p.gruplar; d.grupSon = p.grup; if (d.ters) p = camCevir(p); d.uyari = p.uyari || [];
       var sat = function(l){ return camYolSatir(l).map(function(r){ return { d: camY(r.d), z: camY(r.z), t: r.t, r: r.r ? camY(r.r) : '', k: '', kv: '' }; }); }; c.dis = sat(p.dis); c.ic = p.ic && p.ic.length ? sat(p.ic) : [];
@@ -35970,17 +36266,23 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       camFrezeTaraf(f); c.geo = { kontur: f.kontur, delik: f.delik.map(function(x){ return { x: x.x, y: x.y, d: camY(x.d), z0: x.z0 || 0, z1: x.z1 == null ? '' : x.z1, gecis: x.gecis !== false }; }) }; if (f.kalinlik) c.kalinlik = f.kalinlik; else if (!c.kalinlik) c.kalinlik = 10;
     }
   }
+  function camOkuDugme(d){ // PDF: bu bilgisayarda ücretsiz; fotoğraf: yalnız ücretli servisle
+    var pdf = d.tur === 'pdf', y = d.okuyor;
+    return (pdf ? '<button type="button" class="btn small" data-camis="pdfoku"' + (y ? ' disabled' : '') + '>' + (y === 'pdf' ? 'Okunuyor…' : d.v ? 'Yeniden oku' : 'Ölçüleri oku') + '</button><span class="muted">Ücretsiz; çizim bu bilgisayarda okunur.</span>' : '<span class="muted">Fotoğraftan ücretsiz okuma yok: ölçüleri tabloya yazın ya da çizimin PDF, DXF veya STEP dosyasını yükleyin.</span>') +
+      (d.v ? '' : '<button type="button" class="btn secondary small" data-camis="oku"' + (y ? ' disabled' : '') + ' title="Çizim Anthropic\'in Claude servisine gönderilir; her okuma ücretlidir ve önce servisin kurulması gerekir.">' + (y === 'ai' ? 'Okunuyor… <span id="camOkuSure"></span>' : 'Yapay zekâ ile oku (ücretli)') + '</button>');
+  }
+  function camSayfaSec(d){ return d.sayfaSay > 1 ? '<label>Sayfa ' + camSel('dosya.sayfa', Array.apply(null, Array(d.sayfaSay)).map(function(x, i){ return String(i + 1); }), String(d.sayfa || 1)) + '</label>' : ''; }
   function camDosyaCiz(){
     var d = CAM_D, h = '', g = byId('camGorsel'); if (g && g.dataset.url !== (d && d.url || '')){ g.dataset.url = d && d.url || ''; g.hidden = !(d && d.url); g.innerHTML = d && d.url ? (d.tur === 'pdf' ? '<iframe src="' + escAttr(d.url) + '" title="Teknik resim"></iframe>' : '<img src="' + escAttr(d.url) + '" alt="Teknik resim">') : ''; }
     if (d && d.v){
-      h = '<div class="cam-dosya"><b>' + esc(d.ad) + '</b> <span class="pill">' + (d.tur === 'dxf' ? '2D DXF' : '3D STEP') + '</span>' + (CAM.is === 'torna' ? '<button type="button" class="btn secondary small" data-camis="ters">⇄ Ters çevir (2. bağlama)</button>' + (d.ters ? '<span class="pill">Arka taraf önde</span>' : '') : '');
+      h = '<div class="cam-dosya"><b>' + esc(d.ad) + '</b> <span class="pill">' + (d.v.pdf ? 'PDF' : d.tur === 'dxf' ? '2D DXF' : '3D STEP') + '</span>' + (CAM.is === 'torna' ? '<button type="button" class="btn secondary small" data-camis="ters">⇄ Ters çevir (2. bağlama)</button>' + (d.ters ? '<span class="pill">Arka taraf önde</span>' : '') : '');
+      if (d.v.pdf) h += camSayfaSec(d) + '<label>Ölçek ' + camSel('dosya.olcek', [['', 'Otomatik (' + d.v.oto || !d.v.elle ? camOlcekAd(d.v.oto || d.v.olcekAd) : 'bulunamadı' + ')']].concat(CAM_OLCEK.map(function(o){ return [String(o), camOlcekAd(o)]; })), d.olcek || '') + '</label>' + ((d.gruplar || []).length > 1 ? '<label>Görünüş ' + camSel('dosya.grup', [['', 'Otomatik']].concat(d.gruplar.map(function(g, i){ return [String(i), (i + 1) + ': ' + g]; })), d.grup) + '</label>' : '') + camOkuDugme(d);
       if (d.tur === 'step' && CAM.is === 'freze') h += '<label>Üst yüz ' + camSel('dosya.yon', [['', 'Otomatik (' + (d.yonSon || '') + ')'], '+Z', '-Z', '+X', '-X', '+Y', '-Y'], d.yon) + '</label>';
       if (d.tur === 'dxf') h += '<label>Birim ' + camSel('dosya.birim', [['', 'Otomatik (' + ({ 1: 'mm', 25.4: 'inç' }[d.v.birim] || camYz(d.v.birim) + ' mm') + ')'], ['1', 'mm'], ['25.4', 'inç']], d.birim) + '</label>';
-      if (d.tur === 'dxf' && CAM.is === 'torna') h += '<label>Parça ekseni ' + camSel('dosya.eksenYon', [['', 'Otomatik'], ['yatay', 'Yatay'], ['dikey', 'Dikey']], d.eksenYon) + '</label>' + ((d.gruplar || []).length > 1 ? '<label>Görünüş ' + camSel('dosya.grup', [['', 'Otomatik']].concat(d.gruplar.map(function(g, i){ return [String(i), (i + 1) + ': ' + g]; })), d.grup) + '</label>' : ''); h += '</div>';
+      if (d.v.pdf) h += '</div>' + (d.hata ? '<div class="cam-mesaj cam-hata"><b>Okunamadı</b> ' + esc(d.hata) + '</div>' : ''); else if (d.tur === 'dxf' && CAM.is === 'torna') h += '<label>Parça ekseni ' + camSel('dosya.eksenYon', [['', 'Otomatik'], ['yatay', 'Yatay'], ['dikey', 'Dikey']], d.eksenYon) + '</label>' + ((d.gruplar || []).length > 1 ? '<label>Görünüş ' + camSel('dosya.grup', [['', 'Otomatik']].concat(d.gruplar.map(function(g, i){ return [String(i), (i + 1) + ': ' + g]; })), d.grup) + '</label>' : ''); if (!d.v.pdf) h += '</div>';
       if (d.tur === 'dxf' && d.v.katmanlar.length > 1) h += '<div class="cam-dosya">Katmanlar: ' + d.v.katmanlar.map(function(k, i){ return '<label><input type="checkbox" data-camkat="' + i + '"' + (d.kapali[k.ad] ? '' : ' checked') + '> ' + esc(k.ad) + ' (' + k.n + ')</label>'; }).join('') + '</div>';
       h += (d.uyari || []).map(function(u){ return '<div class="cam-mesaj cam-uy"><b>Dosya</b> ' + esc(camIleti(u)) + '</div>'; }).join('');
-    } else if (d) h = '<div class="cam-dosya"><b>' + esc(d.ad) + '</b> <span class="pill">' + (d.tur === 'pdf' ? 'PDF' : 'Resim') + '</span>' + (d.sayfaSay > 1 ? '<label>Sayfa ' + camSel('dosya.sayfa', Array.apply(null, Array(d.sayfaSay)).map(function(x, i){ return String(i + 1); }), String(d.sayfa || 1)) + '</label>' : '') +
-      '<button type="button" class="btn small" data-camis="oku"' + (d.okuyor ? ' disabled' : '') + '>' + (d.okuyor ? 'Okunuyor… <span id="camOkuSure"></span>' : CAM.okuma ? 'Yeniden oku' : 'Ölçüleri resimden oku') + '</button><span class="muted">Çizim okunmak üzere Anthropic\'in Claude servisine gönderilir; her okuma ücretlidir.</span></div>' + (d.hata ? '<div class="cam-mesaj cam-hata"><b>Okunamadı</b> ' + esc(d.hata) + '</div>' : ''); else if (CAM.dosyaAd) h = '<div class="cam-dosya"><b>' + esc(CAM.dosyaAd) + '</b> dosyasından okunan ölçüler</div>';
+    } else if (d) h = '<div class="cam-dosya"><b>' + esc(d.ad) + '</b> <span class="pill">' + (d.tur === 'pdf' ? 'PDF' : 'Resim') + '</span>' + camSayfaSec(d) + camOkuDugme(d) + '</div>' + (d.hata ? '<div class="cam-mesaj cam-hata"><b>Okunamadı</b> ' + esc(d.hata) + '</div>' : ''); else if (CAM.dosyaAd) h = '<div class="cam-dosya"><b>' + esc(CAM.dosyaAd) + '</b> dosyasından okunan ölçüler</div>';
     byId('camDosyaBilgi').innerHTML = h + camOkumaCiz();
   }
   function camYeniNo(){ var m = 0; (state.cncProgramlari || []).forEach(function(r){ m = Math.max(m, Number(r.programNo) || 0); }); return Math.min(8999, m + 1); }
@@ -36003,7 +36305,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   function camKur(host){
     host.innerHTML = '<div class="cam-ust"><span class="muted" id="camKayitBilgi"></span><button type="button" class="btn secondary small" data-camis="yeni" id="camYeniBtn">+ Yeni program</button></div>' +
-      '<div class="block"><div class="block-head"><h3>1 · Parça</h3></div><div class="block-body"><div class="cam-sec"><div id="camTur" role="group" aria-label="İşlem türü"><button type="button" class="btn small" data-camtur="torna">Torna</button><button type="button" class="btn small secondary" data-camtur="freze">Freze</button></div><button type="button" class="btn small" data-camis="dosya">Çizim / model yükle</button><input type="file" id="camDosya" accept=".stp,.step,.dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp,.nc,.txt,.tap,.cnc" hidden><button type="button" class="btn secondary small" data-camis="elle">Ölçüleri elle gir</button><span class="muted">STEP (3D) ve DXF (2D) bu bilgisayarda okunur, bir yere gönderilmez. PDF ve fotoğraftan ölçüler düğmeyle okunur.</span></div><div id="camDosyaBilgi"></div>' +
+      '<div class="block"><div class="block-head"><h3>1 · Parça</h3></div><div class="block-body"><div class="cam-sec"><div id="camTur" role="group" aria-label="İşlem türü"><button type="button" class="btn small" data-camtur="torna">Torna</button><button type="button" class="btn small secondary" data-camtur="freze">Freze</button></div><button type="button" class="btn small" data-camis="dosya">Çizim / model yükle</button><input type="file" id="camDosya" accept=".stp,.step,.dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp,.nc,.txt,.tap,.cnc" hidden><button type="button" class="btn secondary small" data-camis="elle">Ölçüleri elle gir</button><span class="muted">STEP (3D), DXF (2D) ve CAD\'den kaydedilmiş PDF bu bilgisayarda ücretsiz okunur.</span></div><div id="camDosyaBilgi"></div>' +
       '<div class="grid2 cam-kimlik">' + camAlanK('Program adı', '<input type="text" id="camAd" data-cam="ad" maxlength="60" autocomplete="off">') + camAlanK('Program no (O)', '<input type="text" inputmode="numeric" id="camNo" data-cam="no">') + camAlanK('Malzeme', '<select id="camMalzeme" data-cam="malzeme">' + CAM_MALZEME.map(function(m){ return '<option>' + esc(m.ad) + '</option>'; }).join('') + '</select>') + camAlanK('Makine', '<select id="camMakine" data-cam="makineId"></select>') + camAlanK('Ürün (stok kartı)', '<select id="camStok" data-cam="stokId"></select>') + '</div></div></div>' +
       '<div class="cam-iki"><div class="block"><div class="block-head"><h3>2 · Ölçüler</h3></div><div class="block-body" id="camOlcu"></div></div><div class="cam-sag"><div class="block" id="camGorsel" hidden></div><div class="block"><div class="block-head"><h3>Parça ve takım yolu</h3></div><div class="block-body"><div id="camResim"></div><div class="cam-lejant"><label><input type="checkbox" id="camYolGoster" checked> Takım yolu</label><span><i class="cam-l1"></i>Kesme</span><span><i class="cam-l2"></i>Hızlı (G0)</span></div><input type="range" id="camAdim" min="0" max="0" value="0" aria-label="Takım yolunda ilerle"><div class="cam-adim-yazi" id="camAdimYazi"></div><div class="helper" id="camYolNot"></div></div></div></div></div>' +
       '<div class="block"><div class="block-head"><h3>3 · Operasyonlar ve takımlar</h3></div><div class="block-body"><div id="camOps"></div><div class="helper">Kesme değerleri malzemeye göre başlangıç önerisidir; kendi takım kataloğunuza göre düzeltin.</div></div></div>' +
@@ -36019,7 +36321,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     camHepsi();
   }
   function camYaz(e){ // bir kutu değişti
-    if (e.target.dataset && (e.target.dataset.cam || e.target.dataset.camop) || e.target.id === 'camNc') CAM.kirli = true;
+    if (e.target.dataset && (e.target.dataset.cam && !/^dosya\./.test(e.target.dataset.cam) || e.target.dataset.camop) || e.target.id === 'camNc') CAM.kirli = true;
     var el = e.target, d = el.dataset || {}, v = el.type === 'checkbox' ? el.checked : el.value;
     if (el.id === 'camNc'){ if (e.type !== 'input') return; CAM.nc = el.value; CAM.elle = true; CAM.adim = null; camYenile(); return; }
     if (el.id === 'camAdim'){ CAM.adim = Number(v); camAdimCiz(); return; } if (el.id === 'camYolGoster'){ CAM.yolGoster = !!v; camAdimCiz(); return; }
@@ -36027,7 +36329,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (d.camop != null){ var o = ((CAM.son || {}).ops || [])[Number(d.camop)]; if (!o) return; var a = camOpAnahtar(o), z = CAM.ez[a] = CAM.ez[a] || {}; if (d.k === 'ad') z.ad = v; else if (d.k === 'ac') z.ac = !!v; else { if (String(v).trim() === '' && d.k !== 'adim') delete z[d.k]; else z[d.k] = d.k === 'adim' && !camSayi(v) ? '' : camSayi(v); } CAM.adim = null; camYenile(); return; }
     if (d.camonay != null){ if (e.type !== 'change' || !CAM.okuma) return; CAM.okuma.onay = !!v; CAM.kirli = true; camYenile(true); return; }
     if (!d.cam) return; var y = d.cam.split('.'), secim = el.tagName === 'SELECT' || el.type === 'checkbox'; if (secim && e.type !== 'change') return;
-    if (y[0] === 'dosya'){ CAM_D[y[1]] = v; if (y[1] === 'sayfa') return; if (y[1] === 'birim') CAM_D.v = camDxfOku(CAM_D.metin, v); camDosyaUygula(); camHepsi(); return; }
+    if (y[0] === 'dosya'){ CAM_D[y[1]] = v; if (y[1] === 'sayfa' || !CAM_D.v) return; if (y[1] === 'olcek') CAM_D.v = Object.assign({ pdf: true }, camPdfCoz(CAM_D.ham, v)); if (y[1] === 'birim') CAM_D.v = camDxfOku(CAM_D.metin, v); camDosyaUygula(); camHepsi(); return; }
     if (y[0] === 'ayar'){ var ay = camAyarAl(), es = (CAM.is === 'freze' ? CAM_AYAR_F : CAM_AYAR)[y[1]]; ay[y[1]] = typeof es === 'boolean' ? v === '1' : typeof es === 'number' ? camSayi(v) : v; CAM.ayar = ay; if (y[1] === 'guvenli') camAyarCiz(); camYenile(); return; }
     var h = CAM; for (var i = 0; i < y.length - 1; i++) h = h[y[i]]; var s = y[y.length - 1]; h[s] = s === 'kesme' || s === 'kanal' || s === 'gecis' ? v === '1' : v;
     if (h.o && s !== 'taraf'){ h.o = ''; var et = el.closest('tr') && el.closest('tr').querySelector('.cam-dayanak'); if (et) et.remove(); } // elle düzeltilen satır artık tahmin değil
@@ -36038,7 +36340,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var tu = e.target.closest('[data-camtur]'), b = e.target.closest('[data-camis]'), l, i;
     if (tu){ if (tu.dataset.camtur === CAM.is) return; CAM.is = tu.dataset.camtur; CAM.ayar = null; CAM.ez = {}; CAM.adim = null; CAM.elle = false; CAM.nc = ''; if (CAM_D && CAM_D.url) CAM_D.istenen = CAM.is; camDosyaUygula(); camHepsi(); return; }
     if (!b) return; var is = b.dataset.camis, liste = function(a){ return a.split('.').reduce(function(h, k){ return h[k]; }, CAM); };
-    if (is === 'dosya') byId('camDosya').click(); else if (is === 'oku') camResimOku();
+    if (is === 'dosya') byId('camDosya').click(); else if (is === 'pdfoku') camPdfOku(); else if (is === 'oku') camResimOku();
     else if (is === 'elle' || is === 'yeni'){ var kur = function(){ if (CAM_D && CAM_D.url) URL.revokeObjectURL(CAM_D.url); var m = CAM; CAM = Object.assign(camBos(m.is), { makineId: m.makineId, malzeme: m.malzeme, no: camYeniNo() }); CAM_D = null; if (is === 'elle'){ if (CAM.is === 'torna') CAM.dis = [{ d: '', z: 0, t: 'G1' }, { d: '', z: '', t: 'G1' }]; else { CAM.kalinlik = 10; CAM.geo.delik = [{ x: '', y: '', d: '', gecis: true, z1: '' }]; } } camHepsi(); var ilk = is === 'elle' && document.querySelector('#camOlcu .cam-tablo input'); if (ilk) ilk.focus(); };
       camBirak(kur, 'Kaydetmeden yeni programa geç'); }
     else if (is === 'ekle' || is === 'araya'){ CAM.kirli = true; l = liste(b.dataset.l); i = is === 'araya' ? Number(b.dataset.i) + 1 : l.length; var on = l[i - 1]; l.splice(i, 0, b.dataset.l === 'disler' ? { ic: '', d: '', p: '', z0: 0, z1: '', kanal: false } : b.dataset.l === 'geo.delik' ? { x: '', y: '', d: on ? on.d : '', gecis: true, z1: '' } : { d: on ? on.d : '', z: on ? on.z : 0, t: 'G1' }); camOlcuCiz(); camYenile(); }

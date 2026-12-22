@@ -1,6 +1,8 @@
 # Resimden ölçü okuma: bir kerelik kurulum
 
-CNC Programı (CAM) sayfasındaki **Ölçüleri resimden oku** düğmesi bu servisi çağırır. Servis kurulana kadar düğme "Okuma servisine ulaşılamadı" der; programın geri kalanı etkilenmez.
+**Bu servis isteğe bağlıdır ve her okuma ücretlidir.** CAD programından çıkmış PDF, DXF ve STEP dosyaları servis olmadan, bilgisayarda ücretsiz okunur. Servis yalnız fotoğraf ve taranmış çizim içindir.
+
+CNC Programı (CAM) sayfasındaki **Yapay zekâ ile oku (ücretli)** düğmesi bu servisi çağırır. Servis kurulana kadar düğme "Okuma servisine ulaşılamadı" der; programın geri kalanı etkilenmez.
 
 Anahtarı kimseye göndermeyin, sohbete ya da GitHub'a yazmayın. Yalnız 3. adımdaki gizli alana girilir.
 
@@ -23,7 +25,7 @@ Anahtarı kimseye göndermeyin, sohbete ya da GitHub'a yazmayın. Yalnız 3. ad�
 **Authentication › Sign In / Providers** bölümünde yeni kullanıcı kaydı (*Allow new users to sign up*) kapalı olsun. Açık kalırsa dışarıdan biri üye olup sizin hesabınızdan okuma yaptırabilir.
 
 ## 5. Deneyin
-Ölçülerini bildiğiniz bir parçanın PDF'ini yükleyip **Ölçüleri resimden oku** deyin ve sonucu çizimle karşılaştırın. İlk birkaç parçada bunu yapmadan tezgâha program göndermeyin.
+Ölçülerini bildiğiniz bir parçanın PDF'ini yükleyip **Yapay zekâ ile oku (ücretli)** deyin ve sonucu çizimle karşılaştırın. İlk birkaç parçada bunu yapmadan tezgâha program göndermeyin.
 
 ## Bilmeniz gerekenler
 - Çizimin görüntüsü okunmak üzere Anthropic'e gider ve orada 30 gün saklanabilir. Müşteriniz çizimin dışarı çıkmasına izin vermiyorsa bu düğmeyi kullanmayın; STEP ve DXF dosyaları bilgisayardan çıkmaz.

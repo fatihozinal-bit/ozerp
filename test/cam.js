@@ -95,5 +95,29 @@ module.exports = async function cam(p){
   esit('inç çizim', (await cevir(degis(o => { o.birim = 'inc'; }))).dis.slice(-1)[0], { d: 1524, z: -1270, t: 'G1', r: '', k: '', kv: '', o: '' });
   await servis(degis(o => { o.tur = 'okunamadi'; o.sorular = ['Bulanık.']; })); await H('CAM.kirli = false, 0'); await p.evaluate(() => document.querySelector('[data-camis="oku"]').click()); await p.waitForFunction(() => window.__ozerp.hesapla('CAM_D.hata'), null, { timeout: 10000 });
   esit('okunamayan resim eski ölçüleri bozmaz', [/Bulanık/.test(await H('CAM_D.hata')), await H('CAM.dis.length')], [true, 9]);
+
+  // 8) CAD'den çıkmış PDF (r467): çizgi ve yazılar bu bilgisayarda okunur; her dosya başka bir PDF üreticisinden
+  const pdf = async ad => { await H('CAM.kirli = false, 0'); await p.setInputFiles('#camDosya', dosya(ad)); await p.waitForFunction(a => window.__ozerp.hesapla('CAM_D.ad') === a, ad, { timeout: 10000 }); await p.evaluate(() => document.querySelector('[data-camis="pdfoku"]').click()); await p.waitForFunction(() => !window.__ozerp.hesapla('CAM_D.okuyor') && window.__ozerp.hesapla('!!(CAM_D.v || CAM_D.hata)'), null, { timeout: 20000 }); };
+  const say = ad => H('CAM.' + ad + '.filter(function(r){ return r.o === "ölçüldü"; }).length'), olcekSec = async v => { await p.selectOption('[data-cam="dosya.olcek"]', v); await p.waitForTimeout(100); };
+  await pdf('burc.pdf');
+  esit('PDF hatasız okunur', await H('CAM_D.hata'), '');
+  esit('PDF burç dış profil', await satir('dis'), '48/0 50/-1 50/-15 46/-15 46/-19 50/-19 50/-30 60/-30 60/-50'); esit('PDF burç iç profil (kesitten)', await satir('ic'), '26/0 24/-1 24/-25 20/-25 20/-50');
+  esit('PDF okuma onay bekler', [await H('!!CAM.okuma && !CAM.okuma.onay'), await say('dis'), await H('CAM.okuma.sorular')], [true, 0, []]);
+  await p.evaluate(() => document.querySelector('[data-camonay]').click());
+  esit('PDF programı STEP ile aynı', [govde(await H('CAM.nc')) === govde(nc), await H('CAM.okuma.onay')], [true, true]);
+  await pdf('mil.pdf'); // 1:2 ölçekli; omuz (30/-95) çizimde yazmıyor
+  esit('PDF mil', [await H('CAM_D.v && camOlcekAd(CAM_D.v.olcekAd)'), await satir('dis'), await H('CAM.dis.filter(function(r){ return r.o === "ölçüldü"; }).map(function(r){ return r.d + "/" + r.z; })'), await H('CAM.disler.length')], ['1:2', '16/0 20/-2 20/-30 18/-30 18/-33 30/-33 30/-95 G2 R5 40/-100 40/-180 25/-180 25/-248 21/-250', ['30/-95'], 1]);
+  esit('PDF ölçülen satır işaretlenir', await p.evaluate(() => document.querySelectorAll('#panel-cam .cam-ölçüldü').length), 1);
+  await pdf('kademe.pdf'); // oklar parça kenarlarının üstüne biniyor: kenar, uzatma çizgisi sanılmamalı. Yazı Ø34 / Ø14, çizim 34,5 / 14,5: çelişki söylenmeli
+  esit('PDF kademeli parça', [await satir('dis'), await satir('ic'), await say('dis'), await H('CAM.okuma.sorular.filter(function(s){ return /^"Ø(34" yazan .* 34,5|14" yazan .* 14,5) mm/.test(s); }).length')], ['14.5/0 14.5/-26 34.5/-26 34.5/-38 41/-38 41/-44 34/-44 34/-67 44/-67 44/-74', '5/0 5/-74', 4, 2]);
+  await pdf('kucuk_mil.pdf'); // Ø8,5'in yazısı yok, ölçülür; öbür satırlar yazılı ölçülerden çıkar: her satırın dayanağı doğru işaretlenmeli
+  esit('PDF satır dayanakları', [await satir('dis'), await H('CAM.dis.map(function(r){ return r.o; })')], ['8/0 8/-6 18/-6 18/-26 8.5/-26 8.5/-29 6.5/-30', ['', 'hesap', 'hesap', '', 'ölçüldü', 'hesap', 'hesap']]);
+  await pdf('flans.pdf'); // delikler Ø120 çemberde, 60° arayla: yerleri açıdan hesaplanır
+  esit('PDF flanş', [await H('CAM.is'), await H('CAM.kalinlik'), await H('CAM.geo.kontur.length'), await H('CAM.geo.delik.map(function(d){ return d.d + "@" + d.x + "," + d.y; }).sort()')], ['freze', 20, 1, ['11@-30,-51.962', '11@-30,51.962', '11@-60,0', '11@30,-51.962', '11@30,51.962', '11@60,0', '50@0,0']]);
+  await olcekSec('1'); esit('yanlış ölçek seçilince uyarır, onay düşer', [await H('CAM.okuma.onay'), await H('/1:1; .* 1:2 gösteriyor/.test(CAM.okuma.sorular[0])')], [false, true]);
+  await olcekSec(''); esit('ölçek otomatiğe dönünce', [await H('CAM.kalinlik'), await H('CAM.okuma.sorular.some(function(s){ return /ölçek/i.test(s); })')], [20, false]);
+  const once = await H('CAM.geo.delik.length');
+  await pdf('tarama.pdf'); esit('taranmış PDF geri çevrilir, eski ölçüler durur', [/taranmış bir resim/.test(await H('CAM_D.hata')), await H('CAM.geo.delik.length')], [true, once]);
+  await pdf('yazisiz.pdf'); esit('yazısı çizgiye çevrilmiş PDF geri çevrilir', [/okunabilen ölçü yok/.test(await H('CAM_D.hata')), await H('CAM.geo.delik.length')], [true, once]);
   return { l, n };
 };
