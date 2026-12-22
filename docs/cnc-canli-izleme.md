@@ -78,6 +78,7 @@ IP, ERP'den değiştirilince köprüye dokunmak gerekmez. `port` boşsa yöntemi
 - Köprünün kendi sorunu (ör. "CNC-3 ağda yok") `hata` alanına yazılır, ekranda görünür.
 - Makine saniyede birden sık okunmaz ve makine başına tek bağlantı açılır: Fanuc'ta gömülü Ethernet kontrolün kendi işlemcisini kullanır,
   aynı anda en çok 5 bağlantı kabul eder.
+- Fanuc'u okuyan FOCAS kütüphanesi FANUC'a aittir: bu depoya konmaz (depo herkese açık), yalnız köprü bilgisayarına kurulur.
 
 | durum | Ne zaman | Fanuc'ta (pilot makinede doğrulanacak) |
 |---|---|---|
