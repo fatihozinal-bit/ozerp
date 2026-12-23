@@ -14,6 +14,7 @@ const { ornekVeri } = require('./ornek-veri');
 const OLCUMLER = require('./olcumler');
 const cam = require('./cam');
 const { cncDene } = require('./cnc');
+const { listeDene } = require('./liste');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
 const SAAT = '2026-12-08T10:00:00+03:00';
@@ -310,6 +311,12 @@ async function sagTikTara(p, sekmeler){
     if (kayit7.length) l7.push('ekrandaki hata kaydı: ' + kayit7.join(' | '));
     console.log((l7.length ? '✗' : '✓') + ' CNC canlı izleme: köprü verisi, duruş nedeni, üretime aktarma, köprü susunca uyarı' + (l7.length ? ', ' + l7.length + ' hata:\n  ' + l7.join('\n  ') : ' tutuyor'));
     if (l7.length) sonuc = 1;
+    // 8) r471: hızlı listeler (parça parça çizim, istenince dolan kart) ve surum.json
+    const ls = await listeDene(p), l8 = ls.l.concat(hatalar.splice(0));
+    const kayit8 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit8.length) l8.push('ekrandaki hata kaydı: ' + kayit8.join(' | '));
+    console.log((l8.length ? '✗' : '✓') + ' hızlı listeler: ' + ls.n + ' üretim kaydı, ' + ls.f + ' fatura' + (l8.length ? ', ' + l8.length + ' hata:\n  ' + l8.join('\n  ') : '; arama, toplam, CSV, kayda gitme ve kaydırma bütün kayıtlarda çalışıyor'));
+    if (l8.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

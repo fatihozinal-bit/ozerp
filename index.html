@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="simge/favicon-32.png" data-varsayilan="simge/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
     /* Palet R4 (docs/arayuz-katalogu.md) */
@@ -853,7 +853,7 @@
   .arama-sonuc .arama-ek { font-size:10.5px; color:var(--ink-soft); margin-left:8px; }
   .arama-sonuc .arama-baslik { padding:6px 12px 4px; font-size:10.5px;  color:var(--ink-soft); border-bottom:1px solid var(--border); }
   tr.muh-satir.flash { animation: flashbg 1.6s ease-out; }
-  .recordrow.flash { animation: flashbg 1.6s ease-out; }
+  .recordrow.flash, tr.tg-satir.flash { animation: flashbg 1.6s ease-out; }
   table.av-liste tr.flash { animation: flashbg 1.6s ease-out; }
   .recordrow.son-kayit { box-shadow: inset 3px 0 0 var(--good); background: var(--good-soft); }
   .sonraki-adim { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; justify-content:space-between; margin:-4px 0 12px; padding:8px 10px; border:1px solid var(--good); border-radius:2px; background:var(--good-soft); font-size:13px; }
@@ -2660,7 +2660,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-23-r470</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-23-r471</div>
     </div>
   </nav>
   <main>
@@ -3451,8 +3451,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function operasyonAdi(op){ return op || 'Nihai ürün'; }
   var VARSAYILAN_OPERASYONLAR = OPERASYONLAR.slice();
 
-  function fmt(n){ n = Number(n)||0; return n.toLocaleString('tr-TR', {maximumFractionDigits:0}); }
-  function fmt2(n){ n = Number(n)||0; return n.toLocaleString('tr-TR', {maximumFractionDigits:2}); }
+  // r471: sayı biçimleyicisi bir kez kurulur (her sayıda yeniden kurmak uzun listelerde sürenin büyük bölümüydü); çıktı aynı
+  var _sayi0 = new Intl.NumberFormat('tr-TR', {maximumFractionDigits:0}), _sayi2 = new Intl.NumberFormat('tr-TR', {maximumFractionDigits:2}), _sayi22 = new Intl.NumberFormat('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  function fmt(n){ return _sayi0.format(Number(n)||0); }
+  function fmt2(n){ return _sayi2.format(Number(n)||0); }
   // r449 (kullanıcı isteği: "mesai saatlerini 9,83 değil 9:45 gibi göster"): ondalık saat → saat:dakika (9,75 → 9:45; 9,83 → 9:50).
   // Hesaplar ondalık saatle sürer; yalnız gösterim. En yakın dakikaya yuvarlanır (kayıtlı 2 haneli saat de doğru dakikaya döner).
   function saatDk(h){ h = Number(h) || 0; var dk = Math.round(Math.abs(h) * 60); return (h < 0 && dk ? '−' : '') + Math.floor(dk / 60) + ':' + String(dk % 60).padStart(2, '0'); }
@@ -3774,7 +3776,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // Kartın sağındaki düğmeler + ayrıntı bölümündeki işlem düğmeleri (satış faturasında Yazdır, PDF, Düzenle, Sil… orada);
   // ayrıntıdaki tablo / form içindeki düğmeler alınmaz. Sil gibi tehlikeli işlemler sonda.
   function islemDugmeleri(kart){
-    if (!kart) return [];
+    if (!kartDoldur(kart)) return [];
     var l = [];
     [kart.querySelector(':scope > .ractions'), kart.querySelector(':scope > .rmain > .rdetail')].forEach(function(kok){
       if (!kok) return;
@@ -3938,6 +3940,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return l.join('\t');
   }
   function tabloTsv(tablo){
+    parcaTamamla(tablo);
     var satirlar = Array.prototype.filter.call(tablo.rows, function(r){ return r.closest('table') === tablo && r.offsetParent !== null && !r.querySelector(':scope > td[colspan]:only-child'); });
     return satirlar.map(satirTsv).filter(function(s){ return s.replace(/\t/g, '').trim(); }).join('\n');
   }
@@ -8935,10 +8938,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function kayitGirilenAdet(k){ return Number(k.sayacAdet) > 0 ? Number(k.sayacAdet) : Number(k.adet) || 0; }
   // r286: Üretim Kayıtları alt toplamı — yalnız görünen (aramayla / filtreyle süzülmüş) satırlar; r317: birden çok ürün görünüyorsa ürün ürün de
   function kayitToplamYaz(){
-    var tf = byId('kayitToplam'), tb = document.querySelector('#kayitTablo tbody'); if (!tf || !tb) return;
+    var tf = byId('kayitToplam'), P = (byId('kayitTablo') || {})._parca; if (!tf || !P) return;
     var bos = function(){ return { g: 0, i: 0, f: 0, n: 0 }; }, t = bos(), u = {};
-    Array.prototype.forEach.call(tb.rows, function(r){ if (r.style.display === 'none' || r.dataset.kg == null) return; var ad = r.dataset.ku || '';
-      [t, u[ad] || (u[ad] = bos())].forEach(function(x){ x.g += Number(r.dataset.kg) || 0; x.i += Number(r.dataset.ki) || 0; x.f += Number(r.dataset.kf) || 0; x.n++; }); });
+    P.gor.forEach(function(k){ var ad = (k.virgo ? k.urunAd : urunAdiById(k.urunId)) || '', gir = k.virgo ? Number(k.adet) || 0 : kayitGirilenAdet(k); // r471: çizilmemiş satırlar da toplamda
+      [t, u[ad] || (u[ad] = bos())].forEach(function(x){ x.g += gir; x.i += Number(k.adet) || 0; x.f += Number(k.fireAdet) || 0; x.n++; }); });
     var satir = function(etiket, x, kalin, cizgisiz){ var b = function(v){ var y = fmt(Math.round(v)); return kalin ? '<b>' + y + '</b>' : y; };
       return '<tr' + (cizgisiz ? '' : ' class="kv-toplam"') + '><td colspan="5">' + etiket + ' <span class="muted">(' + x.n + ' kayıt)</span></td><td class="num">' + b(x.g) + '</td><td class="num"><b>' + fmt(Math.round(x.i)) + '</b>' + (x.g - x.i > 0.5 ? ' <span class="muted" style="font-size:11px">(−' + fmt(Math.round(x.g - x.i)) + ')</span>' : '') + '</td><td class="num' + (x.f > 0 ? ' neg' : '') + '">' + b(x.f) + '</td><td colspan="6"></td></tr>'; };
     var adlar = Object.keys(u).sort(function(a, b){ return a.localeCompare(b, 'tr'); });
@@ -8998,22 +9001,27 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var empty = document.getElementById('kayitEmpty');
     var ham = virgoUretimNormalSatirlar(), liste = ham.length ? state.uretim.concat(ham).sort(function(a, b){ return (b.tarih || '').localeCompare(a.tarih || ''); }) : state.uretim; // aralıklı kayıt bölünmeden, tek satır
     if (liste.length === 0){
-      tbody.innerHTML = ''; byId('kayitToplam').innerHTML = ''; empty.style.display = 'block'; return;
+      tbody.innerHTML = ''; byId('kayitTablo')._parca = null; byId('kayitToplam').innerHTML = ''; empty.style.display = 'block'; return;
     }
     empty.style.display = 'none';
-    tbody.innerHTML = liste.map(function(k){
-      if (k.virgo) return '<tr data-rid="'+escAttr(k.id||'')+'" data-ku="'+escAttr(k.urunAd||'')+'" data-kg="'+(Number(k.adet)||0)+'" data-ki="'+(Number(k.adet)||0)+'" data-kf="'+(Number(k.fireAdet)||0)+'"><td>'+kayitTarihHtml(k)+'</td><td>'+(k.makineId?esc(makineAdiById(k.makineId)):'')+'</td><td>'+esc(k.urunAd)+'</td>'+
+    // r471: ilk 100 satır çizilir, devamı kaydırdıkça eklenir (parcaCiz)
+    parcaCiz(byId('kayitTablo'), { liste: liste, rid: function(k){ return k.id || ''; }, bagla: kayitSatirBagla, satir: function(k){
+      if (k.virgo) return '<tr data-rid="'+escAttr(k.id||'')+'"><td>'+kayitTarihHtml(k)+'</td><td>'+(k.makineId?esc(makineAdiById(k.makineId)):'')+'</td><td>'+esc(k.urunAd)+'</td>'+
         '<td><span class="pill">Virgo</span></td><td>'+esc(k.vardiya||'')+'</td><td class="num">'+fmt(Math.round(k.adet))+'</td><td class="num">'+fmt(Math.round(k.adet))+'</td><td class="num'+(k.fireAdet>0?' neg':'')+'">'+fmt(Math.round(k.fireAdet))+(k.fireNedeni&&k.fireAdet>0?' <span class="muted">('+esc(k.fireNedeni)+')</span>':'')+'</td><td>'+esc(k.operatorAd||'')+'</td><td></td><td></td><td>'+esc(k.not_||'')+(k.oran<1?' <span class="muted">(aralığın bu aya düşen payı)</span>':'')+'</td>'+
         '<td colspan="2"><button class="btn secondary small" data-virgoac="1" title="Henüz aktarılmamış eski Virgo üretim girişi; Hesap Defteri sayfasındaki Aktar düğmesiyle normal kayda dönüşür">Hesap Defteri\'nda aktar</button></td></tr>';
       var ie = k.isEmriId ? state.isemirleri.find(function(x){ return x.id===k.isEmriId; }) : null;
       // r286: girilen (CNC sayacı yazıldıysa sayaç, yoksa girilen iyi adet) ve düşülmüş (M1 fazlası ve fire düşülmüş iyi adet) yan yana
       var gir = kayitGirilenAdet(k), fark = gir - (Number(k.adet) || 0);
-      return '<tr data-rid="'+escAttr(k.id)+'" data-ku="'+escAttr(urunAdiById(k.urunId))+'" data-kg="'+gir+'" data-ki="'+(Number(k.adet)||0)+'" data-kf="'+(Number(k.fireAdet)||0)+'"><td>'+kayitTarihHtml(k)+'</td><td>'+esc(makineAdiById(k.makineId))+'</td><td>'+esc(urunAdiById(k.urunId))+'</td>'+
+      return '<tr data-rid="'+escAttr(k.id)+'"><td>'+kayitTarihHtml(k)+'</td><td>'+esc(makineAdiById(k.makineId))+'</td><td>'+esc(urunAdiById(k.urunId))+'</td>'+
         '<td'+(k.operasyon?'':' class="muted"')+'>'+esc(operasyonAdi(k.operasyon))+'</td><td>'+esc(k.vardiya||'')+'</td><td class="num"'+(Number(k.sayacAdet)>0?' title="CNC sayacı'+(Number(k.boySayacAdet)>0?' · boydan '+fmt(k.boySayacAdet)+', M1 fazlası '+fmt(k.m1Fazla||0):'')+'"':'')+'>'+fmt(gir)+'</td><td class="num"><b>'+fmt(k.adet)+'</b>'+(fark>0?' <span class="muted" style="font-size:11px">(−'+fmt(fark)+')</span>':'')+'</td><td class="num'+(Number(k.fireAdet)>0?' neg':'')+'">'+fmt(k.fireAdet||0)+(k.fireNedeni&&Number(k.fireAdet)>0?' <span class="muted">('+esc(k.fireNedeni)+')</span>':'')+'</td><td>'+esc(k.operatorAd||'')+'</td><td>'+esc(k.giren||'')+'</td><td>'+(ie?esc(ie.isEmriNo):'')+'</td><td>'+esc(k.not_||'')+(k.stokGiris?' <span class="pill">stoğa +'+fmt(k.stokGiris)+'</span>':'')+'</td>'+
         '<td><button class="btn secondary small" data-kayitedit="'+k.id+'">Düzenle</button></td>'+
         '<td><button class="btn danger" data-del="'+k.id+'">Sil</button></td></tr>';
-    }).join('');
-    tbody.querySelectorAll('[data-del]').forEach(function(btn){
+    } });
+    kayitToplamYaz();
+  }
+  function kayitSatirBagla(satirlar){
+    var bul = function(sec){ var l = []; satirlar.forEach(function(r){ l.push.apply(l, r.querySelectorAll(sec)); }); return l; };
+    bul('[data-del]').forEach(function(btn){
       btn.addEventListener('click', function(){
         if (!db) return;
         if (silmeEngeli(btn.dataset.del, 'uretim')) return;
@@ -9024,9 +9032,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         });
       });
     });
-    tbody.querySelectorAll('[data-virgoac]').forEach(function(btn){ btn.addEventListener('click', function(){ gitSekme('virgo'); }); });
-    kayitToplamYaz();
-    tbody.querySelectorAll('[data-kayitedit]').forEach(function(btn){
+    bul('[data-virgoac]').forEach(function(btn){ btn.addEventListener('click', function(){ gitSekme('virgo'); }); });
+    bul('[data-kayitedit]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var k = state.uretim.find(function(x){ return x.id === btn.dataset.kayitedit; });
         if (k) openUretimKaydiEditForm(k);
@@ -10988,9 +10995,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function renderFaturaListesi(){
     var wrap = document.getElementById('faturaListesi');
     if (state.faturalar.length === 0){ wrap.innerHTML = '<div class="empty">Henüz fatura oluşturulmadı</div>'; return; }
-    var iadeKaynak = sekmeIzinli('satisiade') ? iadeIrsaliyeleri() : null; // "↩ İade al": faturaya bağlı satış irsaliyesi varsa
-    var tahsilKalan = sekmeIzinli('carihesap') ? faturaKalanlari() : null; // "Tahsil et": kesilmiş, kalanı olan fatura (tahsilat formundaki listeyle aynı ölçü)
-    wrap.innerHTML = state.faturalar.map(function(f){
+    var iadeKaynak, tahsilKalan, hazir = false;
+    var kartHtml = function(f){
+      if (!hazir){ hazir = true; // ilk kartta bir kez
+        iadeKaynak = sekmeIzinli('satisiade') ? iadeIrsaliyeleri() : null; // "↩ İade al": faturaya bağlı satış irsaliyesi varsa
+        tahsilKalan = sekmeIzinli('carihesap') ? faturaKalanlari() : null; // "Tahsil et": kesilmiş, kalanı olan fatura (tahsilat formundaki listeyle aynı ölçü)
+      }
       var durumlar = belgeDurumSecenekleri(f.durum), kilit = donemKilitli(f.tarih);
       // Kalem ve toplamlar belgenin kendi para biriminde (yazdırılan faturayla aynı); $ / ₺ faturada € işareti yanlış olurdu
       var PB = belgePB(f), BT = PB !== 'EUR' && f.belgeTutar ? Object.assign({}, f, f.belgeTutar) : f, para = function(x){ return pbFmt(x, PB); }, ayr = !!f.serbest;
@@ -11039,7 +11049,17 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           '<div class="ftr-alt">'+(f.not_?'<div class="muted">Not: '+esc(f.not_)+'</div>':'')+belgeAkisiHtml({siparisId: f.siparisId})+'</div>'+
         '</div></div>'+
         '<div class="ractions">'+(tahsilKalan && f.durum === 'Kesildi' && (tahsilKalan[f.id]||0) > 0.01 ? tahsilDugmesi(f.id) : '')+'<button class="btn secondary small" data-ftronizle="'+f.id+'" title="Önizle">👁</button><button class="btn secondary small" data-detoggle="'+f.id+'">'+(acik?'Kapat':'Detay')+'</button></div></div>';
-    }).join('');
+    };
+    if (tgTabloMu(wrap)){ // r471: tablo görünümünde kart yalnız istenince üretilir
+      var kayitlar = {}; state.faturalar.forEach(function(f){ kayitlar[f.id] = f; });
+      tembelKartlar(wrap, state.faturalar.map(function(f){ return f.id; }), { html: function(id){ return kartHtml(kayitlar[id]); }, bagla: faturaKartBagla, islem: true });
+      return;
+    }
+    wrap.innerHTML = state.faturalar.map(kartHtml).join('');
+    faturaKartBagla(wrap);
+  }
+  // Fatura kartının düğmeleri (wrap: liste ya da tek kart)
+  function faturaKartBagla(wrap){
     wrap.querySelectorAll('[data-detoggle]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var id = btn.dataset.detoggle;
@@ -12338,6 +12358,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function sekmeAcildi(tab){
     document.body.classList.toggle('genis-sayfa', tab === 'kapasiteplan'); // r328: Aylık Kapasite ekranın tamamını kullanır (1560 px sınırı yok)
     navGrupAc(tab);
+    listeleriBasaAl(tab);
     sekmeListeleriniCiz(tab);
     try { renderEkModuller(); } catch(e){ renderHatasi('sekme', e); }
     try { window.scrollTo(0,0); } catch(e){}
@@ -12347,7 +12368,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     EK_HER_ZAMAN.forEach(function(fn){ try { fn(); } catch(e){ renderHatasi(fn.name||'ek', e); } });
     var tab = aktifSekme();
     if (EK_RENDER[tab]){ try { EK_RENDER[tab](); } catch(e){ renderHatasi('render:'+tab, e); } }
-    try { listeAraclariniUygula(); } catch(e){ renderHatasi('listeAraclari', e); }
+    try { listeAraclariniUygula(); } catch(e){ renderHatasi('listeAraclari', e); document.querySelectorAll('section.panel.active .recordrow').forEach(kartDoldur); }
     try { tarihleriTrYaz(document.querySelector('section.panel.active')); } catch(e){}
   }
   // Kart listelerinde, operatör kartlarında ve uyarılarda ISO tarih (2026-10-14) tablo görünümündeki gibi 14.10.2026 yazılır.
@@ -13377,19 +13398,121 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   try { localStorage.removeItem('ozerp_nav_kapali_v1'); } catch(e){}
   navGruplariUygula();
 
+  // ---------- r471: Hızlı listeler ----------
+  // Uzun listenin tamamı baştan çizilmez: ilk satırlar çizilir, listenin sonu ekrana yaklaşınca devamı eklenir. Arama, filtre,
+  // sıralama, toplam, sayaç ve CSV / Excel her zaman bütün kayıtlar üzerinden çalışır.
+  // Listenin son satırı ekrana yaklaşınca fn'i bir kez çalıştırır
+  function sonaGelince(sahip, hedef, fn){
+    if (sahip._sonGozcu) sahip._sonGozcu.disconnect();
+    sahip._sonGozcu = null;
+    if (!hedef || !window.IntersectionObserver) return;
+    var g = sahip._sonGozcu = new IntersectionObserver(function(l){
+      if (!l.some(function(x){ return x.isIntersecting; })) return;
+      g.disconnect(); if (sahip._sonGozcu === g) sahip._sonGozcu = null;
+      if (hedef.isConnected) fn();
+    }, { rootMargin: '900px 0px', scrollMargin: '900px 0px' }); // scrollMargin: kendi içinde kayan tablo kutusu
+    g.observe(hedef);
+  }
+  // Sayfa yeni açılıyor: listeler baştan, ilk satırlarıyla çizilir (aynı sayfada yeniden çizimde açılmış satır sayısı korunur)
+  function listeleriBasaAl(tab){
+    var panel = byId('panel-' + tab); if (!panel) return;
+    panel.querySelectorAll('table[id]').forEach(function(t){ t._parca = null; });
+    panel.querySelectorAll('.tg').forEach(function(tg){ if (tg.__el) tgDurum(tg.__el.id).limit = TG_LIMIT; });
+  }
+
+  // --- Parça parça çizilen düz tablo (<table id>): tablo._parca = P
+  //   P.liste  bütün kayıtlar · P.satir(k)  satırın HTML'i · P.rid(k)  kimliği · P.bagla(satirlar)  yeni satırların düğmeleri
+  //   P.gor    süzülmüş kayıtlar · P.n  bunların kaçı çizildi · P.imza  uygulanan süzgeç
+  var PARCA_ILK = 100, PARCA_SONRA = 200;
+  function parcaCiz(tablo, P){
+    var eski = tablo._parca;
+    P.liste = P.liste.slice(); tablo._parca = P;
+    parcaSuz(tablo);
+    parcaBastan(tablo, eski && eski.imza === P.imza ? eski.n : 0);
+  }
+  function parcaBastan(tablo, n){
+    tablo._parca.n = 0; tablo.tBodies[0].innerHTML = '';
+    parcaEkle(tablo, Math.max(PARCA_ILK, n || 0));
+  }
+  function parcaKalan(tablo){ var P = tablo && tablo._parca; return P ? P.gor.length - P.n : 0; }
+  function parcaEkle(tablo, adet){
+    var P = tablo._parca, tb = tablo.tBodies[0]; if (!parcaKalan(tablo)) return;
+    var l = window.IntersectionObserver ? P.gor.slice(P.n, P.n + adet) : P.gor.slice(P.n), bas = tb.rows.length;
+    P.n += l.length;
+    tb.insertAdjacentHTML('beforeend', l.map(function(k){ return P.satir(k); }).join(''));
+    if (P.bagla) P.bagla(Array.prototype.slice.call(tb.rows, bas));
+    sonaGelince(tablo, parcaKalan(tablo) ? tb.rows[tb.rows.length - 1] : null, function(){ parcaEkle(tablo, PARCA_SONRA); });
+  }
+  function parcaTamamla(tablo){ if (parcaKalan(tablo)) parcaEkle(tablo, Infinity); }
+  // Bütün kayıtların satırları sayfaya konmadan (arama metni ve sıralama değeri için); P.liste ile aynı sırada
+  function parcaSatirlari(P){
+    var t = document.implementation.createHTMLDocument('').createElement('table');
+    t.innerHTML = '<tbody>' + P.liste.map(function(k){ return P.satir(k); }).join('') + '</tbody>';
+    return Array.prototype.slice.call(t.tBodies[0].rows);
+  }
+  // Arama kutusu ve filtreler P.gor'a uygulanır; süzgeç değiştiyse true
+  function parcaSuz(tablo){
+    var P = tablo._parca, q = (LISTE_FILTRE[tablo.id] || '').toLocaleLowerCase('tr').trim(), uy = lfUyar(tablo), imza = JSON.stringify([q, uy ? lfAyar(tablo) : null, uy ? todayISO() : '']);
+    if (P.imza === imza) return false;
+    P.imza = imza;
+    if (q && !P.metin) P.metin = parcaSatirlari(P).map(function(r){ return r.textContent.toLocaleLowerCase('tr'); });
+    P.gor = !q && !uy ? P.liste : P.liste.filter(function(k, i){ var rid = P.rid(k); return (!q || P.metin[i].indexOf(q) > -1) && (!uy || uy(rid ? tgKayitBul(rid) : null)); });
+    return true;
+  }
+  function parcaSirala(tablo, kiyas, deger){
+    var P = tablo._parca, r = parcaSatirlari(P);
+    P.liste = P.liste.map(function(k, i){ return { k: k, i: i, d: deger(r[i]) }; }).sort(kiyas).map(function(x){ return x.k; });
+    P.metin = null; P.imza = null;
+    parcaSuz(tablo); parcaBastan(tablo, P.n);
+  }
+  // Kayda gidilirken: satırı henüz çizilmemişse çizilir, süzgeç gizliyorsa süzgeç kaldırılır
+  function parcaKayitGetir(tab, id){
+    document.querySelectorAll('#panel-' + tab + ' table[id]').forEach(function(t){
+      var P = t._parca; if (!P) return;
+      var ayni = function(k){ return P.rid(k) === id; };
+      if (!P.liste.some(ayni)) return;
+      if (!P.gor.some(ayni)){
+        LISTE_FILTRE[t.id] = ''; lfTemizle(t);
+        var ai = t._lfArac && t._lfArac.querySelector('input[type=search]'); if (ai) ai.value = '';
+        filtreUygula(t, t._lfArac);
+      }
+      var i = P.gor.findIndex(ayni); if (i >= P.n) parcaEkle(t, i - P.n + 20);
+    });
+  }
+
+  // --- Tembel kart: tablo görünümündeki listede kartlar gizlidir, içleri baştan üretilmez. Kartın yerine boş kutu konur; içi
+  // (düğmeleriyle) satır açılınca, işlem menüsünde, toplu silmede ya da kart görünümüne geçince doldurulur. Kutu aynı kalır.
+  //   T = { html(rid)  kartın HTML'i · bagla(kok)  düğmelerin işlevleri · islem  her kartta en az bir işlem düğmesi var }
+  function tembelKartlar(liste, ridler, T){
+    liste.innerHTML = ridler.map(function(rid){ return '<div class="recordrow" data-rid="' + escAttr(rid) + '"></div>'; }).join('');
+    Array.prototype.forEach.call(liste.children, function(k){ k._tembel = T; });
+  }
+  function kartDoldur(kart){
+    var T = kart && kart._tembel; if (!T) return kart;
+    var g = document.createElement('div'); g.innerHTML = T.html(kart.dataset.rid);
+    var y = g.firstElementChild; kart._tembel = null; if (!y) return kart;
+    Array.prototype.forEach.call(y.attributes, function(a){ kart.setAttribute(a.name, a.value); });
+    while (y.firstChild) kart.appendChild(y.firstChild);
+    T.bagla(kart); tarihleriTrYaz(kart);
+    return kart;
+  }
+  // Doldurulmamış kartın yazısı (arama için; kart sayfaya kurulmadan)
+  function tembelMetin(T, rid){ var g = document.implementation.createHTMLDocument('').createElement('div'); g.innerHTML = T.html(rid); return g.textContent; }
+
   // ---------- Liste araçları: her listeye filtre kutusu + CSV ----------
   var LISTE_FILTRE = {};
+  function tabloKayitSayisi(t){ return t._parca ? t._parca.liste.length : t.tBodies[0].rows.length; }
   function listeAraclariniUygula(){
     var panel = document.querySelector('section.panel.active');
     if (!panel) return;
     var hedefler = [];
     panel.querySelectorAll('.recordrow').forEach(function(r){ var p = r.parentElement; if (p && p.id && hedefler.indexOf(p) < 0) hedefler.push(p); });
-    panel.querySelectorAll('table[id]').forEach(function(t){ if (t.tBodies[0] && t.tBodies[0].rows.length >= 5 && !t.tBodies[0].querySelector('input,select') && hedefler.indexOf(t) < 0) hedefler.push(t); });
+    panel.querySelectorAll('table[id]').forEach(function(t){ if (t.tBodies[0] && tabloKayitSayisi(t) >= 5 && !t.tBodies[0].querySelector('input,select') && hedefler.indexOf(t) < 0) hedefler.push(t); });
     // Listesi boşalan (ör. son kayıt silinen) tablo görünümü kaldırılır, liste yeniden görünür
     panel.querySelectorAll('.tg').forEach(function(tg){ var e = tg.__el; if (!e || hedefler.indexOf(e) > -1) return; tgKartlariGeriKoy(e); e.style.display = ''; e._tg = null; tg.remove(); });
     hedefler.forEach(function(el){
       if (el.classList.contains('no-arac')) return;
-      var satirSayisi = el.tagName === 'TABLE' ? el.tBodies[0].rows.length : el.querySelectorAll(':scope > .recordrow').length;
+      var satirSayisi = el.tagName === 'TABLE' ? tabloKayitSayisi(el) : el.querySelectorAll(':scope > .recordrow').length;
       var anchor = (el.parentElement && el.parentElement.classList.contains('tablewrap')) ? el.parentElement : el;
       var arac = anchor.previousElementSibling && anchor.previousElementSibling.classList.contains('liste-arac') ? anchor.previousElementSibling : null;
       if (!arac){
@@ -13404,21 +13527,28 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         inp.addEventListener('input', function(){ LISTE_FILTRE[el.id] = inp.value; filtreUygula(el, arac); });
         arac.querySelector('button').addEventListener('click', function(){ listeCSV(el); });
         var md = arac.querySelector('.tg-mod');
-        if (md) md.addEventListener('click', function(){ var a = tgAyar(el.id); a.mod = tgTabloMu(el) ? 'kart' : 'tablo'; tgAyarYaz(el.id, a); el._tgArac = arac; tgUygula(el, arac); filtreUygula(el, arac); });
+        if (md) md.addEventListener('click', function(){ var a = tgAyar(el.id); a.mod = tgTabloMu(el) ? 'kart' : 'tablo'; tgAyarYaz(el.id, a); el._tgArac = arac; tgUygula(el, arac, true); filtreUygula(el, arac); });
         // r392: toplu seçim tablo görünümünde (satır başında seçim kutusu, üstte seçim çubuğu: Sil / Excel / Yazdır)
         var sm = arac.querySelector('.tg-secmod');
-        if (sm) sm.addEventListener('click', function(){ var a = tgAyar(el.id); a.mod = 'tablo'; tgAyarYaz(el.id, a); el._tgArac = arac; tgUygula(el, arac); filtreUygula(el, arac);
+        if (sm) sm.addEventListener('click', function(){ var a = tgAyar(el.id); a.mod = 'tablo'; tgAyarYaz(el.id, a); el._tgArac = arac; tgUygula(el, arac, true); filtreUygula(el, arac);
           toast('Satırların başındaki kutularla seçin (en üstteki kutu: görünenlerin tümü). Seçince üstte "Seçilenleri sil" ve Excel çıkar.'); });
       }
       if (el.tagName === 'TABLE') tgHazirTabloSirala(el);
-      else { el._tgArac = arac; tgUygula(el, arac); }
-      filtreUygula(el, arac);
+      else { el._tgArac = arac; tgUygula(el, arac, true); }
+      filtreUygula(el, arac, true); // r471: tablo gövdesi yalnız burada, bir kez çizilir
     });
   }
   function listeSatirlari(el){ return el.tagName === 'TABLE' ? Array.prototype.slice.call(el.tBodies[0].rows) : Array.prototype.slice.call(el.querySelectorAll(':scope > .recordrow')); }
-  function filtreUygula(el, arac){
+  function filtreUygula(el, arac, yenidenCizim){
     if (arac){ el._lfArac = arac; lfKutular(el, arac); }
-    if (el._tg && tgTabloMu(el)){ tgDurum(el.id).limit = TG_LIMIT; tgGovde(el); return; }
+    if (el._tg && tgTabloMu(el)){ if (!yenidenCizim) tgDurum(el.id).limit = TG_LIMIT; tgGovde(el); return; }
+    if (el._parca){ // r471
+      if (parcaSuz(el)) parcaBastan(el);
+      var P = el._parca, sy = arac && arac.querySelector('.sayac');
+      if (sy) sy.textContent = P.gor === P.liste ? P.liste.length+' kayıt' : P.gor.length+' / '+P.liste.length+' kayıt';
+      if (el.id === 'kayitTablo') kayitToplamYaz();
+      return;
+    }
     var q = (LISTE_FILTRE[el.id]||'').toLocaleLowerCase('tr').trim(), uy = lfUyar(el);
     var satirlar = listeSatirlari(el), gorunen = 0;
     satirlar.forEach(function(r){
@@ -13428,12 +13558,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     });
     var s = arac && arac.querySelector('.sayac');
     if (s) s.textContent = (q || uy) ? (gorunen+' / '+satirlar.length+' kayıt') : (satirlar.length+' kayıt');
-    if (el.id === 'kayitTablo') kayitToplamYaz(); // r286: alt toplam süzülen satırlara göre
   }
   function listeCSV(el){
     if (el._tg && tgTabloMu(el)){ tgCSV(el); return; }
     var rows = [];
     if (el.tagName === 'TABLE'){
+      parcaTamamla(el);
       if (el.tHead) rows.push(Array.prototype.map.call(el.tHead.rows[0].cells, function(c){ return c.textContent.trim(); }));
       listeSatirlari(el).forEach(function(r){ if (r.style.display === 'none') return; rows.push(Array.prototype.map.call(r.cells, function(c){ return c.textContent.trim(); })); });
     } else {
@@ -13727,8 +13857,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (KAYIT_ACICI[tab]){ KAYIT_ACICI[tab](id, bulunamazsa); return; }
     setTimeout(function(){
       var sec = '#panel-'+tab+' [data-rid="'+id+'"]';
+      parcaKayitGetir(tab, id);
       var satir = document.querySelector(sec);
-      if (!satir){ if (KAYIT_SUZGEC_TEMIZLE[tab]) KAYIT_SUZGEC_TEMIZLE[tab](); renderAllNow(); satir = document.querySelector(sec); }
+      if (!satir){ if (KAYIT_SUZGEC_TEMIZLE[tab]) KAYIT_SUZGEC_TEMIZLE[tab](); renderAllNow(); parcaKayitGetir(tab, id); satir = document.querySelector(sec); }
       if (satir) satiriGoster(satir, id); else if (bulunamazsa) bulunamazsa();
     }, 90);
   }
@@ -13740,9 +13871,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         listeAraclariniUygula();
       }
       satir.style.display = '';
+      kartDoldur(satir);
       var det = satir.querySelector('[data-detoggle]');
       var detEl = byId('rdetail-'+id);
       if (det && detEl && detEl.style.display === 'none') det.click();
+      // r471: tablo görünümünde kart gizlidir; kaydın tablodaki satırı (daha çizilmediyse çizilip) gösterilir
+      if (liste && liste._tg && tgTabloMu(liste)) satir = tgSatirGetir(liste, id) || satir;
       try { satir.scrollIntoView({block:'center'}); } catch(e){}
       satir.classList.remove('flash'); void satir.offsetWidth; satir.classList.add('flash');
   }
@@ -13767,11 +13901,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     for (var i = 0; i < sekmeler.length; i++){
       var tab = sekmeler[i];
       if (!sekmeIzinli(tab)) continue;
-      gitSekme(tab); renderAllNow();
+      gitSekme(tab); renderAllNow(); parcaKayitGetir(tab, id);
       var satir;
       if (col === 'uretim'){ var b = document.querySelector('#panel-kayitlar [data-kayitedit="'+id+'"]'); satir = b && b.closest('tr'); }
       else satir = document.querySelector('#panel-'+tab+' [data-rid="'+id+'"]');
-      if (satir) return satir;
+      if (satir) return kartDoldur(satir);
     }
     return null;
   }
@@ -13790,7 +13924,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var btn = satir && Array.prototype.find.call(satir.querySelectorAll('button'), function(b){ return b.offsetParent && b.textContent.trim() === metin; });
     // r397: tablo görünümünde satır (tr) bulunur, kart gizlidir: kartın kendi düğmesi kullanılır
     if (!btn && satir && aksiyon !== 'sil'){ var kart = satir.matches('.recordrow') ? satir : document.querySelector('#panel-' + aktifSekme() + ' .recordrow[data-rid="' + String(id).replace(/"/g, '') + '"]');
-      btn = kart && (kart.querySelector(ISLEM_DUZENLE_SEC) || Array.prototype.find.call(kart.querySelectorAll('button'), function(b){ return b.textContent.trim() === metin; })); }
+      btn = kartDoldur(kart) && (kart.querySelector(ISLEM_DUZENLE_SEC) || Array.prototype.find.call(kart.querySelectorAll('button'), function(b){ return b.textContent.trim() === metin; })); }
     if (btn) btn.click();
     else if (aksiyon === 'sil') gecmistenDogrudanSil(col, id);
     else toast(izinVar('duzenle') ? 'Bu kaydın düzenleme ekranı yok; kayıt açıldı.' : izinYokMesaji('duzenle'), true);
@@ -14496,9 +14630,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       kartlar.map(function(s){ var dm = depoMiktarlari(s); var kritik = Number(s.kritikSeviye) > 0 && Number(s.miktar) <= Number(s.kritikSeviye);
         return '<tr><td>'+esc((s.kod?s.kod+' · ':'')+s.ad)+(kritik?' <span class="neg">kritik</span>':'')+'</td><td>'+esc(s.tip||'')+'</td>'+depolar.map(function(d){ return '<td class="num">'+(dm[d]?fmt2(dm[d]):'')+'</td>'; }).join('')+
         '<td class="num"><b>'+fmt2(s.miktar)+'</b> '+esc(s.birim||'')+'</td><td class="num">'+(s.tip==='Müşteri Malı'?'<span class="muted">müşteri</span>':fmt2((Number(s.miktar)||0)*(Number(s.maliyet)||0)))+'</td></tr>'; }).join('')+'</tbody></table>' : '<div class="empty">Stok kartı yok.</div>');
-    var tb = document.querySelector('#shHareketTablo tbody');
-    tb.innerHTML = (state.stokHareketleri||[]).map(function(x){ return '<tr data-rid="'+escAttr(x.id||'')+'"><td>'+esc(x.tarih)+'</td><td>'+esc(x.tur)+'</td><td>'+esc(stokEtiket(x.stokId) !== '-' ? stokEtiket(x.stokId) : x.stokAd)+'</td><td>'+esc(x.depo)+'</td><td class="num '+(x.miktar<0?'neg':'pos')+'">'+fmt2(x.miktar)+'</td><td class="num">'+fmt2(x.bakiyeSonrasi)+'</td><td>'+esc(x.lotNo||'')+'</td><td>'+esc(x.kaynakNo||x.kaynakTur||'')+'</td><td>'+esc(x.kullanici||'')+'</td></tr>'; }).join('') ||
-      '<tr><td colspan="9" class="empty">Henüz stok hareketi yok. Bu sürümden itibaren üretim girişi, irsaliye, mal kabul ve fişler buraya yazılır.</td></tr>';
+    var sht = byId('shHareketTablo');
+    if ((state.stokHareketleri||[]).length) parcaCiz(sht, { liste: state.stokHareketleri, rid: function(x){ return x.id || ''; }, satir: function(x){ return '<tr data-rid="'+escAttr(x.id||'')+'"><td>'+esc(x.tarih)+'</td><td>'+esc(x.tur)+'</td><td>'+esc(stokEtiket(x.stokId) !== '-' ? stokEtiket(x.stokId) : x.stokAd)+'</td><td>'+esc(x.depo)+'</td><td class="num '+(x.miktar<0?'neg':'pos')+'">'+fmt2(x.miktar)+'</td><td class="num">'+fmt2(x.bakiyeSonrasi)+'</td><td>'+esc(x.lotNo||'')+'</td><td>'+esc(x.kaynakNo||x.kaynakTur||'')+'</td><td>'+esc(x.kullanici||'')+'</td></tr>'; } }); // r471
+    else { sht._parca = null; sht.tBodies[0].innerHTML = '<tr><td colspan="9" class="empty">Henüz stok hareketi yok. Bu sürümden itibaren üretim girişi, irsaliye, mal kabul ve fişler buraya yazılır.</td></tr>'; }
   };
 
   // ---------- Tanımlar sekmesine eklenen bloklar ----------
@@ -17096,7 +17230,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     gitKayit(tab, id, function(){ toast('Kayıt bulunamadı (silinmiş olabilir).', true); });
     setTimeout(function(){
       var kart = document.querySelector('#panel-' + tab + ' .recordrow[data-rid="' + String(id).replace(/"/g, '') + '"]') || document.querySelector('#panel-' + tab + ' tr[data-rid="' + String(id).replace(/"/g, '') + '"]'); // r409: tablo satırı (avans)
-      var b = kart && (kart.querySelector(ISLEM_DUZENLE_SEC) || Array.prototype.find.call(kart.querySelectorAll('button'), function(x){ return /^\s*Düzenle\s*$/.test(x.textContent); }));
+      var b = kartDoldur(kart) && (kart.querySelector(ISLEM_DUZENLE_SEC) || Array.prototype.find.call(kart.querySelectorAll('button'), function(x){ return /^\s*Düzenle\s*$/.test(x.textContent); }));
       if (b) b.click(); else if (kart) toast('Kayıt açıldı; bu kaydın düzenleme düğmesi yok.', true);
     }, 300);
   }
@@ -28578,7 +28712,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
 
   // ---------- Yardımcılar ----------
   function muhR2(n){ return Math.round((Number(n) || 0) * 100) / 100; }
-  function muhTutar(n){ n = Number(n) || 0; return n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function muhTutar(n){ return _sayi22.format(Number(n) || 0); }
   var _muhPara = 'TRY';
   function muhP(n){ return (_muhPara === 'EUR' ? '€' : '₺') + muhTutar(n); }
   function muhPBos(n){ return Math.abs(Number(n) || 0) < 0.005 ? '' : muhTutar(n); }
@@ -31628,7 +31762,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var tr = el._tg.querySelector('tr.tg-satir[data-rid="' + sec + '"]'); if (tr) tr.scrollIntoView({ block: 'center' });
       return;
     }
-    var kart = el.querySelector(':scope > .recordrow[data-rid="' + sec + '"]'); if (!kart) return;
+    var kart = kartDoldur(el.querySelector(':scope > .recordrow[data-rid="' + sec + '"]')); if (!kart) return;
     kart.style.display = '';
     var det = kart.querySelector('[data-detoggle]'), detEl = det && byId('rdetail-' + det.dataset.detoggle);
     if (det && detEl && detEl.style.display === 'none') det.click();
@@ -32394,13 +32528,14 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
 
 // ===== m15_tablo.js — Tablo görünümü: listelerde Logo / ETA tarzı ızgara =====
-  // Kart listeleri (.recordrow[data-rid]) her zamanki gibi çizilir. Liste araç çubuğundan "▦ Tablo" seçilince kartlar gizlenir,
+  // Kart listeleri (.recordrow[data-rid]) her zamanki gibi çizilir (r471: satış faturalarında, tablo görünümündeyken kartın içi yalnız
+  // istenince doldurulur: tembelKartlar). Liste araç çubuğundan "▦ Tablo" seçilince kartlar gizlenir,
   // aynı kayıtlar sütunlu tabloda gösterilir: başlığa tıklayınca sıralama, sütun seçimi, sütun filtresi, alt toplam,
   // kayıtlı görünüm, çoklu seçim (seçili toplam, Excel). Satıra tıklayınca kaydın kartı (Detay / Düzenle / Yazdır düğmeleriyle)
   // tablonun içinde açılır; kartın kendisi taşındığı için düğmeleri olduğu gibi çalışır. Çift tıklama düzenlemeyi açar.
   // Sütunlar TABLO_TANIM'da tanımlı listeler için özel, diğer listelerde kayıttaki alanlardan otomatik çıkarılır.
   // Görünüm ayarları (mod, gizli sütun, sıralama, filtre, kayıtlı görünümler) kullanıcıya özel, bu tarayıcıda saklanır.
-  var TG_KEY = 'ozerp_tablo_v1', TG_DURUM = {}, TG_LIMIT = 300;
+  var TG_KEY = 'ozerp_tablo_v1', TG_DURUM = {}, TG_LIMIT = 100, TG_DEVAM = 200; // r471: ilk 100 satır, kaydırdıkça 200'er
   // r342: tabloya özel ek süzgeç (satır → true/false) ve araç çubuğunun başına düğme grubu: TG_EK[id] = { uyar(o), aracHtml(el), bagla(el, tg) }
   var TG_EK = {};
   // Hesap Defteri hareketleri: Tümü · Şirket (Virgo'nun parası) · Kendi cebimiz (cepten harcama, ortaklar arası ödeme); seçim bu tarayıcıda saklanır
@@ -32680,12 +32815,18 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return Array.prototype.slice.call(el.querySelectorAll(':scope > .recordrow[data-rid], :scope > .tg-yer')).map(function(n){
       var kart = n.classList.contains('tg-yer') ? (el._tgKart || {})[n.dataset.rid] : n;
       if (!kart) return null;
-      var rid = kart.dataset.rid, o = (idx && idx[rid]) || tgKayitBul(rid);
-      var t = kart.querySelector('.rtitle'), s = kart.querySelector('.rsub');
-      return { rid: rid, kart: kart, o: o, metin: kart.textContent.toLocaleLowerCase('tr'),
-        __baslik: t ? t.textContent.trim() : '', __ayrinti: s ? s.textContent.trim() : '' };
+      var rid = kart.dataset.rid;
+      return new TgSatir(rid, kart, (idx && idx[rid]) || tgKayitBul(rid));
     }).filter(Boolean);
   }
+  // r471: içi boş (tembel) kartın arama metni ilk aramada, başlığı ve alt satırı ilk istendiğinde hazırlanır
+  function TgSatir(rid, kart, o){ this.rid = rid; this.kart = kart; this.o = o; this._T = kart._tembel; if (!this._T){ this._m = kart.textContent.toLocaleLowerCase('tr'); this._yazi(); } }
+  TgSatir.prototype._yazi = function(){ var k = kartDoldur(this.kart), t = k.querySelector('.rtitle'), s = k.querySelector('.rsub'); this._b = t ? t.textContent.trim() : ''; this._a = s ? s.textContent.trim() : ''; };
+  Object.defineProperties(TgSatir.prototype, {
+    metin: { get: function(){ if (this._m == null) this._m = tembelMetin(this._T, this.rid).toLocaleLowerCase('tr'); return this._m; } },
+    __baslik: { get: function(){ if (this._b == null) this._yazi(); return this._b; } },
+    __ayrinti: { get: function(){ if (this._a == null) this._yazi(); return this._a; } }
+  });
   function tgKolonlar(el, satirlar){
     var tanim = TABLO_TANIM[el.id];
     if (tanim) return tanim.kolonlar.filter(function(k){ return !k.hassas || maliyetGorur(); });
@@ -32832,12 +32973,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function tgAcikGenislik(kutu){
     if (!kutu) return;
     var ayarla = function(){ kutu.style.setProperty('--tg-gor', Math.max(280, kutu.clientWidth - 28) + 'px'); };
-    ayarla();
-    if (!kutu._tgRO && window.ResizeObserver){ kutu._tgRO = new ResizeObserver(ayarla); kutu._tgRO.observe(kutu); }
+    // r471: ilk ölçümü de gözcü yapar (yerleşim hesabından sonra, ekrana çizilmeden önce); burada ölçmek sayfayı bekletiyordu
+    if (!window.ResizeObserver) ayarla();
+    else if (!kutu._tgRO){ kutu._tgRO = new ResizeObserver(ayarla); kutu._tgRO.observe(kutu); }
   }
   function tgKartTasi(el, rid, td){
     var kart = el.querySelector(':scope > .recordrow[data-rid="' + rid.replace(/"/g, '') + '"]');
-    if (!kart) return false;
+    if (!kartDoldur(kart)) return false;
     var y = document.createElement('div'); y.className = 'tg-yer'; y.dataset.rid = rid; y.style.display = 'none';
     el.replaceChild(y, kart);
     (el._tgYer = el._tgYer || {})[rid] = y; (el._tgKart = el._tgKart || {})[rid] = kart;
@@ -32853,7 +32995,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
 
   // ---- Çizim
-  function tgUygula(el, arac){
+  // govdesiz: satırları hemen ardından filtreUygula çizer (iki kez çizilmesin)
+  function tgUygula(el, arac, govdesiz){
     var tablo = tgTabloMu(el), tg = el._tg && el._tg.isConnected ? el._tg : null;
     var anchor = (el.parentElement && el.parentElement.classList.contains('tablewrap')) ? el.parentElement : el;
     var dugme = arac && arac.querySelector('.tg-mod');
@@ -32861,6 +33004,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var secmod = arac && arac.querySelector('.tg-secmod'); if (secmod) secmod.style.display = tablo ? 'none' : ''; // r392
     tgKartlariGeriKoy(el);
     if (!tablo){
+      Array.prototype.forEach.call(el.children, kartDoldur);
       el.style.display = '';
       if (tg) tg.remove();
       el._tg = null;
@@ -32874,9 +33018,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     el.style.display = 'none';
     var satirlar = tgSatirlar(el, TABLO_TANIM[el.id]), kolonlar = tgKolonlar(el, satirlar);
     el._tgSatirlar = satirlar; el._tgKolonlar = kolonlar;
-    tgCizTam(el, tg);
+    tgCizTam(el, tg, govdesiz);
   }
-  function tgCizTam(el, tg){
+  function tgCizTam(el, tg, govdesiz){
     var a = tgAyar(el.id), kolonlar = el._tgKolonlar, gor = tgGorunur(el, kolonlar), filtre = a.filtre || {};
     var filtreAcik = a.filtreSatiri || Object.keys(filtre).some(function(k){ return filtre[k]; });
     var gorunumler = a.gorunumler || {}, gAdlar = Object.keys(gorunumler).sort(function(x, y){ return x.localeCompare(y, 'tr'); });
@@ -32906,7 +33050,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     tgBagla(el, tg);
     if (TG_EK[el.id] && TG_EK[el.id].bagla) TG_EK[el.id].bagla(el, tg);
     tgBoyBagla(el, tg);
-    tgGovde(el);
+    if (!govdesiz) tgGovde(el);
   }
   function tgGovde(el){
     var tg = el._tg; if (!tg) return;
@@ -32914,24 +33058,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var d = tgDurum(el.id), kolonlar = el._tgKolonlar, gor = tgGorunur(el, kolonlar), a = tgAyar(el.id);
     var l = tgSuz(el, el._tgSatirlar, kolonlar), goster = l.slice(0, d.limit), n = gor.length + 2;
     el._tgSuzulmus = l;
-    var bugun = todayISO();
-    var html = goster.map(function(x){
-      var soluk = x.o && x.o.durum === 'İptal';
-      var tr = '<tr class="tg-satir' + (d.secili[x.rid] ? ' tg-secili' : '') + (d.acik[x.rid] ? ' tg-acik' : '') + (soluk ? ' tg-soluk' : '') + '" data-rid="' + escAttr(x.rid) + '" tabindex="0">' +
-        '<td class="tg-sec"><input type="checkbox" data-sec="' + escAttr(x.rid) + '"' + (d.secili[x.rid] ? ' checked' : '') + '></td>' +
-        gor.map(function(k){
-          var gec = k.k === 'vade' && x.o && tgDeger(k, x) && tgDeger(k, x) < bugun && tgFiltreGecikme(el, x);
-          var hv = tgHucre(k, x), ham = tgSayisalMi(k) ? '' : String(tgDeger(k, x) == null ? '' : tgDeger(k, x));
-          return '<td' + (tgSayisalMi(k) ? ' class="num"' : '') + (gec ? ' style="color:var(--bad)"' : '') + (ham.length > 12 ? ' title="' + escAttr(k.t === 'tarih' ? kvTarihTR(ham) : ham) + '"' : '') + '><div class="tg-g" data-gk="' + k.k + '">' + hv + '</div></td>';
-        }).join('') +
-        '<td class="tg-is">' + (islemDugmeleri(x.kart).length ? '<button type="button" class="tg-is-btn" data-tgis="' + escAttr(x.rid) + '" title="İşlemler: düzenle, sil… (satıra sağ tıklayınca da açılır)" aria-label="İşlemler" aria-haspopup="menu">⋯</button>' : '') + '</td></tr>';
-      if (d.acik[x.rid]) tr += '<tr class="tg-ac"><td colspan="' + n + '" data-tgkart="' + escAttr(x.rid) + '"></td></tr>';
-      return tr;
-    }).join('');
-    if (l.length > goster.length) html += '<tr class="tg-daha"><td colspan="' + n + '"><button class="btn secondary small tg-tumu" type="button">' + (l.length - goster.length) + ' kayıt daha — tümünü göster</button></td></tr>';
+    el._tgCizilen = goster.length;
+    var html = tgSatirlarHtml(el, goster, gor);
+    if (l.length > goster.length) html += tgDahaHtml(n, l.length - goster.length);
     if (!l.length) html = '<tr><td colspan="' + n + '" class="empty">' + (el._tgSatirlar.length ? 'Filtreye uyan kayıt yok' : 'Kayıt yok') + '</td></tr>';
     var tb = el._tg.querySelector('tbody'); tb.innerHTML = html;
-    tb.querySelectorAll('[data-tgkart]').forEach(function(td){ if (!tgKartTasi(el, td.dataset.tgkart, td)) td.parentElement.remove(); });
+    tgAcikKartlar(el, tb); tgDevamIzle(el);
     tgAcikGenislik(el._tg.querySelector('.tg-kutu'));
     var toplamVar = gor.some(function(k){ return k.toplam; });
     el._tg.querySelector('tfoot').innerHTML = toplamVar && l.length ? '<tr><td></td>' + gor.map(function(k, i){ var t = tgToplamHtml(k, l); return '<td class="' + (tgSayisalMi(k) ? 'num' : '') + '">' + (t || (i === 0 ? 'Toplam (' + l.length + ')' : '')) + '</td>'; }).join('') + '<td class="tg-is"></td></tr>' : '';
@@ -32941,6 +33073,42 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (temizle) temizle.style.display = Object.keys(f).some(function(k){ return f[k]; }) || tgSecimVar(a) ? '' : 'none';
     tgSecimCubugu(el);
     tgSayacYaz(el);
+  }
+  function tgDahaHtml(n, kalan){ return '<tr class="tg-daha"><td colspan="' + n + '"><button class="btn secondary small tg-tumu" type="button">' + kalan + ' kayıt daha — tümünü göster</button></td></tr>'; }
+  // Açık satırların kartı tablodaki yerine taşınır
+  function tgAcikKartlar(el, tb){ tb.querySelectorAll('[data-tgkart]').forEach(function(td){ if (!td.firstChild && !tgKartTasi(el, td.dataset.tgkart, td)) td.parentElement.remove(); }); }
+  // r471: listenin sonu ekrana yaklaşınca sıradaki satırlar eklenir (çizilmiş satırlara dokunulmaz); "tümünü göster" hepsini açar
+  function tgDevamIzle(el){ sonaGelince(el, el._tg.querySelector('tr.tg-daha'), function(){ tgDevam(el, TG_DEVAM); }); }
+  function tgDevam(el, adet){
+    var daha = el._tg && el._tg.querySelector('tr.tg-daha'), l = el._tgSuzulmus || [], bas = el._tgCizilen || 0; if (!daha) return;
+    var gor = tgGorunur(el, el._tgKolonlar), ek = l.slice(bas, bas + adet);
+    el._tgCizilen = bas + ek.length; tgDurum(el.id).limit = Math.max(tgDurum(el.id).limit, el._tgCizilen);
+    daha.insertAdjacentHTML('beforebegin', tgSatirlarHtml(el, ek, gor));
+    tgAcikKartlar(el, daha.parentElement);
+    if (el._tgCizilen < l.length) daha.outerHTML = tgDahaHtml(gor.length + 2, l.length - el._tgCizilen); else daha.remove();
+    tgDevamIzle(el);
+  }
+  // Kaydın tablodaki satırı; daha çizilmediyse oraya kadar çizilir (süzgece uymuyorsa null)
+  function tgSatirGetir(el, rid){
+    var i = (el._tgSuzulmus || []).findIndex(function(x){ return x.rid === rid; }); if (i < 0) return null;
+    if (i >= el._tgCizilen) tgDevam(el, i - el._tgCizilen + 20);
+    return el._tg.querySelector('tr.tg-satir[data-rid="' + String(rid).replace(/"/g, '') + '"]');
+  }
+  function tgSatirlarHtml(el, satirlar, gor){
+    var d = tgDurum(el.id), n = gor.length + 2, bugun = todayISO();
+    return satirlar.map(function(x){
+      var soluk = x.o && x.o.durum === 'İptal';
+      var tr = '<tr class="tg-satir' + (d.secili[x.rid] ? ' tg-secili' : '') + (d.acik[x.rid] ? ' tg-acik' : '') + (soluk ? ' tg-soluk' : '') + '" data-rid="' + escAttr(x.rid) + '" tabindex="0">' +
+        '<td class="tg-sec"><input type="checkbox" data-sec="' + escAttr(x.rid) + '"' + (d.secili[x.rid] ? ' checked' : '') + '></td>' +
+        gor.map(function(k){
+          var gec = k.k === 'vade' && x.o && tgDeger(k, x) && tgDeger(k, x) < bugun && tgFiltreGecikme(el, x);
+          var hv = tgHucre(k, x), ham = tgSayisalMi(k) ? '' : String(tgDeger(k, x) == null ? '' : tgDeger(k, x));
+          return '<td' + (tgSayisalMi(k) ? ' class="num"' : '') + (gec ? ' style="color:var(--bad)"' : '') + (ham.length > 12 ? ' title="' + escAttr(k.t === 'tarih' ? kvTarihTR(ham) : ham) + '"' : '') + '><div class="tg-g" data-gk="' + k.k + '">' + hv + '</div></td>';
+        }).join('') +
+        '<td class="tg-is">' + ((x.kart._tembel ? x.kart._tembel.islem : islemDugmeleri(x.kart).length) ? '<button type="button" class="tg-is-btn" data-tgis="' + escAttr(x.rid) + '" title="İşlemler: düzenle, sil… (satıra sağ tıklayınca da açılır)" aria-label="İşlemler" aria-haspopup="menu">⋯</button>' : '') + '</td></tr>';
+      if (d.acik[x.rid]) tr += '<tr class="tg-ac"><td colspan="' + n + '" data-tgkart="' + escAttr(x.rid) + '"></td></tr>';
+      return tr;
+    }).join('');
   }
   // Vade sütunu yalnız açık bakiyesi olan belgede kırmızı
   function tgFiltreGecikme(el, x){ var k = (el._tgKolonlar || []).find(function(c){ return c.k === 'acik'; }); return !k || (Number(tgDeger(k, x)) || 0) > 0.01; }
@@ -33167,7 +33335,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var tr = el._tg && el._tg.querySelector('tr.tg-satir[data-rid="' + rid.replace(/"/g, '') + '"]');
     if (tr) tr.focus();
   }
-  function tgKartEl(el, rid){ return (el._tgKart || {})[rid] || el.querySelector(':scope > .recordrow[data-rid="' + String(rid).replace(/"/g, '') + '"]'); }
+  function tgKartEl(el, rid){ return (el._tgKart || {})[rid] || kartDoldur(el.querySelector(':scope > .recordrow[data-rid="' + String(rid).replace(/"/g, '') + '"]')); }
   // r378: satırın "⋯" düğmesi / sağ tık: kartın işlemleri menüde (satır açılmadan)
   function tgIslemMenu(el, rid, x, y, dugme){
     var tr = el._tg && el._tg.querySelector('tr.tg-satir[data-rid="' + String(rid).replace(/"/g, '') + '"]'), on = tgKayitOnu(el, rid);
@@ -33360,12 +33528,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         var yon = th.dataset.tgYon === '1' ? -1 : 1;
         Array.prototype.forEach.call(th.parentElement.cells, function(c){ delete c.dataset.tgYon; c.classList.remove('tg-asc', 'tg-desc'); });
         th.dataset.tgYon = yon === 1 ? '1' : '-1'; th.classList.add(yon === 1 ? 'tg-asc' : 'tg-desc');
-        var satirlar = Array.prototype.slice.call(tb.rows), sabit = [], dizi = [];
-        satirlar.forEach(function(r, i){ var ilk = r.cells[0] ? r.cells[0].textContent.trim() : ''; if (r.cells.length < 2 || /^(genel |ara )?toplam/i.test(ilk)) sabit.push(r); else dizi.push({ r: r, i: i, d: r.cells[ci] ? tgHucreDegeri(r.cells[ci]) : { tip: 'metin', v: '' } }); });
-        dizi.sort(function(a, b){
+        var deger = function(r){ return r.cells[ci] ? tgHucreDegeri(r.cells[ci]) : { tip: 'metin', v: '' }; };
+        var kiyas = function(a, b){
           var c = a.d.tip === 'sayi' && b.d.tip === 'sayi' ? a.d.v - b.d.v : String(a.d.v).localeCompare(String(b.d.v), 'tr', { numeric: true });
           return c ? c * yon : a.i - b.i;
-        });
+        };
+        if (t._parca){ parcaSirala(t, kiyas, deger); return; } // r471
+        var satirlar = Array.prototype.slice.call(tb.rows), sabit = [], dizi = [];
+        satirlar.forEach(function(r, i){ var ilk = r.cells[0] ? r.cells[0].textContent.trim() : ''; if (r.cells.length < 2 || /^(genel |ara )?toplam/i.test(ilk)) sabit.push(r); else dizi.push({ r: r, i: i, d: deger(r) }); });
+        dizi.sort(kiyas);
         dizi.forEach(function(x){ tb.appendChild(x.r); }); sabit.forEach(function(r){ tb.appendChild(r); });
       });
     });
@@ -34243,6 +34414,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // Listedeki tüm satırların kayıtları (filtreyle gizlenenler dahil)
   function lfKayitlar(el){
     if (el._tg && tgTabloMu(el)) return tgSatirlar(el, TABLO_TANIM[el.id]).map(function(x){ return x.o; });
+    if (el._parca) return el._parca.liste.map(function(k){ var rid = el._parca.rid(k); return rid ? tgKayitBul(rid) : null; });
     return listeSatirlari(el).map(function(n){ var rid = n.dataset && n.dataset.rid; return rid ? tgKayitBul(rid) : null; });
   }
   function lfTarihOdakta(kap){ var a = document.activeElement; return !!(a && a.type === 'date' && kap.contains(a)); }
@@ -34742,7 +34914,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   });
   document.addEventListener('change', function(e){ if (e.target && e.target.id === 'ozetDonemSec'){ _ozetDonem = e.target.value === thisMonthKey() ? '' : e.target.value; renderOzet(); } }); // r275
   // r457: yeni sürüm bildirimi. Telefona kurulan uygulama kapatılmadan açık kaldığından yayınlanan düzeltme görünmüyordu ("hâlâ çalışmıyor").
-  // Sayfa öne gelince ve 10 dakikada bir yayındaki program dosyasının sürümüne bakılır; daha yeniyse altta "Yenile" düğmeli bildirim çıkar.
+  // Sayfa öne gelince ve 10 dakikada bir yayındaki sürüme (surum.json) bakılır; daha yeniyse altta "Yenile" düğmeli bildirim çıkar.
   var _surumBakis = 0, _surumBildirilen = 0;
   function surumNo(t){ var m = /id="surumYazi"[^>]*>\s*sürüm:\s*[0-9-]*r(\d+)/.exec(t || ''); return m ? Number(m[1]) : 0; }
   function yeniSurumBak(zorla){
@@ -34750,8 +34922,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     _surumBakis = Date.now();
     var su = byId('surumYazi'), m = su && /r(\d+)\s*$/.exec(su.textContent), simdi = m ? Number(m[1]) : 0;
     if (!simdi) return Promise.resolve(0);
-    return fetch(location.pathname, { cache: 'no-store', credentials: 'same-origin' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
-      var yeni = surumNo(t);
+    // r471: önce küçük surum.json'a bakılır (4 MB'lik program her 10 dakikada bir indirilmez); okunamazsa eskisi gibi program dosyasına
+    var al = function(yol, oku){ return fetch(yol, { cache: 'no-store', credentials: 'same-origin' }).then(function(r){ return r.ok ? r.text() : ''; }).then(oku); };
+    return al('surum.json', function(t){ try { return Number(JSON.parse(t).surum) || 0; } catch(e){ return 0; } }).then(function(n){ return n || al(location.pathname, surumNo); }).then(function(yeni){
       if (yeni > simdi && yeni !== _surumBildirilen){
         _surumBildirilen = yeni;
         toast('Yeni sürüm yayınlandı (r' + yeni + '; bu ekranda r' + simdi + ' açık). Kaydedilmemiş işiniz yoksa yenileyin.', false, { eylem: 'Yenile', fn: function(){ location.reload(); }, sure: 864e5 });

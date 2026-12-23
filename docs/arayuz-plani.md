@@ -2,7 +2,7 @@
 
 Tarih: 23.12.2026 · Başlangıç sürümü: r470 · Amaç: daha hızlı, daha temiz, daha şık
 
-## 1. Bugünkü durum (ölçüldü)
+## 1. Başlangıçtaki durum (r470'te ölçüldü)
 
 Örnek veriyle (184 fatura, 999 üretim kaydı) ölçüldü. Telefon sütunu, işlemcisi 4 kat yavaşlatılmış benzetimdir.
 
@@ -35,25 +35,32 @@ Tarih: 23.12.2026 · Başlangıç sürümü: r470 · Amaç: daha hızlı, daha t
 
 Her aşama ayrı bir sürümdür. Bir aşama yayında sorunsuz çalışmadan sonraki yayınlanmaz.
 
-### Aşama 1: Hız (görünüm değişmez)
+### Aşama 1: Hız (görünüm değişmez) — r471'de yapıldı, yayın bekliyor
 
-- [ ] Tablo tek seferde çizilir; ölçü almak için sayfayı bekleten `tgAcikGenislik` düzeltilir.
-- [ ] Gizli kart yalnız satır açılınca üretilir. Sağ tık menüsü ve toplu silme kartın düğmelerini kullandığı için bu ikisi birlikte uyarlanır.
-- [ ] Listelerde önce 100 satır çizilir, kaydırdıkça devamı gelir. Arama, süzgeç, toplam ve Excel **her zaman bütün kayıtlarda** çalışır.
-- [ ] Sayı biçimlendirici bir kez kurulur.
-- [ ] Sürüm kontrolü küçük bir `surum.json` dosyasına bakar.
-- [ ] Kullanılmayan Space Grotesk yazı tipi indirilmez.
+- [x] Tablo tek seferde çizilir; ölçü almak için sayfayı bekleten `tgAcikGenislik` düzeltildi.
+- [x] Satış Faturaları'nda gizli kart yalnız satır açılınca, işlem menüsünde, toplu silmede ya da kart görünümünde üretilir (`tembelKartlar`).
+- [x] Tablo görünümündeki listeler ile Üretim Kayıtları ve Stok Hareketleri'nde önce 100 satır çizilir, kaydırdıkça devamı gelir (`tgDevam`, `parcaCiz`).
+  Arama, süzgeç, sıralama, toplam, sayaç, CSV ve Excel bütün kayıtlarda çalışır.
+- [x] Sayı biçimlendirici bir kez kurulur.
+- [x] Sürüm kontrolü küçük `surum.json` dosyasına bakar; okunamazsa eskisi gibi program dosyasına. **Her sürümde `index.html` ile birlikte artırılır** (testte denetlenir).
+- [x] Kullanılmayan Space Grotesk yazı tipi indirilmez.
 
-Deneme kopyasında (telefon benzetimi, ikişer ölçüm) ilk kazanç:
+Telefon benzetiminde sayfanın ilk açılışı, aynı ölçümde eski ve yeni sürüm (ikişer ölçümün ortalaması):
 
-| Sayfa | Bugün | Deneme |
+| Sayfa | r470 | r471 |
 |---|---|---|
-| Satış Faturaları | 2,3 sn | 1,2 sn |
-| Üretim Kayıtları | 2,3 sn | 0,5 sn |
+| Satış Faturaları | 1,8 sn | 0,3 sn |
+| Üretim Kayıtları | 1,9 sn | 0,3 sn |
+| Stok Hareketleri | 1,7 sn | 0,2 sn |
+| Defterler | 1,2 sn | 0,9 sn |
+| Özet | 0,8 sn | 0,4 sn |
 
-Denemede çift çizim, ölçü bekletmesi, 100 satır sınırı ve sayı biçimlendirme vardı. Gizli kartların kaldırılması yoktu; Satış Faturaları'nda ek kazanç oradan beklenir.
+Program açılışı bu aşamada ele alınmadı (Aşama 5).
 
-**Bitti sayılması için:** telefon benzetiminde bu iki sayfa 1 saniyenin altında açılır, `test/beklenen.json` değişmez, bütün testler geçer.
+Bilinen iki küçük fark: tarayıcının kendi araması (Ctrl+F) henüz çizilmemiş satırları görmez, listenin arama kutusu görür.
+Üretim Kayıtları ve Stok Hareketleri'nde sütun genişliği ilk 100 satıra göre belirlenir (birkaç piksel oynar).
+
+Kayda gitme (arama, bağlantı) tablo görünümünde kaydın satırına kaydırır ve satırı vurgular; r470'te liste başta kalıyordu.
 
 ### Aşama 2: Görünüm (tek tasarım dili)
 
@@ -66,6 +73,8 @@ Denemede çift çizim, ölçü bekletmesi, 100 satır sınırı ve sayı biçiml
 
 ### Aşama 3: Sade listeler ve telefon
 
+- [ ] Aşama 1'de görülen iki eski kusur: listede tarih ekranda yazdığı gibi (04.12.2026) aranınca bulunmuyor, yalnız 2026-12-04 biçimi bulunuyor;
+  bilgisayarda bir kayıt değişince (başka kullanıcının kaydı dahil) tablo kutusu en başa dönüyor.
 - [ ] Her liste sayfası aynı düzende: başlık ve sağında tek "+ Yeni", altında tek araç satırı, altında liste.
 - [ ] CSV ve Excel tek "İndir" menüsünde birleşir. Uzun kullanım ipucu ⓘ simgesine taşınır.
 - [ ] Telefonda satırlar iki satırlık özet olur: müşteri ve tutar üstte, belge no ve vade / gecikme altta.
