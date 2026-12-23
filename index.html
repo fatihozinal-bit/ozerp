@@ -24090,18 +24090,18 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var crc = 0xFFFFFFFF; for (var i = 0; i < bytes.length; i++) crc = _crcTablo[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
     return (crc ^ 0xFFFFFFFF) >>> 0;
   }
-  function zipTekDosya(ad, metin){
-    var enc = new TextEncoder(), veri = enc.encode(metin), adB = enc.encode(ad), crc = crc32(veri);
-    var d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
-    function yaz(dv, o, v, b){ if (b === 2) dv.setUint16(o, v, true); else dv.setUint32(o, v, true); }
-    var lh = new DataView(new ArrayBuffer(30));
-    [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,dt,2],[12,dd,2],[14,crc,4],[18,veri.length,4],[22,veri.length,4],[26,adB.length,2],[28,0,2]].forEach(function(x){ yaz(lh, x[0], x[1], x[2]); });
-    var ch = new DataView(new ArrayBuffer(46));
-    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,dt,2],[14,dd,2],[16,crc,4],[20,veri.length,4],[24,veri.length,4],[28,adB.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,0,4]].forEach(function(x){ yaz(ch, x[0], x[1], x[2]); });
-    var cdBoy = 46 + adB.length, cdOfs = 30 + adB.length + veri.length;
-    var son = new DataView(new ArrayBuffer(22));
-    [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,1,2],[10,1,2],[12,cdBoy,4],[16,cdOfs,4],[20,0,2]].forEach(function(x){ yaz(son, x[0], x[1], x[2]); });
-    return new Blob([lh.buffer, adB, veri, ch.buffer, adB, son.buffer], { type: 'application/zip' });
+  function zipTekDosya(ad, metin){ return zipDosyalar([[ad, metin]]); }
+  function zipDosyalar(l){ // [[ad, metin], …]
+    var enc = new TextEncoder(), d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+    var parca = [], dizin = [], yer = 0, dizinBoy = 0;
+    function baslik(n, alanlar){ var dv = new DataView(new ArrayBuffer(n)); alanlar.forEach(function(x){ if (x[2] === 2) dv.setUint16(x[0], x[1], true); else dv.setUint32(x[0], x[1], true); }); return dv.buffer; }
+    l.forEach(function(x){
+      var adB = enc.encode(x[0]), veri = enc.encode(x[1]), crc = crc32(veri);
+      parca.push(baslik(30, [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,dt,2],[12,dd,2],[14,crc,4],[18,veri.length,4],[22,veri.length,4],[26,adB.length,2],[28,0,2]]), adB, veri);
+      dizin.push(baslik(46, [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,dt,2],[14,dd,2],[16,crc,4],[20,veri.length,4],[24,veri.length,4],[28,adB.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,yer,4]]), adB);
+      yer += 30 + adB.length + veri.length; dizinBoy += 46 + adB.length;
+    });
+    return new Blob(parca.concat(dizin, baslik(22, [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,l.length,2],[10,l.length,2],[12,dizinBoy,4],[16,yer,4],[20,0,2]])), { type: 'application/zip' });
   }
 
 // ===== m5_destek.js =====
@@ -34765,13 +34765,14 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     } catch(e){}
   })();
 // ===== m26_cnc.js — CNC canlı izleme: makineler şu an ne yapıyor, günün çizelgesi, duruş nedeni, makine bağlantıları (r465) =====
-  // Yol: CNC → köprü (atölyedeki bilgisayar; makineyi yalnız OKUR) → Supabase'de ayrı tablolar (supabase/cnc.sql) → bu sayfa.
+  // Yol: CNC → köprü (atölyedeki bilgisayarda kopru/ozerp-kopru.js; makineyi yalnız OKUR) → Supabase'de ayrı tablolar (supabase/cnc.sql) → bu sayfa.
   // Makine verisi "docs" tablosuna yazılmaz: docs'taki her değişiklik açık bütün ekranları yeniden çizdirir. Abonelik yalnız bu sayfa açıkken durur.
   //   cnc_kopru  köprünün son sinyali (30 sn'de bir)
   //   cnc_canli  makinenin şu anki durumu (makine başına tek satır, yalnız değişince yazılır)
   //   cnc_olay   bitmiş durum aralıkları (köprü gece yarısında böler); günün çizelgesi = bitmiş aralıklar + süren aralık
+  // Parça bağlama gibi bir dakikadan kısa beklemeler çalışmayı bölmez: aralığın "bekleme"sidir, toplamda "Duruyor"a yazılır.
   // Duruş nedeni "duruslar"a yalnız kullanıcı seçince yazılır; kimliği makine + başlangıçtan gelir: iki kişi aynı anda seçse de tek kayıt olur.
-  var CNC = { gorunum: 'canli', gun: '', ornek: null, kurulu: null, hata: '', kopru: {}, canli: {}, olay: {}, kayma: 0, istek: 0, istenen: '', kapanan: {}, sql: '', farklar: [] };
+  var CNC = { gorunum: 'canli', gun: '', ornek: null, kurulu: null, hata: '', kopru: {}, canli: {}, olay: {}, kayma: 0, istek: 0, istenen: '', kapanan: {}, dosya: {}, farklar: [] };
   var CNC_ESKI_MS = 90000;       // köprüden bu kadar süre sinyal gelmezse "veri gelmiyor": ekran eski veriyle "çalışıyor" demez
   var CNC_DURUS_MS = 300000;     // nedeni sorulan en kısa duruş (5 dk)
   var CNC_DENEME_MS = 180000;    // parça saymadan bu kadar kısa çalıştırma ayar denemesidir, duruşu bölmez
@@ -34796,6 +34797,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   };
 
   // ---------- Küçük yardımcılar ----------
+  function cncBeklemeYazi(p){ return p.bekleme >= 60000 ? 'arada ' + cncDk(p.bekleme) + ' kısa bekleme' : ''; }
   function cncIkon(d){ return '<svg class="cnc-ikon" viewBox="0 0 24 24" aria-hidden="true">' + CNC_DURUM[d].ikon + '</svg>'; }
   function cncRozet(d, on){ return '<span class="cnc-rozet cnc-d-' + d + '">' + cncIkon(d) + (on ? on + ' ' + CNC_DURUM[d].ad.toLocaleLowerCase('tr') : CNC_DURUM[d].ad) + '</span>'; }
   function cncGunBas(iso){ return new Date(iso + 'T00:00:00').getTime(); }
@@ -34857,7 +34859,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
 
   // ---------- Hesap: durum, aralıklar, duruşlar ----------
   function cncAn(){ return Date.now() - (CNC.ornek ? 0 : CNC.kayma); } // sunucu saatine göre şu an: bu bilgisayarın saati yanlış olsa da süreler doğru
-  // Bir çizimlik veri: kopru {id: {son, hata}}, canli {makineId: {durum, bas, program, sayac, hedef, adet, cevrimSn, alarm}}, olay(gün) → bitmiş aralıklar (null: henüz yüklenmedi)
+  // Bir çizimlik veri: kopru {id: {son, hata}}, canli {makineId: {durum, bas, program, sayac, hedef, adet, bekleme, cevrimSn, alarm, onceki}}, olay(gün) → bitmiş aralıklar (null: henüz yüklenmedi)
   function cncVeri(){
     var v = CNC.ornek ? cncOrnekVeri(cncAn()) : { t: cncAn(), kopru: CNC.kopru, canli: CNC.canli, olay: function(gun){ return CNC.olay[gun] ? CNC.olay[gun].l : null; } };
     v.gunler = {}; return v;
@@ -34872,12 +34874,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var anahtar = id + '|' + gun; if (v.gunler[anahtar]) return v.gunler[anahtar];
     var b = cncGunBas(gun), bitis = cncGunBas(tarihEkle(gun, 1)), s = Math.min(bitis, v.t), x = cncSimdi(v, id), p = [], d = [], n = null;
     (v.olay(gun) || []).forEach(function(q){
-      if (q.makineId === id && q.bit > b && q.bas < s) p.push({ durum: q.durum, bas: Math.max(q.bas, b), bit: Math.min(q.bit, s), program: q.program, alarm: q.alarm, adet: q.adet });
+      if (q.makineId === id && q.bit > b && q.bas < s) p.push({ durum: q.durum, bas: Math.max(q.bas, b), bit: Math.min(q.bit, s), program: q.program, alarm: q.alarm, adet: q.adet, bekleme: q.bekleme || 0 });
     });
     p.sort(function(q, r){ return q.bas - r.bas; });
     if (x && v.t < bitis){ // bugün: süren aralık (geçmiş günlerde aralıkların hepsi bitmiştir)
-      var bas = Math.max(x.c.bas, b, p.length ? p[p.length - 1].bit : 0), bit = Math.min(x.son, s);
-      if (bit > bas) p.push({ durum: x.c.durum, bas: bas, bit: bit, program: x.c.program, alarm: x.c.alarm, adet: x.c.adet, acik: true, suruyor: x.taze });
+      var ekle = function(q, bit, ek){ var bas = Math.max(q.bas, b, p.length ? p[p.length - 1].bit : 0); if (bit > bas) p.push(Object.assign({ durum: q.durum, bas: bas, bit: bit, program: q.program, alarm: q.alarm, adet: q.adet, bekleme: q.bekleme || 0 }, ek)); };
+      if (x.c.onceki) ekle(x.c.onceki, Math.min(x.c.bas, s)); // parça bağlanıyor: az önce biten çalışma henüz aralık olarak yazılmadı
+      ekle(x.c, Math.min(x.son, s), { acik: true, suruyor: x.taze });
     }
     // Art arda gelen "çalışmayan" aralıklar tek duruştur (alarm → bekleme → ayar → deneme → ayar). Kapalı süre duruş sayılmaz.
     // acik: bitip bitmediği henüz belli değil · bitti: ardından makine gerçekten parça işlemeye başladı
@@ -34900,7 +34903,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (q.mesaiDisi) gece += q.bit - q.bas;
     });
     var o = { calisiyor: 0, bekliyor: 0, ayar: 0, alarm: 0, kapali: 0, adet: 0, mesaiDisi: gece };
-    p.forEach(function(q){ o[q.durum] += q.bit - q.bas; o.adet += q.adet; });
+    p.forEach(function(q){ q.bekleme = Math.min(q.bekleme, q.bit - q.bas); o[q.durum] += q.bit - q.bas - q.bekleme; o.bekliyor += q.bekleme; o.adet += q.adet; });
     o.acik = o.calisiyor + o.bekliyor + o.ayar + o.alarm - gece; o.oran = o.acik ? o.calisiyor / o.acik : null;
     return (v.gunler[anahtar] = { p: p, d: d, o: o });
   }
@@ -34985,7 +34988,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // ---------- Gerçek veri (Supabase) ----------
   function cncZaman(s){ return Date.parse(String(s).replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00')); } // Safari "2026-12-08 07:00:00+00" yazımını okuyamaz
   function cncAl(r){ // satır → ekran biçimi
-    return { kopru: r.kopru, durum: CNC_DURUM[r.durum] ? r.durum : 'bekliyor', bas: cncZaman(r.durum_bas), program: r.program || '', sayac: r.sayac, hedef: r.hedef || 0, adet: r.adet || 0, cevrimSn: Number(r.cevrim_sn) || 0, alarm: r.alarm || '' };
+    var o = r.onceki;
+    return { kopru: r.kopru, durum: CNC_DURUM[r.durum] ? r.durum : 'bekliyor', bas: cncZaman(r.durum_bas), program: r.program || '', sayac: r.sayac, hedef: r.hedef || 0, adet: r.adet || 0, bekleme: (r.bekleme_sn || 0) * 1000, cevrimSn: Number(r.cevrim_sn) || 0, alarm: r.alarm || '',
+      onceki: o ? { durum: 'calisiyor', bas: cncZaman(o.bas), program: o.program || '', alarm: '', adet: o.adet || 0, bekleme: (o.bekleme || 0) * 1000 } : null };
   }
   // Saat farkı = bu bilgisayarın saati − sunucununki. Canlı gelen sinyal ölçüdür (tablodan okunan eski olabilir, yalnız bu bilgisayarın geri kaldığını gösterir).
   // Ağ gecikmesi farkı yalnız büyütür, o yüzden en küçüğü alınır; yalnız son 10 ölçüye bakılır: ekran açıkken saat düzeltilirse birkaç dakikada uyar.
@@ -34996,10 +35001,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   // Günün bitmiş aralıkları: ilk seferde hepsi, sonra yalnız yeni eklenenler (sira). Ekran bütün gün açık kalsa da az veri iner.
   function cncOlaySor(gun, sira, l){
-    return cncSb.from('cnc_olay').select('sira,makine_id,durum,bas,bit,program,alarm,adet').gt('sira', sira)
+    return cncSb.from('cnc_olay').select('sira,makine_id,durum,bas,bit,program,alarm,adet,bekleme_sn').gt('sira', sira)
       .gte('bas', new Date(cncGunBas(gun)).toISOString()).lt('bas', new Date(cncGunBas(tarihEkle(gun, 1))).toISOString()).order('sira').limit(1000).then(function(r){
         if (r.error) throw r.error;
-        l = l.concat(r.data.map(function(o){ return { makineId: o.makine_id, durum: o.durum, bas: cncZaman(o.bas), bit: cncZaman(o.bit), program: o.program || '', alarm: o.alarm || '', adet: o.adet || 0 }; }));
+        l = l.concat(r.data.map(function(o){ return { makineId: o.makine_id, durum: o.durum, bas: cncZaman(o.bas), bit: cncZaman(o.bit), program: o.program || '', alarm: o.alarm || '', adet: o.adet || 0, bekleme: (o.bekleme_sn || 0) * 1000 }; }));
         if (r.data.length) sira = r.data[r.data.length - 1].sira;
         return r.data.length < 1000 ? { l: l, sira: sira } : cncOlaySor(gun, sira, l);
       });
@@ -35027,8 +35032,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     CNC.kanal = cncSb.channel('ozerp-cnc').on('postgres_changes', { event: '*', schema: 'public', table: 'cnc_canli' }, function(p){
       var r = p.new; if (!r || !r.makine_id) return;
       var e = CNC.canli[r.makine_id], y = cncAl(r);
-      if (e && e.durum === y.durum && e.bas === y.bas){ CNC.canli[r.makine_id] = y; cncCiz(); return; } // sayaç, program ya da çevrim değişti
-      clearTimeout(bekle); bekle = setTimeout(cncOku, 300); // durum değişti: yeni durum, biten aralıkla birlikte okunur
+      if (e && e.durum === y.durum && e.bas === y.bas && !(e.onceki && !y.onceki)){ CNC.canli[r.makine_id] = y; cncCiz(); return; } // sayaç, program ya da çevrim değişti
+      clearTimeout(bekle); bekle = setTimeout(cncOku, 300); // durum değişti ya da önceki çalışma kapandı: biten aralıkla birlikte okunur
     }).on('postgres_changes', { event: '*', schema: 'public', table: 'cnc_kopru' }, function(p){ if (p.new && p.new.id){ cncKopruAl(p.new, true); cncCiz(); } }).subscribe();
   }
   function cncBasla(){
@@ -35165,7 +35170,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     CNC.cizelge = { b: b, s: s, satir: {} };
     var html = satir.map(function(x){
       // Aralıkların arasındaki 1 dakikadan uzun boşluk: köprünün veri alamadığı süre
-      var p = [], uc = b, o = x.g.o, bos = function(bit){ if (bit - uc > 60000) p.push({ durum: 'kayityok', bas: uc, bit: bit }); };
+      var p = [], uc = b, o = x.g.o, bos = function(bit){ if (bit - uc > 60000) p.push({ durum: 'kayityok', bas: uc, bit: bit, bekleme: 0 }); };
       x.g.p.forEach(function(q){ if (q.bit <= b) return; bos(q.bas); p.push(q); uc = q.bit; });
       bos(Math.min(son, s));
       CNC.cizelge.satir[x.m.id] = { p: p, d: x.g.d };
@@ -35184,7 +35189,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     l.forEach(function(p, j){ var u = Math.max(p.bas - ms, ms - p.bit, 0); if (u < uz || (u === uz && p.bit - p.bas < l[i].bit - l[i].bas)){ uz = u; i = j; } });
     if (i < 0 || uz > pay) return;
     var p = l[i], yok = p.durum === 'kayityok', is = !yok && p.program ? cncIs(cncVeri(), id, p.program) : null, d = cz.satir[id].d.find(function(q){ return p.bas >= q.bas && p.bit <= q.bit; });
-    var satir = [yok ? '' : [is ? is.ad : '', p.program].filter(Boolean).join(' · '), p.adet ? fmt(p.adet) + ' parça saydı' : '', p.alarm, d ? (d.mesaiDisi ? 'Mesai dışı' : 'Neden: ' + (d.kayit ? d.kayit.neden : 'girilmedi')) : ''].filter(Boolean);
+    var satir = [yok ? '' : [is ? is.ad : '', p.program].filter(Boolean).join(' · '), p.adet ? fmt(p.adet) + ' parça saydı' : '', cncBeklemeYazi(p), p.alarm, d ? (d.mesaiDisi ? 'Mesai dışı' : 'Neden: ' + (d.kayit ? d.kayit.neden : 'girilmedi')) : ''].filter(Boolean);
     var kap = yol.closest('.cnc-cz'), ip = kap.querySelector('.cnc-ipucu'), kr = kap.getBoundingClientRect();
     ip.className = 'kbg-ipucu cnc-ipucu' + (yok ? '' : ' cnc-d-' + p.durum);
     ip.innerHTML = '<div class="t">' + cncSaat(p.bas) + ' – ' + (p.suruyor ? 'sürüyor' : cncSaat(p.bit)) + ' · ' + cncSure(p.bit - p.bas) + '</div><div class="t">' + (yok ? 'Kayıt yok (köprü ya da ağ kapalı)' : cncIkon(p.durum) + CNC_DURUM[p.durum].ad) + '</div>' + satir.map(function(s){ return '<div class="m">' + esc(s) + '</div>'; }).join('');
@@ -35263,7 +35268,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       '<table><thead><tr><th>Sayılan iş</th><th class="num">Sayaç</th><th></th></tr></thead><tbody>' + (isler.length ? isler.map(function(x, i){
         return '<tr><td>' + esc(x.is ? x.is.ad + (x.is.op ? ' · ' + x.is.op : '') : 'Program ' + (x.program || '—') + ' (ürüne bağlı değil)') + '<br><span class="muted">' + cncSaat(x.bas) + ' – ' + cncSaat(x.bit) + '</span></td><td class="num">' + fmt(x.adet) + '</td><td class="num">' + (aktarir ? '<button type="button" class="btn small" data-cncaktar="' + i + '">Üretim girişine aktar</button>' : '') + '</td></tr>'; }).join('') : '<tr><td class="empty" colspan="3">Sayılan parça yok.</td></tr>') + '</tbody></table>' +
       '<table><thead><tr><th>Saat</th><th class="num">Süre</th><th>Durum</th></tr></thead><tbody>' + g.p.slice().reverse().map(function(p){
-        var d = g.d.find(function(x){ return p.bas >= x.bas && p.bit <= x.bit; }), ek = [p.adet ? fmt(p.adet) + ' parça' : '', p.alarm, d ? (d.kayit ? d.kayit.neden : (d.mesaiDisi ? 'mesai dışı' : '')) : ''].filter(Boolean).join(' · ');
+        var d = g.d.find(function(x){ return p.bas >= x.bas && p.bit <= x.bit; }), ek = [p.adet ? fmt(p.adet) + ' parça' : '', cncBeklemeYazi(p), p.alarm, d ? (d.kayit ? d.kayit.neden : (d.mesaiDisi ? 'mesai dışı' : '')) : ''].filter(Boolean).join(' · ');
         return '<tr><td class="saat">' + cncSaat(p.bas) + ' – ' + (p.suruyor ? 'sürüyor' : cncSaat(p.bit)) + '</td><td class="num">' + cncDk(p.bit - p.bas) + '</td><td>' + CNC_DURUM[p.durum].ad + (ek ? ' <span class="muted">· ' + esc(ek) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     modalAc({ title: m.ad + ' · ' + kvTarihTR(gun), genislik: 'genis', kaydetYok: true, html: html,
       onOpen: function(el, kapat){ el.querySelector('.cnc-detay').addEventListener('click', function(e){ var b = e.target.closest('[data-cncaktar]'); if (b && cncAktar(id, gun, isler[Number(b.dataset.cncaktar)], kapat)) return; }); } });
@@ -35288,10 +35293,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var l = state.makineler.filter(function(m){ return m.durum !== 'Pasif'; }), izlenen = cncMakineler(), girilen = izlenen.filter(function(m){ return m.cncYontem === 'io' || (m.cncYontem && m.cncIp); }).length;
     var k = cncKopruDurumu(v), kv = { t: cncAn(), kopru: CNC.kopru, canli: CNC.canli }, bagli = izlenen.filter(function(m){ return CNC.canli[m.id]; }).length, say = function(n){ return n + ' / ' + izlenen.length + ' makine'; };
     var adimlar = [
-      [izlenen.length > 0 && girilen === izlenen.length, 'Makine bilgileri', say(girilen), 'Aşağıdaki tabloda her makinenin kontrol ünitesi ve IP adresi girilir. IP adresi kontrol ünitesinin ağ (Ethernet) sayfasında yazar.'],
+      [izlenen.length > 0 && girilen === izlenen.length, 'Makine bilgileri', say(girilen), 'Aşağıdaki tabloda her makinenin kontrol ünitesi ve IP adresi girilir. IP adresi kontrol ünitesinin ağ (Ethernet) sayfasında yazar; köprü programındaki "Makineleri bul" da gösterir.'],
       [bagli > 0, 'Atölye ağı', '', 'Her makineden bir ağ kablosu atölyedeki dağıtıcıya (switch) gelir. Ağ girişi olmayan eski makineye küçük bir sinyal modülü takılır.'],
-      [CNC.kurulu === true, 'Veri tabloları', CNC.kurulu === true ? 'kuruldu' : (CNC.kurulu === false ? 'kurulmadı' : ''), 'Supabase › SQL Editor\'e bir kez yapıştırılıp çalıştırılır. <button type="button" class="btn secondary small" data-cncsql="1" data-cncodak="sql">Kurulum betiğini kopyala</button>'],
-      [k[0] === 'iyi', 'Köprü bilgisayarı', k[0] === 'iyi' ? 'çalışıyor' : (Object.keys(CNC.kopru).length ? 'sinyal yok' : 'henüz bağlanmadı'), 'Atölyede sürekli açık duran küçük bir bilgisayar. Köprü programı 1. adımdaki makine bilgilerine göre hazırlanıp bu bilgisayara kurulur.'],
+      [CNC.kurulu === true, 'Veri tabloları', CNC.kurulu === true ? 'kuruldu' : (CNC.kurulu === false ? 'kurulmadı' : ''), 'Supabase › SQL Editor\'e bir kez yapıştırılıp çalıştırılır. Sonuçta çıkan köprü anahtarını kopyalayın, 4. adımda sorulur. <button type="button" class="btn secondary small" data-cncsql="1" data-cncodak="sql">Kurulum betiğini kopyala</button>'],
+      [k[0] === 'iyi', 'Köprü bilgisayarı', k[0] === 'iyi' ? 'çalışıyor' : (Object.keys(CNC.kopru).length ? 'sinyal yok' : 'henüz bağlanmadı'), 'Atölyede, makinelerle aynı ağda sürekli açık duran bir bilgisayar (Windows ya da Mac). Program önce bir makineyi okuyup ekrana yazar, doğruysa kurulur ve bilgisayar her açıldığında kendiliğinden çalışır. <button type="button" class="btn secondary small" data-cncindir="1" data-cncodak="indir">Köprü programını indir</button>'],
       [izlenen.length > 0 && bagli === izlenen.length, 'Makinelerden veri', say(bagli), 'Önce tek makineyle denenir, doğruluğu görülünce diğerleri eklenir.']
     ];
     var satir = function(m){
@@ -35310,7 +35315,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       '<div class="block"><div class="block-head"><h3>Kurulum adımları</h3></div><div class="block-body">' + adimlar.map(function(a, i){
         return '<div class="cnc-adim' + (a[0] ? ' tamam' : '') + '"><i>' + (a[0] ? '✓' : i + 1) + '</i><b>' + a[1] + (a[2] ? ' ' + badgeHtml(a[2], a[0] ? 'tamamlandi' : 'bekliyor') : '') + '</b><div>' + a[3] + '</div></div>'; }).join('') + '</div></div>' +
       '<div class="block"><div class="block-head"><h3>Makineler</h3></div><div class="block-body tablewrap">' + (l.length ? '<table class="no-arac cnc-mak"><thead><tr><th>Makine</th><th>Kontrol ünitesi</th><th>Bağlantı yöntemi</th><th>IP adresi</th><th>Şu an</th><th></th></tr></thead><tbody>' + l.map(satir).join('') + '</tbody></table>' : '<div class="empty">Tanımlar › Makineler\'den makine ekleyin.</div>') + '</div></div>' +
-      '<div class="block"><div class="block-head"><h3>Hangi kontrol ünitesi nasıl bağlanır?</h3></div><div class="block-body tablewrap"><table class="no-arac"><thead><tr><th>Kontrol ünitesi</th><th>Yol</th><th>Gereken</th><th>Okunan bilgi</th></tr></thead><tbody>' + [
+      '<div class="block"><div class="block-head"><h3>Hangi kontrol ünitesi nasıl bağlanır?</h3></div><div class="block-body tablewrap"><div class="helper" style="margin-bottom:8px">Köprü şu an Fanuc\'u ve sinyal modülünü okur; diğer kontroller gerektiğinde eklenir.</div><table class="no-arac"><thead><tr><th>Kontrol ünitesi</th><th>Yol</th><th>Gereken</th><th>Okunan bilgi</th></tr></thead><tbody>' + [
         ['Fanuc (Doosan / DN dahil birçok tornada)', 'FOCAS, port 8193', 'Ağ kablosu ve kontrolde Ethernet / FOCAS\'ın açık olması. Eski serilerde ücretli seçenek olabilir.', 'Durum, program, sayaç, çevrim, alarm'],
         ['Siemens 828D / 840D sl', 'OPC UA, port 4840', 'Kontrolde OPC UA lisansı', 'Durum, program, sayaç, çevrim, alarm'],
         ['Haas (yeni nesil kontrol)', 'MTConnect, port 8082', 'Ağ kablosu', 'Durum, program, sayaç, çevrim, alarm'],
@@ -35319,24 +35324,30 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         ['Ağ girişi olmayan eski makine', 'Sinyal modülü', 'Lamba / çevrim sinyaline bağlanan modül', 'Yalnız çalışıyor / duruyor ve parça adedi']
       ].map(function(r){ return '<tr>' + r.map(function(c, i){ return '<td>' + (i ? esc(c) : '<b>' + esc(c) + '</b>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>';
   }
-  // Kurulum betiği düğmeye basılmadan önce alınır: Safari panoya yalnız tıklama anında yazdırır
-  function cncSqlYukle(){ if (!CNC.sql) fetch('supabase/cnc.sql', { cache: 'no-store' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(s){ CNC.sql = s; }).catch(function(){}); }
-  function cncSqlKopyala(){
-    if (CNC.sql) panoyaYaz(CNC.sql, 'Kurulum betiği kopyalandı: Supabase › SQL Editor\'e yapıştırıp Run\'a basın');
-    else { cncSqlYukle(); toast('Betik henüz yüklenmedi, birkaç saniye sonra yeniden deneyin.', true); }
-  }
+  // Kurulum betiği ve köprü programı düğmeye basılmadan önce alınır: tarayıcı panoya yazmaya ve indirmeye yalnız tıklama anında izin verir
+  var CNC_SQL = 'supabase/cnc.sql', CNC_KOPRU = ['ozerp-kopru.js', 'Windows-kopru.bat', 'BENIOKU.txt'].map(function(x){ return 'kopru/' + x; });
+  function cncDosyaYukle(){ [CNC_SQL].concat(CNC_KOPRU).forEach(function(y){ if (!CNC.dosya[y]) fetch(y, { cache: 'no-store' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(s){ CNC.dosya[y] = s; }).catch(function(){}); }); }
+  function cncDosyaVar(l){ if (l.every(function(y){ return CNC.dosya[y]; })) return true; cncDosyaYukle(); toast('Dosya henüz yüklenmedi, birkaç saniye sonra yeniden deneyin.', true); return false; }
+  function cncSqlKopyala(){ if (cncDosyaVar([CNC_SQL])) panoyaYaz(CNC.dosya[CNC_SQL], 'Kurulum betiği kopyalandı: Supabase › SQL Editor\'e yapıştırıp Run\'a basın'); }
+  function cncKopruIndir(){ if (cncDosyaVar(CNC_KOPRU)) dosyaIndir('ozerp-kopru.zip', zipDosyalar(CNC_KOPRU.map(function(y){ return [y.slice(6), CNC.dosya[y]]; })), 'application/zip'); }
   function cncBaglantiFormu(id){
     var m = makineById(id); if (!m) return;
     openForm({ title: m.ad + ' · CNC bağlantısı', fields: [
       { key: 'kontrolUnitesi', label: 'Kontrol ünitesi', type: 'text', placeholder: 'ör. Fanuc 0i-TF, Siemens 828D', hint: 'Marka ve seri, ekranın çerçevesinde ya da kontrolün SYSTEM sayfasında yazar.' },
       { key: 'cncYontem', label: 'Bağlantı yöntemi', type: 'select', options: [{ value: '', label: 'Bilmiyorum' }].concat(Object.keys(CNC_YONTEM).map(function(k){ return { value: k, label: CNC_YONTEM[k].ad }; })) },
       { key: 'cncIp', label: 'IP adresi', type: 'text', placeholder: 'ör. 192.168.1.101', hint: 'Kontrol ünitesinin ağ (Ethernet) ayar sayfasında yazar.' },
-      { key: 'cncPort', label: 'Port (boş: yöntemin kendi portu)', type: 'text', placeholder: 'ör. 8193' }
-    ], values: { kontrolUnitesi: m.kontrolUnitesi || '', cncYontem: m.cncYontem || cncYontemOnerisi(m), cncIp: m.cncIp || '', cncPort: m.cncPort || '' },
+      { key: 'cncPort', label: 'Port (boş: yöntemin kendi portu)', type: 'text', placeholder: 'ör. 8193' },
+      { key: 'cncGiris', label: 'Sinyal modülündeki ilk giriş', type: 'text', placeholder: '1', hint: 'Makinenin üç sinyali art arda bağlanır: çalışıyor, alarm, parça. Modülde ikinci makine varsa onun ilk girişi 4 olur.' }
+    ], values: { kontrolUnitesi: m.kontrolUnitesi || '', cncYontem: m.cncYontem || cncYontemOnerisi(m), cncIp: m.cncIp || '', cncPort: m.cncPort || '', cncGiris: m.cncGiris || '' },
+      onOpen: function(k){ // giriş numarası yalnız sinyal modülünde sorulur
+        var y = k.querySelector('[data-ffkey="1"]'), g = k.querySelector('[data-ffkey="4"]').closest('.field'), ayarla = function(){ g.style.display = y.value === 'io' ? '' : 'none'; };
+        y.addEventListener('change', ayarla); ayarla();
+      },
       kayitOncesi: function(v, devam){
-        v.cncIp = v.cncIp.trim(); v.cncPort = v.cncPort.trim();
+        v.cncIp = v.cncIp.trim(); v.cncPort = v.cncPort.trim(); v.cncGiris = v.cncGiris.trim();
         if (v.cncIp && !(/^\d{1,3}(\.\d{1,3}){3}$/.test(v.cncIp) && v.cncIp.split('.').every(function(x){ return Number(x) < 256; }))){ toast('IP adresi 192.168.1.101 biçiminde olmalı.', true); return; }
         if (v.cncPort && !(/^\d+$/.test(v.cncPort) && Number(v.cncPort) > 0 && Number(v.cncPort) < 65536)){ toast('Port 1 ile 65535 arasında bir sayı olmalı.', true); return; }
+        if (v.cncYontem === 'io' && v.cncGiris && !/^[1-9]\d?$/.test(v.cncGiris)){ toast('İlk giriş 1 ile 99 arasında bir sayı olmalı.', true); return; }
         devam();
       },
       onSave: function(v){ kayitGuncelle('makineler', id, v).then(function(){ toast('✓ ' + m.ad + ' bağlantı bilgileri kaydedildi'); }).catch(function(e){ toast('Kaydedilemedi: ' + dbErrMsg(e), true); }); } });
@@ -35348,7 +35359,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var gunSec = function(g){ CNC.gun = !g || g >= todayISO() ? '' : g; cncCiz(); };
     host.addEventListener('click', function(e){
       var b = e.target.closest('button, summary'); if (!b || b.disabled) return; var d = b.dataset;
-      if (d.cncgor){ CNC.gorunum = d.cncgor; cncCiz(); window.scrollTo(0, 0); if (d.cncgor === 'baglanti') cncSqlYukle(); }
+      if (d.cncgor){ CNC.gorunum = d.cncgor; cncCiz(); window.scrollTo(0, 0); if (d.cncgor === 'baglanti') cncDosyaYukle(); }
       else if (d.cncornek){ cncOrnekAc(d.cncornek === '1'); cncCiz(); }
       else if (d.cncyenile){ CNC.hata = ''; cncOku(); cncCiz(); }
       else if (d.cncgun) gunSec(d.cncgun === '0' ? '' : tarihEkle(CNC.gun || todayISO(), Number(d.cncgun)));
@@ -35357,6 +35368,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       else if (d.cncis === 'bitir') cncDurusBitir(d.cncdurus);
       else if (d.cncduzenle) cncBaglantiFormu(d.cncduzenle);
       else if (d.cncsql) cncSqlKopyala();
+      else if (d.cncindir) cncKopruIndir();
       else if (b.parentElement.dataset.cnckatli) CNC[b.parentElement.dataset.cnckatli] = !b.parentElement.open;
     });
     host.addEventListener('change', function(e){ if (e.target.id === 'cncGunSec') gunSec(e.target.value); });

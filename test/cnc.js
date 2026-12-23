@@ -1,11 +1,12 @@
 // CNC Canlı İzleme denemesi (r465): gerçek makine ve gerçek Supabase olmadan. Sayfaya sahte bir Supabase istemcisi konur (tablolar bellekte),
 // köprünün yazacağı satırlar verilir; ekranın okuduğu, hesapladığı ve Duruş Kayıtları'na yazdığı denenir. Tabloların kendisi: supabase/cnc.sql
 'use strict';
+const fs = require('fs'), path = require('path');
 
 const GUN = '2026-12-08'; // calistir.js'deki sabit saatin günü (10:00)
 const z = (saat, gun) => new Date((gun || GUN) + 'T' + saat + ':00+03:00').toISOString();
-const olay = (sira, makine, durum, bas, bit, ek, gun) => Object.assign({ sira, makine_id: makine, durum, bas: z(bas, gun), bit: bit === '24:00' ? new Date(new Date(z('00:00', gun)).getTime() + 864e5).toISOString() : z(bit, gun), program: '', alarm: '', adet: 0 }, ek);
-const canli = (makine, durum, bas, ek) => Object.assign({ makine_id: makine, kopru: 'atolye', durum, durum_bas: bas, program: '', sayac: null, hedef: null, adet: 0, cevrim_sn: null, alarm: '', guncelleme: bas }, ek);
+const olay = (sira, makine, durum, bas, bit, ek, gun) => Object.assign({ sira, makine_id: makine, durum, bas: z(bas, gun), bit: bit === '24:00' ? new Date(new Date(z('00:00', gun)).getTime() + 864e5).toISOString() : z(bit, gun), program: '', alarm: '', adet: 0, bekleme_sn: 0 }, ek);
+const canli = (makine, durum, bas, ek) => Object.assign({ makine_id: makine, kopru: 'atolye', durum, durum_bas: bas, program: '', sayac: null, hedef: null, adet: 0, bekleme_sn: 0, cevrim_sn: null, alarm: '', onceki: null, an: bas, guncelleme: bas }, ek);
 
 // Sahte istemci: supabase-js'nin sayfada kullanılan kısmı (from().select().gt()…, channel().on().subscribe())
 function sahteKur(){
@@ -95,31 +96,52 @@ async function cncDene(p){
   await p.evaluate(s => window.__cncSahte.yaz('cnc_kopru', { id: 'atolye', son: s, surum: '1.0', hata: '' }), z('10:04'));
   esit((await kart()).map(k => k.split(' · ')[1]), ['Çalışıyor', 'Duruyor', 'Çalışıyor'], 'sinyal gelince');
   // (10 ölçü sonra). Saat sonradan düzeltilirse (10:05) ekran yanlış saatte kalmamalı
-  const sinyal = n => p.evaluate(([s, k]) => { for (let i = 0; i < k; i++) window.__cncSahte.yaz('cnc_kopru', { id: 'atolye', son: s, surum: '1.0', hata: '' }); }, [z('10:04'), n]);
+  const sinyal = (n, son) => p.evaluate(([s, k]) => { for (let i = 0; i < k; i++) window.__cncSahte.yaz('cnc_kopru', { id: 'atolye', son: s, surum: '1.0', hata: '' }); }, [z(son || '10:04'), n]);
   await saatAt('10:14:00'); await sinyal(10);
   esit((await kart())[0], 'CNC Torna 1 · Çalışıyor · 46 dk', 'bilgisayarın saati ileriyken');
   await saatAt('09:24:00'); await sinyal(1);
   esit((await kart())[0], 'CNC Torna 1 · Çalışıyor · 46 dk', 'bilgisayarın saati geriyken');
   await saatAt('10:04:00'); await sinyal(10);
   esit((await kart())[0], 'CNC Torna 1 · Çalışıyor · 46 dk', 'geri kalan saat düzeltilince');
-  await saatAt('10:00:00');
+  await saatAt('10:00:00'); await sinyal(10, '10:00');
 
-  // 6) Tablolar kurulmamışsa ya da okunamıyorsa: açıklama, hata kaydı yok
+  // 6) Parça bağlama: bir dakikadan kısa bekleme çalışmayı bölmez, süresi "Duruyor"a yazılır. Beklerken ekran "duruyor" der, az önce biten çalışma kaybolmaz
+  const m1 = async () => [(await kart())[0]].concat(await h('(function(){ var g = cncGunu(cncVeri(), "m1", "' + GUN + '"); return [g.o.calisiyor / 60000, g.o.bekliyor / 60000, g.o.adet, g.p.length]; })()'));
+  const yaz = (tablo, satir) => p.evaluate(([t, s]) => window.__cncSahte.yaz(t, s), [tablo, satir]), bekliyor = ek => canli('m1', 'bekliyor', z('09:59'), Object.assign({ program: 'O1001', sayac: 156, hedef: 300 }, ek));
+  esit(await m1(), ['CNC Torna 1 · Çalışıyor · 42 dk', 84, 4, 55, 8], 'beklemeden önce');
+  await yaz('cnc_canli', bekliyor({ onceki: { bas: z('09:18'), program: 'O1001', adet: 29, bekleme: 300 } })); await bekle('CNC.canli.m1.durum === "bekliyor"', 'bekleme ekrana gelmedi');
+  esit(await m1(), ['CNC Torna 1 · Duruyor · 1 dk 0 sn', 78, 10, 56, 9], 'parça bağlanırken');
+  await yaz('cnc_canli', canli('m1', 'calisiyor', z('09:18'), { program: 'O1001', sayac: 156, hedef: 300, adet: 29, bekleme_sn: 360 })); await bekle('CNC.canli.m1.durum === "calisiyor"', 'yeniden çalışma ekrana gelmedi');
+  esit(await m1(), ['CNC Torna 1 · Çalışıyor · 42 dk', 78, 10, 56, 8], 'parça bağlandıktan sonra çalışma kaldığı yerden sürer');
+  await yaz('cnc_canli', bekliyor({ onceki: { bas: z('09:18'), program: 'O1001', adet: 29, bekleme: 300 } })); await bekle('CNC.canli.m1.onceki', 'ikinci bekleme');
+  await yaz('cnc_olay', olay(12, 'm1', 'calisiyor', '09:18', '09:59', { program: 'O1001', adet: 29, bekleme_sn: 300 })); await yaz('cnc_canli', bekliyor()); await bekle('!CNC.canli.m1.onceki', 'uzayan bekleme');
+  esit(await m1(), ['CNC Torna 1 · Duruyor · 1 dk 0 sn', 78, 10, 56, 9], 'bekleme uzayınca çalışma aralığı tablodan gelir');
+  await tikla('#cncKartlar [data-cncmakine="m1"]'); await p.waitForTimeout(150);
+  esit(await p.$$eval('.cnc-detay table:last-of-type tr', a => a.map(r => r.textContent).filter(x => /kısa bekleme/.test(x))), ['09:18 – 09:5941 dkÇalışıyor · 29 parça · arada 5 dk kısa bekleme'], 'ayrıntıda kısa bekleme'); await tikla('#formIptal');
+
+  // 7) Tablolar kurulmamışsa ya da okunamıyorsa: açıklama, hata kaydı yok
   const bosalt = 'CNC.kurulu = null, CNC.hata = "", CNC.canli = {}, CNC.kopru = {}, CNC.olay = {}, CNC.kayma = 0, CNC.farklar = [], cncOku(), 0';
   await p.evaluate(() => { window.__cncSahte.hata = { code: 'PGRST205', message: 'Could not find the table' }; }); await h(bosalt); await bekle('CNC.kurulu === false', 'tablo yok durumu');
   esit(await p.$eval('#cncKartlar', e => e.textContent.slice(0, 24)), 'Henüz bağlı makine yokMa', 'tablolar kurulmamış');
   await p.evaluate(() => { window.__cncSahte.hata = { message: 'TypeError: Failed to fetch' }; }); await h(bosalt); await bekle('!!CNC.hata', 'okuma hatası');
   esit(await p.$eval('#cncKartlar', e => /^Makine verisi okunamadı/.test(e.textContent)), true, 'okuma hatası açıklaması');
 
-  // 7) Bağlantılar: adımlar, makine tablosu, kurulum betiği
+  // 8) Bağlantılar: adımlar, makine tablosu, kurulum betiği, köprü programı
   await tikla('[data-cncgor="baglanti"]');
-  esit([await p.$$eval('.cnc-adim', a => a.length), await p.$$eval('#cncGorBag [data-cncduzenle].btn', a => a.length), await bekle('/create table if not exists public.cnc_canli/.test(CNC.sql)', 'kurulum betiği alınamadı')], [5, makine, true], 'bağlantılar bölümü');
+  esit([await p.$$eval('.cnc-adim', a => a.length), await p.$$eval('#cncGorBag [data-cncduzenle].btn', a => a.length), await bekle('/create table if not exists public.cnc_canli/.test(CNC.dosya["supabase/cnc.sql"]) && CNC_KOPRU.every(function(y){ return CNC.dosya[y]; })', 'kurulum dosyaları alınamadı')], [5, makine, true], 'bağlantılar bölümü');
+  const [inen] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), tikla('[data-cncindir]')]), zip = fs.readFileSync(await inen.path()), icinde = [];
+  for (let o = 0; zip.readUInt32LE(o) === 0x04034b50;){ const ad = zip.readUInt16LE(o + 26), boy = zip.readUInt32LE(o + 18), isim = zip.toString('utf8', o + 30, o += 30 + ad); icinde.push([isim, zip.subarray(o, o += boy).equals(fs.readFileSync(path.join(__dirname, '..', 'kopru', isim)))]); }
+  esit([inen.suggestedFilename(), icinde], ['ozerp-kopru.zip', [['ozerp-kopru.js', true], ['Windows-kopru.bat', true], ['BENIOKU.txt', true]]], 'indirilen köprü programı depodakiyle aynı');
   await tikla('#cncGorBag [data-cncduzenle="m1"]'); await p.waitForTimeout(150);
   const formaYaz = (ad, d) => p.evaluate(([a, v]) => { const f = [...document.querySelectorAll('#formFields .field')].find(x => x.textContent.startsWith(a)), e = f.querySelector('input,select'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [ad, d]);
   await formaYaz('Bağlantı yöntemi', 'focas'); await formaYaz('IP adresi', '192.168.1.999'); await tikla('#formKaydet'); await p.waitForTimeout(150);
   esit([await h('makineById("m1").cncIp || ""'), await h('errorLog.splice(0).length')], ['', 1], 'hatalı IP uyarılmalı, kaydedilmemeli');
-  await formaYaz('IP adresi', '192.168.1.101'); await tikla('#formKaydet');
-  await bekle('makineById("m1").cncIp === "192.168.1.101" && makineById("m1").cncYontem === "focas" && makineById("m1").ad === "CNC Torna 1"', 'bağlantı bilgisi kaydı');
+  await formaYaz('IP adresi', '192.168.1.101');
+  const girisGorunur = () => p.evaluate(() => [...document.querySelectorAll('#formFields .field')].find(x => x.textContent.startsWith('Sinyal modülündeki')).offsetHeight > 0), once2 = await girisGorunur();
+  await formaYaz('Bağlantı yöntemi', 'io'); esit([once2, await girisGorunur()], [false, true], 'giriş numarası yalnız sinyal modülünde sorulmalı');
+  await formaYaz('Sinyal modülündeki', '0'); await tikla('#formKaydet'); await p.waitForTimeout(150);
+  esit([await h('makineById("m1").cncIp || ""'), await h('errorLog.splice(0).length')], ['', 1], 'hatalı giriş numarası uyarılmalı'); await formaYaz('Sinyal modülündeki', '4'); await tikla('#formKaydet');
+  await bekle('makineById("m1").cncIp === "192.168.1.101" && makineById("m1").cncYontem === "io" && makineById("m1").cncGiris === "4" && makineById("m1").ad === "CNC Torna 1"', 'bağlantı bilgisi kaydı');
   await h('cncDur(), cncSb = null, CNC.gorunum = "canli", cncOrnekAc(true), 0');
   return l;
 }

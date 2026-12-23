@@ -5,7 +5,7 @@
 
 begin;
 drop function if exists public.cnc_yaz(text, jsonb);
-drop function if exists public.cnc_ayar(text);
+drop function if exists public.cnc_ayar(text, text);
 drop table if exists public.cnc_kopru, public.cnc_canli, public.cnc_olay; -- canlı yayından da kendiliğinden çıkar
 drop schema if exists cnc_ozel cascade;
 notify pgrst, 'reload schema';

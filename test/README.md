@@ -18,6 +18,12 @@ Test altı şeye bakar:
    nedenin Duruş Kayıtları'na bir kez yazılması, bitişin kendiliğinden yazılması ve üretim girişine aktarılan adet denenir.
    Köprü susunca hiçbir makine "çalışıyor" görünmemelidir. Örnek veri açıkken hiçbir kayıt yazılmamalıdır.
 
+**Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
+parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve
+süreler, saniye saniye tutulan ayrı bir hesapla karşılaştırılır. `node test/kopru-taklit.js` tek başına taklit bir Fanuc açar.
+GitHub'da aynı test Windows, Mac ve Linux'ta `--kur` ile çalışır: köprü hizmet olarak kurulur, kapatılınca yeniden başladığına bakılır, kaldırılır.
+`--kur`'u kendi bilgisayarınızda çalıştırmayın; kurulu köprüyü kaldırır.
+
 GitHub'da her push'ta ve pull request'te kendiliğinden çalışır (Actions › Test). Başarısız olursa her sekmenin ekran görüntüsü indirilebilir.
 
 ## Bilgisayarda çalıştırma

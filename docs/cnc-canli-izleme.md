@@ -8,14 +8,14 @@ Hareketler › Üretim › **CNC Canlı İzleme** sayfası: hangi makine çalı�
 |---|---|
 | Ekran (`index.html`, modül `m26_cnc.js`) | Hazır. Bağlı makine yokken örnek veriyle gösterilebilir |
 | Veri tabloları (`supabase/cnc.sql`) | Hazır, yerel PostgreSQL 16'da denendi. Canlı Supabase'de **henüz çalıştırılmadı** |
-| Köprü programı | **Henüz yazılmadı.** Makinelerin kontrol ünitelerine göre yazılacak (aşağıdaki sözleşmeye göre) |
+| Köprü programı (`kopru/ozerp-kopru.js`) | Hazır: Fanuc'u ve sinyal modülünü okur. Taklit kontrolle denendi, **gerçek makinede henüz denenmedi** |
 
 ## Yol
 
 CNC → atölye ağı → köprü bilgisayarı → Supabase (`cnc_*` tabloları) → OzERP
 
-- **Köprü** atölyede sürekli açık duran küçük bir bilgisayardır. Makineleri saniyede bir okur, internete yalnız dışarı doğru HTTPS ile çıkar.
-  Makineye program, ofset ya da komut göndermez. İnternet kesilirse biriktirir, gelince gönderir.
+- **Köprü** atölyede sürekli açık duran bir bilgisayarda çalışan küçük bir programdır. Makineleri saniyede bir okur, internete yalnız dışarı doğru
+  HTTPS ile çıkar. Makineye program, ofset ya da komut göndermez. İnternet kesilirse biriktirir, gelince gönderir.
 - **Makineler internete açılmaz.** Atölye ağında kalırlar; modemde port yönlendirme yapılmaz.
 - **Makine verisi `docs` tablosuna yazılmaz.** Oradaki her değişiklik açık bütün ekranları yeniden çizdirir.
 - **Duruş nedeni** kullanıcı seçince Duruş Kayıtları'na yazılır ve OEE'ye girer. Makine dururken girilen kaydın bitişi, makine yeniden parça
@@ -25,23 +25,35 @@ CNC → atölye ağı → köprü bilgisayarı → Supabase (`cnc_*` tabloları)
 
 ## Kurulum sırası
 
-1. CNC Canlı İzleme › Bağlantılar'da her makinenin kontrol ünitesi, bağlantı yöntemi ve IP adresi girilir.
-2. Makineler ağ kablosuyla atölye dağıtıcısına bağlanır. Her birine sabit IP verilir.
-3. `supabase/cnc.sql` Supabase › SQL Editor'de bir kez çalıştırılır (geri almak: `supabase/cnc-geri-al.sql`, toplanmış geçmişi siler).
-4. Köprü anahtarı üretilir: `select cnc_ozel.anahtar_uret('atolye');` Anahtar bir kez görünür, yalnız köprü bilgisayarına yazılır.
-   Yeniden üretilirse eskisi geçersiz olur.
-5. Köprü bir makineyle denenir. Ekrandaki durum, program ve sayaç makinenin ekranıyla karşılaştırılır; tutuyorsa diğerleri eklenir.
+1. Makineler ağ kablosuyla atölye dağıtıcısına bağlanır, her birine sabit IP verilir.
+2. Köprü bilgisayarına (Windows ya da Mac) [Node.js](https://nodejs.org) LTS kurulur. OzERP › CNC Canlı İzleme › Bağlantılar'dan
+   **Köprü programını indir** ile gelen zip açılır, `BENIOKU.txt`'deki gibi çalıştırılır.
+3. Menüden **Makineleri bul**, sonra **Bir makineyi dene**. Yazılan durum, program ve sayaç makinenin ekranıyla karşılaştırılır.
+   Bu adım OzERP'ye bir şey göndermez; tablolar kurulmadan da yapılabilir.
+4. Bağlantılar'da her makinenin kontrol ünitesi, yöntemi ve IP adresi girilir.
+5. `supabase/cnc.sql` Supabase › SQL Editor'de bir kez çalıştırılır (geri almak: `supabase/cnc-geri-al.sql`, toplanmış geçmişi siler).
+   Sonuçta köprü anahtarı bir kez görünür. Kaybolursa `select cnc_ozel.anahtar_uret('atolye');` yenisini üretir, eskisi geçersiz olur.
+6. Menüden **Bu bilgisayara kur**: anahtarı sorar, makineleri okuyup gösterir, sonra kendini hizmet olarak kurar.
+
+| | Kurulduğu yer | Kim başlatır |
+|---|---|---|
+| Windows | `C:\ProgramData\OzERP Kopru` | Görev Zamanlayıcı, "OzERP Kopru": açılışta; kapanırsa bir dakika içinde yeniden |
+| Mac | `/Library/Application Support/OzERP Kopru` | launchd, `com.ozerp.kopru`; bilgisayar prizdeyken uyumaz |
+| Linux | `/opt/ozerp-kopru` | systemd, `ozerp-kopru` |
+
+Klasördeki `kopru.log` ne olduğunu yazar, `durum.json` gönderilmemiş veriyi saklar, `ayar.json`'da köprü anahtarı vardır (yalnız yönetici okur).
+Windows'ta uyku modu kapatılmalıdır.
 
 ## Kontrol ünitesine göre bağlantı
 
-| Kontrol | Yol | Gereken |
-|---|---|---|
-| Fanuc (Doosan / DN tornaların çoğu) | FOCAS2, TCP 8193 | Ethernet ve FOCAS açık. 0i-D/F, 16i/18i-B, 30i/31i/32i/35i'de standart; 0i-C ve 21i-B gibi eskilerde bakılmalı, yoksa ücretli seçenek |
-| Siemens 828D / 840D sl | OPC UA, TCP 4840 | OPC UA lisansı (6FC5800-0AP67-0YB0) |
-| Haas NGC | MTConnect, TCP 8082 | Ağ kablosu |
-| Mazak Smooth, Okuma OSP-P | MTConnect | Üreticinin MTConnect yazılımı |
-| Heidenhain | DNC, TCP 19000 | TNC 640'ta seçenek 18 (DNC) ya da 56 (OPC UA); iTNC 530'da ek seçenek gerekmez |
-| Ağ girişi olmayan makine | Dijital giriş modülü | Lamba ya da çevrim sinyali. Program ve alarm metni gelmez |
+| Kontrol | Yol | Gereken | Köprü |
+|---|---|---|---|
+| Fanuc (Doosan / DN tornaların çoğu) | FOCAS2, TCP 8193 | Ethernet ve FOCAS açık. 0i-D/F, 16i/18i-B, 30i/31i/32i/35i'de standart; 0i Mate, 0i-C ve 21i-B'de bakılmalı | okur |
+| Ağ girişi olmayan makine | Dijital giriş modülü (Modbus TCP) | Lamba ya da çevrim sinyali. Program ve alarm metni gelmez | okur |
+| Siemens 828D / 840D sl | OPC UA, TCP 4840 | OPC UA lisansı (6FC5800-0AP67-0YB0) | yok |
+| Haas NGC | MTConnect, TCP 8082 | Ağ kablosu | yok |
+| Mazak Smooth, Okuma OSP-P | MTConnect | Üreticinin MTConnect yazılımı | yok |
+| Heidenhain | DNC, TCP 19000 | TNC 640'ta seçenek 18 (DNC) ya da 56 (OPC UA); iTNC 530'da ek seçenek gerekmez | yok |
 
 Kaynaklar: [FOCAS](https://docs.machinemetrics.com/docs/machine-connectivity/focas-connectivity-guide) ·
 [Siemens lisansı](https://www.jc-electronics.com/6fc5800-0ap67-0yb0) ·
@@ -49,47 +61,67 @@ Kaynaklar: [FOCAS](https://docs.machinemetrics.com/docs/machine-connectivity/foc
 [Okuma](https://okuma.com/mtconnect) · [Mazak / MTConnect](https://docs.machinemetrics.com/docs/machine-connectivity/mtconnect-connectivity-guide) ·
 [Heidenhain](https://docs.machinemetrics.com/docs/machine-connectivity/heidenhain-connectivity-guide)
 
-## Köprünün uyacağı sözleşme
+Fanuc'ta Ethernet olup olmadığı kontrolün ekranından anlaşılır: SYSTEM › (devam tuşu) › EMBED / ETHERNET sayfası varsa vardır; IP adresi ve
+FOCAS2 TCP port (8193) orada yazar. FANUC'un FOCAS kütüphanesi gerekmez: köprü aynı bağlantıyı kendisi kurar ve yalnız yedi okuma işlevi kullanır
+(`FANUC_OKU`). Sinyal modülünde makine başına art arda üç giriş vardır: çalışıyor, alarm, parça.
 
-İki çağrı vardır. İkisi de `POST <supabase adresi>/rest/v1/rpc/<ad>`, başlıklar `apikey` ve `Authorization: Bearer` (herkese açık anon anahtar);
-köprünün kendi anahtarı gövdededir.
+## Köprünün kuralları
 
-**`cnc_ayar { p_anahtar }`** → `{ kopru, simdi, makineler: [{ id, ad, kontrol, yontem, ip, port }] }`. Açılışta ve 5 dakikada bir okunur:
-IP, ERP'den değiştirilince köprüye dokunmak gerekmez. `port` boşsa yöntemin kendi portu.
+| durum | Ne zaman | Fanuc'ta | Sinyal modülünde |
+|---|---|---|---|
+| `alarm` | Alarm ya da acil stop | alarm ya da EMG | alarm lambası yanıyor / yanıp sönüyor |
+| `calisiyor` | Program otomatikte ilerliyor | MEM / DNC, START ya da MSTR | çalışma lambası / çevrim sinyali |
+| `ayar` | Elle, MDI, düzenleme | öteki kipler | — |
+| `bekliyor` | Otomatikte ama ilerlemiyor | MEM / DNC, STOP / HOLD / RESET | sinyal yok |
+| `kapali` | 30 saniye ulaşılamıyor | bağlantı yok | bağlantı yok |
+
+- **Parça:** sayaç (6711 parametresi, okunamıyorsa #3901) arttıkça sayılır. Bir saniyede olamayacak kadar büyük sıçrama ve sıfırlama üretim sayılmaz:
+  sayaç elle değiştirilmiştir. Sayacı kullanılmayan makinede her program sonu bir parça sayılır (üçüncü çevrimde
+  anlaşılır, ilk ikisi de eklenir) ve ekranda sayaç yazmaz.
+- **Kısa bekleme:** parça sayılan çalışmadan sonra 1 dakikaya kadar bekleme (parça bağlama) çalışmayı bölmez. Süresi aralığın `bekleme`sinde
+  birikir, günün toplamında "Duruyor"a yazılır.
+- **Çevrim süresi:** iki parça arasında makinenin çalıştığı süre; parça bağlama girmez.
+- **Program:** ana programın O numarası (alt program çalışırken de).
+- **Gece yarısı** (İstanbul) süren aralık bölünür, sayım yeni günde sıfırdan başlar. Tam 00:00'da biten parça önceki güne yazılmaz, yeni güne geçer.
+- **Köprü 1 dakikadan uzun durduysa** arası "kayıt yok" kalır; o sürede sayaç ilerlediyse aynı gün içinde sayılır.
+- **Tek köprü:** program ikinci bir bilgisayara da kurulursa, ilkinin son sinyalinden 2 dakika geçene kadar beklemede kalır.
+- Kontrolün pili ya da fanı uyarı verirse durum alarm sayılmaz, köprünün mesajı olarak görünür.
+- Makine başına tek bağlantı açılır, saniyede bir okunur: Fanuc'ta gömülü Ethernet kontrolün kendi işlemcisini kullanır, aynı anda en çok
+  5 bağlantı kabul eder.
+
+"Kapalı" ile "ağ kablosu çıktı" ayırt edilemez. Durum tablosu pilot makinede ekrana bakarak doğrulanacak.
+
+## Köprü ile OzERP arasındaki sözleşme
+
+İki çağrı vardır. İkisi de `POST <supabase adresi>/rest/v1/rpc/<ad>`, başlıklar `apikey` ve aynı değerle `Authorization: Bearer` (herkese açık
+anahtar); köprünün kendi anahtarı gövdededir. `p_kurulum` / `kurulum` her kurulumun rastgele kimliğidir (tek köprü kuralı için).
+
+**`cnc_ayar { p_anahtar, p_kurulum }`** → `{ kopru, simdi, makineler: [{ id, ad, kontrol, yontem, ip, port, giris }] }`. Açılışta ve 5 dakikada bir
+okunur: IP, ERP'den değiştirilince köprüye dokunmak gerekmez. `port` boşsa yöntemin kendi portu; `giris` sinyal modülündeki ilk giriştir.
 
 **`cnc_yaz { p_anahtar, p_paket }`** → `{ simdi, atlanan }`
 
 ```json
 {
   "surum": "1.0",
+  "kurulum": "<kurulum kimliği>",
   "hata": "",
-  "canli": [{ "makine": "<id>", "durum": "calisiyor", "bas": "2026-12-22T06:18:00Z", "program": "O1001", "sayac": 128, "hedef": 300, "adet": 23, "cevrim": 88.2, "alarm": "" }],
-  "olay": [{ "id": "<id>-<başlangıç>", "makine": "<id>", "durum": "bekliyor", "bas": "2026-12-22T06:06:00Z", "bit": "2026-12-22T06:18:00Z", "program": "", "alarm": "", "adet": 0 }]
+  "canli": [{ "makine": "<id>", "an": "2026-12-22T06:41:12Z", "durum": "calisiyor", "bas": "2026-12-22T06:18:00Z", "program": "O1001",
+              "sayac": 128, "hedef": 300, "adet": 23, "bekleme": 210, "cevrim": 88.2, "alarm": "", "onceki": null }],
+  "olay": [{ "id": "<id>-<başlangıç>", "makine": "<id>", "durum": "bekliyor", "bas": "2026-12-22T06:06:00Z", "bit": "2026-12-22T06:18:00Z",
+             "program": "", "alarm": "", "adet": 0, "bekleme": 0 }]
 }
 ```
 
-- `canli` yalnız değişen makineler için gönderilir: durum, program, sayaç, çevrim ya da alarm değişince.
+- `canli` yalnız değişen makineler için gönderilir. `an` okunduğu andır: daha eski bir satır yenisinin üstüne yazılmaz.
 - `olay` yalnız **biten** aralık için ve onu bitiren yeni durumla **aynı pakette** gönderilir.
-- `canli.bas` durumun gerçek başlangıcıdır. `canli.adet` o durumda, gece yarısından beri sayılan parçadır.
-- **Gece yarısı** (İstanbul): süren aralık 00:00'da `olay` olarak kapatılır, `canli.adet` sıfırlanır, `canli.bas` değişmez.
-- Değişiklik yoksa 30 saniyede bir boş paket (`{ "surum": "1.0" }`) gönderilir. 90 saniye sinyal gelmezse ekran "Veri gelmiyor" yazar.
-- Gönderilemeyen paketler diskte sırayla bekler. Aynı paketi yeniden göndermek zararsızdır (`olay.id` tekildir). 400 dönen paket kaydedilip atlanır.
+- `canli.bas` durumun gerçek başlangıcıdır. `canli.adet` ve `canli.bekleme` o durumda, gece yarısından beridir. `bekleme` saniyedir.
+- `canli.onceki` `{ bas, program, adet, bekleme }`: makine parça bağlamak için durdu, biten çalışma henüz aralık olarak yazılmadı (kısa bekleme kuralı).
+- Değişiklik yoksa 30 saniyede bir boş paket gönderilir. 90 saniye sinyal gelmezse ekran "Veri gelmiyor" yazar.
+- Gönderilemeyen paketler diskte sırayla bekler. Aynı paketi yeniden göndermek zararsızdır (`olay.id` tekildir).
+  400 dönen paket `atlanan.jsonl`'a yazılıp atlanır. 409: köprü başka bir bilgisayarda çalışıyor.
 - Köprü saatini `simdi` ile düzeltir; 2 dakikadan ileri tarihli kayıt alınmaz.
-- Köprünün kendi sorunu (ör. "CNC-3 ağda yok") `hata` alanına yazılır, ekranda görünür.
-- Makine saniyede birden sık okunmaz ve makine başına tek bağlantı açılır: Fanuc'ta gömülü Ethernet kontrolün kendi işlemcisini kullanır,
-  aynı anda en çok 5 bağlantı kabul eder.
-- Fanuc'u okuyan FOCAS kütüphanesi FANUC'a aittir: bu depoya konmaz (depo herkese açık), yalnız köprü bilgisayarına kurulur.
-
-| durum | Ne zaman | Fanuc'ta (pilot makinede doğrulanacak) |
-|---|---|---|
-| `alarm` | Alarm ya da acil stop | `cnc_statinfo` alarm / emergency |
-| `calisiyor` | Program otomatikte ilerliyor | MEM, run = START / MSTR |
-| `ayar` | Elle, MDI, düzenleme | MDI, JOG, HANDLE, EDIT |
-| `bekliyor` | Otomatikte ama ilerlemiyor | MEM, run = STOP / HOLD / RESET |
-| `kapali` | Makineye 30 saniye ulaşılamıyor | bağlantı yok |
-
-Öncelik yukarıdan aşağıyadır. "Kapalı" ile "ağ kablosu çıktı" ayırt edilemez. Parça sayacı 6711 parametresidir;
-hedef adet (6713) ve çevrim süresi (6757 / 6758) pilot makinede doğrulanacak.
+- Köprünün kendi sorunu (ör. "192.168.1.103 yanıt yok") `hata` alanına yazılır, ekranda görünür.
 
 ## Ekrandaki kurallar
 
@@ -105,4 +137,6 @@ hedef adet (6713) ve çevrim süresi (6757 / 6758) pilot makinede doğrulanacak.
 
 - Makine geçmişi (`cnc_olay`) OzERP'nin yedeğine girmez. Duruş nedenleri ve üretim kayıtları girer.
 - `cnc_olay` kendiliğinden silinmez. Kaba tahmin: makine başına günde 150 aralıkla 6 makine yılda 50–100 MB.
-- Sinyal modülüyle bağlanan makinede yalnız çalışıyor / duruyor ve adet vardır.
+- Sinyal modülüyle bağlanan makinede yalnız çalışıyor / duruyor / alarm ve adet vardır.
+- Köprü kendini güncellemez: yeni sürüm indirilip menüden yeniden kurulur (anahtar ve bekleyen veri korunur).
+- Test: `node test/kopru.js` taklit kontrol, taklit modül ve taklit OzERP ile çalışır; `--kur` ayrıca bilgisayara kurup kaldırır (yalnız GitHub'da).
