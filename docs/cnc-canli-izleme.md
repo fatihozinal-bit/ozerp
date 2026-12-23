@@ -25,7 +25,7 @@ CNC → atölye ağı → köprü bilgisayarı → Supabase (`cnc_*` tabloları)
 
 ## Kurulum sırası
 
-1. Makineler ağ kablosuyla atölye dağıtıcısına bağlanır, her birine sabit IP verilir (Fanuc'ta girilecek değerler aşağıda).
+1. Makineler ağ kablosuyla dağıtıcıya (switch) bağlanır, her birine sabit IP verilir (Fanuc'ta girilecek değerler ve önerilen ağ düzeni aşağıda).
 2. Köprü bilgisayarına (Windows ya da Mac) [Node.js](https://nodejs.org) LTS kurulur. OzERP › CNC Canlı İzleme › Bağlantılar'dan
    **Köprü programını indir** ile gelen zip açılır, `BENIOKU.txt`'deki gibi çalıştırılır.
 3. Menüden **Makineleri bul**, sonra **Bir makineyi dene** (ağ girişi olmayan makinede **Sinyal modülü dene**). Yazılan durum, program ve sayaç
@@ -48,7 +48,7 @@ Windows'ta uyku modu kapatılmalıdır.
 
 | Kontrol | Yol | Gereken | Köprü |
 |---|---|---|---|
-| Fanuc (Doosan / DN tornaların çoğu) | FOCAS2, TCP 8193 | Ethernet ve FOCAS açık. 0i-D/F, 16i/18i-B, 30i/31i/32i/35i'de standart; 0i Mate, 0i-C ve 21i-B'de bakılmalı | okur |
+| Fanuc (Doosan / DN tornaların çoğu) | FOCAS2, TCP 8193 | Ethernet ve FOCAS açık. 0i-D/F, 16i/18i-B, 30i/31i/32i/35i'de standart; 0i Mate-D'de ana karta bağlı (aşağıda); 0i-C ve 21i-B'de bakılmalı | okur |
 | Ağ girişi olmayan makine | Dijital giriş modülü (Modbus TCP) | Lamba ya da çevrim sinyali. Program ve alarm metni gelmez | okur |
 | Siemens 828D / 840D sl | OPC UA, TCP 4840 | OPC UA lisansı (6FC5800-0AP67-0YB0) | yok |
 | Haas NGC | MTConnect, TCP 8082 | Ağ kablosu | yok |
@@ -61,27 +61,47 @@ Kaynaklar: [FOCAS](https://docs.machinemetrics.com/docs/machine-connectivity/foc
 [Okuma](https://okuma.com/mtconnect) · [Mazak / MTConnect](https://docs.machinemetrics.com/docs/machine-connectivity/mtconnect-connectivity-guide) ·
 [Heidenhain](https://docs.machinemetrics.com/docs/machine-connectivity/heidenhain-connectivity-guide)
 
-**Fanuc'ta ağ girişi var mı?** SYSTEM tuşu, sonra sağdaki devam tuşuyla ağ sayfasına gidilir. Ekranın altındaki tuşlara bakılır:
+FANUC'un FOCAS kütüphanesi gerekmez: köprü aynı bağlantıyı kendisi kurar ve yalnız yedi okuma işlevi kullanır (`FANUC_OKU`).
 
-- **EMBED varsa** kontrolde ağ girişi vardır, köprü buraya bağlanır. Sayfadaki AVAILABLE DEVICE yalnız o an seçili aygıtı gösterir. Orada PCMCIA
-  yazıyorsa giriş seçili değildir: EMBED › (OPRT) › EMB/PCM (bazı kontrollerde PCMCIA/EMBDD) › EXEC ile çevrilir, kontrol kapatılıp açılır.
-- **Yalnız PCMCIA varsa** ağ girişi yoktur (eski 0i Mate'lerde böyle olabilir). PCMCIA, ekranın yanındaki yuvaya geçici takılan ağ kartıdır; MAC adresi
-  boşsa kart takılı değildir. Bu makineler sinyal modülüyle bağlanır.
+### Fanuc'ta ağ girişi var mı?
+
+0i-F, 0i-D ve 30i serilerinde vardır. **0i Mate-D'de (0i Mate-TD / MD) ana karta bağlıdır.** SYSTEM tuşu, sonra ekranın altındaki SYSTEM ile açılan
+SYSTEM CONFIG/HARD sayfasında MAIN BOARD satırının ilk numarasına bakılır:
+
+| MAIN BOARD | Kart | Ağ soketi (CD38A) |
+|---|---|---|
+| 0043C | 0i Mate, A5U: 2011 ortasından sonraki, USB'li (kart yuvasının altında küçük bir kapak daha vardır) | Beklenir: kılavuz soketin takılı olmadığı kartlar arasında saymaz |
+| 0042C | 0i Mate, A5: USB'siz | Takılı değil, sinyal modülüyle bağlanır |
+
+Soket kontrolün arkasında, arkadan bakınca sol alttadır. Ekranda EMBED tuşunun çıkması tek başına yetmez, tuş yazılımdan gelir.
+
+Ağ sayfası: SYSTEM tuşu › sağdaki devam tuşu › EMBED › COMMON. AVAILABLE DEVICE yalnız o an seçili aygıtı gösterir. PCMCIA yazıyorsa (OPRT) › EMB/PCM ›
+EXECUTE ile çevrilir. PCMCIA, kart yuvasına takılan ağ kartıdır; Fanuc bunu yalnız geçici bağlantı için verir, köprü için kullanılmaz.
 
 **EMBED sayfasına girilecekler** (önce eski değerlerin fotoğrafı çekilir, sonunda kontrol kapatılıp açılır):
 
 | Sayfa | Alan | Değer |
 |---|---|---|
-| COMMON | IP ADDRESS | Her makineye ayrı, ör. 192.168.1.101. Modemin adresi (çoğunlukla 192.168.1.1) ve modemin dağıttığı aralık kullanılmaz |
+| COMMON | IP ADDRESS | Her makineye ayrı, ör. 192.168.50.101 (aşağıdaki ağ düzenine göre) |
 | COMMON | SUBNET MASK | 255.255.255.0 |
+| COMMON | ROUTER IP ADDRESS | boş |
 | FOCAS2 | PORT NUMBER (TCP) | 8193 |
 | FOCAS2 | PORT NUMBER (UDP), TIME INTERVAL | 0 |
 
-Kaynaklar: [Fanuc 0i-D kılavuzu](https://www.cnc1.com/hubfs/fanuc-library/Fanuc_0iD_Ethernet_Settings.pdf) ·
-[aygıt seçimi](https://support.machinemetrics.com/hc/en-us/articles/360020895854-How-to-Collect-Data-using-FANUC-FOCAS-Machine-Data-Collection-) ·
-[yalnız PCMCIA görünmesi](https://kb.alleantia.com/how-to-check-for-fanuc-focas-)
+Kaynak: [Fanuc 0i-D / 0i Mate-D bakım kılavuzu B-64305EN/03](https://www.drivesul.com.br/template/imagens/manuais/manuais-fanuc/fanuc-series-0i-model-d/B-64305EN03%20-Series%200i-Model%20D%20-Maintenance%20Manual.pdf), bölüm 7 ve sondaki 03-04 eki (sayfa 2–6).
 
-FANUC'un FOCAS kütüphanesi gerekmez: köprü aynı bağlantıyı kendisi kurar ve yalnız yedi okuma işlevi kullanır (`FANUC_OKU`).
+### Önerilen ağ düzeni
+
+Fanuc, CNC'lerin genel ağdan ayrılmasını ister: aynı ağdaki başka cihazlar kontrolü yavaşlatabilir, yanlış girilen bir IP bütün ağı bozabilir. En kolayı:
+makineler ve köprü bilgisayarının **kablolu** girişi ayrı, küçük bir dağıtıcıya (switch) bağlanır; bilgisayar internete **kablosuz** ağdan çıkar.
+
+| | IP | Maske | Ağ geçidi |
+|---|---|---|---|
+| Köprü bilgisayarı, kablolu giriş | 192.168.50.10 | 255.255.255.0 | boş |
+| Makineler, sinyal modülü | 192.168.50.101, .102, .103 … | 255.255.255.0 | boş |
+
+Bilgisayarın kablosuz ağı da 192.168.50 ile başlıyorsa başka bir sayı seçilir (ör. 192.168.60). Hepsi tek ağda olacaksa makinelere modemin dağıttığı
+aralığın dışından adres verilir; modemin kendi adresi (çoğunlukla 192.168.1.1) verilmez.
 
 ### Sinyal modülü bağlantısı (elektrikçi için)
 
