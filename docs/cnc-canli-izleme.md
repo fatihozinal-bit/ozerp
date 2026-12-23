@@ -70,10 +70,12 @@ SYSTEM CONFIG/HARD sayfasında MAIN BOARD satırının ilk numarasına bakılır
 
 | MAIN BOARD | Kart | Ağ soketi (CD38A) |
 |---|---|---|
-| 0043C | 0i Mate, A5U: 2011 ortasından sonraki, USB'li (kart yuvasının altında küçük bir kapak daha vardır) | Beklenir: kılavuz soketin takılı olmadığı kartlar arasında saymaz |
+| 0043C | 0i Mate, A5U: 2011 ortasından sonraki, USB'li (kart yuvasının altında küçük bir kapak daha vardır) | Beklenir: kılavuz soketin yalnız A5'te takılı olmadığını yazar |
 | 0042C | 0i Mate, A5: USB'siz | Takılı değil, sinyal modülüyle bağlanır |
 
-Soket kontrolün arkasında, arkadan bakınca sol alttadır. Ekranda EMBED tuşunun çıkması tek başına yetmez, tuş yazılımdan gelir.
+Soket ekranın arkasında, kontrolün kendisindedir (arkadan bakınca sol altta); elektrik panosunda değildir. Panodaki Fanuc kartlarında görülen küçük
+soketler (JD1A / JD1B) I/O Link'tir, ağ kablosu takılmaz. Ekranda EMBED tuşunun çıkması tek başına yetmez, tuş yazılımdan gelir.
+EMBED › COMMON sayfasında MAC ADDRESS doluysa soket vardır; boşsa karar verilmez (PCMCIA seçiliyken boş kalabilir), kontrolün arkasına bakılır.
 
 Ağ sayfası: SYSTEM tuşu › sağdaki devam tuşu › EMBED › COMMON. AVAILABLE DEVICE yalnız o an seçili aygıtı gösterir. PCMCIA yazıyorsa (OPRT) › EMB/PCM ›
 EXECUTE ile çevrilir. PCMCIA, kart yuvasına takılan ağ kartıdır; Fanuc bunu yalnız geçici bağlantı için verir, köprü için kullanılmaz.
@@ -102,6 +104,20 @@ makineler ve köprü bilgisayarının **kablolu** girişi ayrı, küçük bir da
 
 Bilgisayarın kablosuz ağı da 192.168.50 ile başlıyorsa başka bir sayı seçilir (ör. 192.168.60). Hepsi tek ağda olacaksa makinelere modemin dağıttığı
 aralığın dışından adres verilir; modemin kendi adresi (çoğunlukla 192.168.1.1) verilmez.
+
+### Ağ kablosu (elektrikçi için)
+
+1. Makinenin ana şalteri kapatılır, enerjinin kesildiğine bakılır. Elektrik panosuna girmek gerekmez; servo sürücüde enerji kesildikten sonra da bir süre
+   yüksek gerilim kalır.
+2. Ekranın arkasındaki kapak açılır, kablo yalnız CD38A'ya takılır. Sağ alttaki pile ve öteki kablolara dokunulmaz: pil çıkarsa program, ofset ve parametreler silinebilir.
+3. Kablo zırhlı (STP) ve düzdür, Cat5e ya da üstü, dağıtıcıya kadar en çok 100 m. Panel hareketliyse o bölümde hareketli kullanıma uygun kablo seçilir
+   (en çok 50 m).
+4. Motor ve güç kablolarından ayrı yoldan geçirilir.
+5. Kontrolün yanında kelepçeyle sabitlenir. Kelepçe hem soketin çekilmesini önler hem kablonun zırhını topraklar.
+6. Dağıtıcı (switch) toz ve yağ buharı almayan, kapalı bir yere konur.
+7. Makine açılınca EMBED › COM STS sayfasında BAUDRATE'e bakılır: hız yazıyorsa kablo tamamdır, `--------` yazıyorsa dağıtıcıya bağlı değildir.
+
+Kaynak: [Fanuc 0i-D / 0i Mate-D bağlantı kılavuzu B-64303EN/03](https://www.drivesul.com.br/template/imagens/manuais/manuais-fanuc/fanuc-series-0i-model-d/B-64303EN03%20-%20Series%200i%20_%200i%20Mate%20Model%20D%20-%20Connection%20Manual%28Hardware%29.pdf), bölüm 5.4 ve 9.4; bakım kılavuzu, bölüm 2.8 ve 7.6.
 
 ### Sinyal modülü bağlantısı (elektrikçi için)
 
