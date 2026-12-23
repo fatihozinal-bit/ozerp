@@ -1,4 +1,4 @@
-# CNC canlı izleme (r465)
+# CNC canlı izleme (r468)
 
 Hareketler › Üretim › **CNC Canlı İzleme** sayfası: hangi makine çalışıyor, hangisi ne kadardır duruyor, kaç parça saydı, alarmı ne.
 
@@ -6,7 +6,7 @@ Hareketler › Üretim › **CNC Canlı İzleme** sayfası: hangi makine çalı�
 
 | Parça | Durum |
 |---|---|
-| Ekran (`index.html`, modül `m26_cnc.js`) | Hazır. Bağlı makine yokken örnek veriyle gösterilebilir |
+| Ekran (`index.html`, modül `m27_cnc.js`) | Hazır. Bağlı makine yokken örnek veriyle gösterilebilir |
 | Veri tabloları (`supabase/cnc.sql`) | Hazır, yerel PostgreSQL 16'da denendi. Canlı Supabase'de **henüz çalıştırılmadı** |
 | Köprü programı (`kopru/ozerp-kopru.js`) | Hazır: Fanuc'u ve sinyal modülünü okur. Taklit kontrolle denendi, **gerçek makinede henüz denenmedi** |
 

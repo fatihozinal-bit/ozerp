@@ -1,4 +1,4 @@
-// CNC Canlı İzleme denemesi (r465): gerçek makine ve gerçek Supabase olmadan. Sayfaya sahte bir Supabase istemcisi konur (tablolar bellekte),
+// CNC Canlı İzleme denemesi (r468): gerçek makine ve gerçek Supabase olmadan. Sayfaya sahte bir Supabase istemcisi konur (tablolar bellekte),
 // köprünün yazacağı satırlar verilir; ekranın okuduğu, hesapladığı ve Duruş Kayıtları'na yazdığı denenir. Tabloların kendisi: supabase/cnc.sql
 'use strict';
 const fs = require('fs'), path = require('path');

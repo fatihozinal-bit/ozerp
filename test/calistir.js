@@ -12,6 +12,7 @@ const { chromium } = require('playwright');
 const { baslat } = require('./sunucu');
 const { ornekVeri } = require('./ornek-veri');
 const OLCUMLER = require('./olcumler');
+const cam = require('./cam');
 const { cncDene } = require('./cnc');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
@@ -39,6 +40,8 @@ async function programiAc(tarayici, port, hatalar){
   const ctx = await tarayici.newContext({ viewport: { width: 1400, height: 1000 }, timezoneId: 'Europe/Istanbul', locale: 'tr-TR', serviceWorkers: 'block' });
   // dış kaynaklar (yazı tipi, kütüphaneler) yüklenmez: test ağsız ve her yerde aynı çalışsın
   await ctx.route(u => u.hostname !== '127.0.0.1', r => r.fulfill({ status: 200, body: '' }));
+  // PDF okuyucu (pdf.js) dışarıdan değil test/node_modules'ten gelir; sürümü index.html'deki CAM_PDFJS ile aynı olmalı
+  await ctx.route(/\/pdf\.js\/3\.11\.174\/pdf(\.worker)?\.min\.js$/, r => r.fulfill({ path: path.join(__dirname, 'node_modules/pdfjs-dist/build', r.request().url().split('/').pop()), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
   const p = await ctx.newPage();
   await p.clock.setFixedTime(new Date(SAAT));
   p.on('pageerror', e => hatalar.push('sayfa hatası: ' + e.message));
@@ -294,12 +297,19 @@ async function sagTikTara(p, sekmeler){
     console.log((l5.length ? '✗' : '✓') + ' kaynak sayfaları: ' + ky.yer + ' tıklanır rakamdan ' + ky.n + ' sayfa açıldı, ' + ky.tek + ' rakam sayfasıyla karşılaştırıldı' + (l5.length ? ', ' + l5.length + ' hata:\n  ' + l5.join('\n  ') : ', hepsi tutuyor; tıklama ve geri çalışıyor'));
     if (l5.length) sonuc = 1;
 
-    // 6) r465: CNC canlı izleme (sahte köprü verisiyle)
-    const l6 = (await cncDene(p)).concat(hatalar.splice(0));
+    // 6) r465: CNC programı (CAM) — çizim okuma, NC metni, benzetim
+    const cm = await cam(p);
+    const l6 = cm.l.concat(hatalar.splice(0));
     const kayit6 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit6.length) l6.push('ekrandaki hata kaydı: ' + kayit6.join(' | '));
-    console.log((l6.length ? '✗' : '✓') + ' CNC canlı izleme: köprü verisi, duruş nedeni, üretime aktarma, köprü susunca uyarı' + (l6.length ? ', ' + l6.length + ' hata:\n  ' + l6.join('\n  ') : ' tutuyor'));
+    console.log((l6.length ? '✗' : '✓') + ' CNC programı (CAM): ' + cm.n + ' denetim' + (l6.length ? ', ' + l6.length + ' hata:\n  ' + l6.join('\n  ') : ', hata yok'));
     if (l6.length) sonuc = 1;
+    // 7) r468: CNC canlı izleme (sahte köprü verisiyle)
+    const l7 = (await cncDene(p)).concat(hatalar.splice(0));
+    const kayit7 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit7.length) l7.push('ekrandaki hata kaydı: ' + kayit7.join(' | '));
+    console.log((l7.length ? '✗' : '✓') + ' CNC canlı izleme: köprü verisi, duruş nedeni, üretime aktarma, köprü susunca uyarı' + (l7.length ? ', ' + l7.length + ' hata:\n  ' + l7.join('\n  ') : ' tutuyor'));
+    if (l7.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

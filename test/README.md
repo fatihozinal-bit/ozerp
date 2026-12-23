@@ -1,7 +1,7 @@
 # OzERP otomatik testleri
 
 Program, gerçek veriye hiç dokunmadan örnek bir fason atölyenin 13 aylık kayıtlarıyla açılır. Saat 08.12.2026 10:00'da (İstanbul) sabittir.
-Test altı şeye bakar:
+Test yedi şeye bakar:
 
 1. **Hesaplar değişti mi?** `olcumler.js`'deki her ölçüm (Özet kartları, dönem şeridi ve çalışma günü, ay sonu tahmini, kasa, KDV, vergi borçları, gelir tablosu,
    açık alacaklar, stok, kredi…) program içinde hesaplanır ve `beklenen.json` ile karşılaştırılır.
@@ -14,7 +14,15 @@ Test altı şeye bakar:
 5. **Rakamın "nereden geldi, nasıl hesaplandı" sayfası tutuyor mu?** Her sekmede ve Özet kartlarının ayrıntılarında tıklanabilen rakamlar toplanır,
    her birinin kaynak sayfası (ve o sayfadan açılan alt sayfalar) açılır. Sayfa açılmazsa ya da ekrandaki rakam sayfanın formülünde yoksa
    (±1 ₺ farkla) test başarısız olur. Özet › Gider › Maaş › bir satır › Geri tıklamasının çalıştığına da bakılır.
-6. **CNC canlı izleme doğru mu?** (`cnc.js`) Gerçek makine yerine sahte köprü verisi verilir. Durumlar, günün toplamları, duruşların birleşmesi,
+6. **CNC programı (CAM) doğru mu?** Ölçüsü bilinen parçalar (`test/cam/*.step` ve bir DXF) yüklenir; okunan ölçüler, NC satırları ve benzetim
+   sonucu denetlenir. Sonra doğru program bilerek bozulur (ölçü, nokta, hızlı dalma, F, G40…); benzetim yakalamazsa test başarısız olur.
+   Resimden okuma da burada sınanır: servis yerine sabit bir yanıt verilir; ölçü tablosuna çevirme, tutmayan ölçülerin soru olarak çıkması ve
+   onay verilmeden programın indirilememesi denetlenir. Resmin ne kadar doğru okunduğu burada **ölçülmez** (gerçek servise bağlanılmaz).
+   CAD programından çıkmış PDF'ler ise gerçekten okunur (`test/cam/*.pdf`; ölçüleri bilinen, üç ayrı PDF üreticisinden çıkmış çizimler).
+   Okunan ölçüler, her satırın dayanağı (yazılı / hesap / ölçüldü), yazıyla çizimin tutmadığı yerlerin söylenmesi, taranmış ve yazısı çizgiye
+   çevrilmiş PDF'lerin geri çevrilmesi denetlenir. PDF okuyucu (pdf.js) `test/node_modules`'ten gelir; `test/package.json`'daki sürüm
+   `index.html`'deki `CAM_PDFJS` ile aynı olmalıdır.
+7. **CNC canlı izleme doğru mu?** (`cnc.js`) Gerçek makine yerine sahte köprü verisi verilir. Durumlar, günün toplamları, duruşların birleşmesi,
    nedenin Duruş Kayıtları'na bir kez yazılması, bitişin kendiliğinden yazılması ve üretim girişine aktarılan adet denenir.
    Köprü susunca hiçbir makine "çalışıyor" görünmemelidir. Örnek veri açıkken hiçbir kayıt yazılmamalıdır.
 
