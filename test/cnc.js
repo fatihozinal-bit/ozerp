@@ -63,8 +63,9 @@ async function cncDene(p){
   esit(await p.$$eval('.cnc-cz-yol', a => a.length), 3, 'çizelge satırları');
   // CNC Programı sayfasında ürünü seçilerek kaydedilen program: rotada karşılığı olmayan no bununla eşleşir, rotadaki eşleşme değişmez
   await h('kayitGuncelle("stok", "s2", { rota: [{ operasyon: "Operasyon 1", makineId: "m3", cevrimDk: 2 }] }), 0');
+  const cam0 = await h('state.cncProgramlari.length'); // CAM denemesi (cam.js) aynı sayfada kayıt bırakır
   await h('[{ programNo: 7777, makineId: "m3", stokId: "s2" }, { programNo: 1001, makineId: "m1", stokId: "s3" }].forEach(function(r){ kayitEkle("cncProgramlari", Object.assign({ ad: "Deneme", durum: "Onaylı" }, r)); }), 0');
-  await bekle('state.cncProgramlari.length === 2 && (cncCiz(), true)', 'CNC programı kaydı');
+  await bekle('state.cncProgramlari.length === ' + (cam0 + 2) + ' && (cncCiz(), true)', 'CNC programı kaydı');
   esit(await p.$$eval('#cncKartlar .cnc-is', a => a.map(e => e.textContent.trim())), ['Gövde A Operasyon 1 · O1001', await h('state.stok.find(function(x){ return x.id === "s2"; }).ad') + ' Operasyon 1 · O7777'], 'CNC Programı sayfasındaki ürünle eşleşme');
 
   // 3) Neden: süren duruşta bitiş boş; değiştirilince aynı kayıt; makine çalışınca bitiş kendiliğinden yazılır
