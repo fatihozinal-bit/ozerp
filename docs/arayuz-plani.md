@@ -1,0 +1,106 @@
+# OzERP arayüz geliştirme planı
+
+Tarih: 23.12.2026 · Başlangıç sürümü: r470 · Amaç: daha hızlı, daha temiz, daha şık
+
+## 1. Bugünkü durum (ölçüldü)
+
+Örnek veriyle (184 fatura, 999 üretim kaydı) ölçüldü. Telefon sütunu, işlemcisi 4 kat yavaşlatılmış benzetimdir.
+
+| Sayfa | Bilgisayar | Telefon | Sayfadaki öğe sayısı |
+|---|---|---|---|
+| Satış Faturaları | 0,4 sn | 2,3–3,1 sn | 22.117 |
+| Üretim Kayıtları | 0,3 sn | 2,3–3,5 sn | 18.431 |
+| Stok Hareketleri | 0,2 sn | 2,3 sn | 10.577 |
+| Defterler | 0,2 sn | 1–2 sn | 11.315 |
+| Programın açılışı (yerel sunucu, internet süresi hariç) | 0,7 sn | 3,6 sn | 5.336 |
+
+### Yavaşlığın nedenleri
+
+1. **Fatura listesi iki kez çiziliyor.** `tgUygula` tabloyu çizer, hemen ardından `filtreUygula` aynı tabloyu yeniden çizer.
+2. **Görünmeyen kartlar da üretiliyor.** Tablo görünümünde 184 faturanın kartı (16.361 öğe) gizli olarak yine çizilir.
+3. **Bütün satırlar birden basılıyor.** Üretim Kayıtları 999 satırı düğmeleriyle birlikte tek seferde çizer.
+4. **Sayı biçimlendirme pahalı.** `fmt` / `fmt2` her sayı için `toLocaleString` ayarını yeniden kurar.
+5. **Sürüm kontrolü programın tamamını indiriyor.** `yeniSurumBak`, açık her ekranda 10 dakikada bir 1,16 MB indirir (saatte yaklaşık 7 MB).
+6. **Açılışta veritabanının tamamı iniyor.** Cihazda kopya tutulmadığı için ekran her seferinde internetin hızını bekler.
+
+### Dağınık görünümün nedenleri
+
+1. **Tek bir tasarım ölçüsü yok.** 21 yazı boyutu, 17 köşe biçimi ve 42 gölge tanımı kullanılıyor.
+2. **Tanımsız renkler var.** `--line` hiç tanımlanmamış. Bu yüzden ör. Özet'teki dönem şeridinin ayırıcı çizgileri görünmüyor.
+3. **Liste sayfaları kalabalık.** Satış Faturaları'nda iki ayrı "Yeni fatura" düğmesi, iki araç satırı ve ayrı CSV / Excel düğmeleri var.
+4. **Tutarlar hizasız.** Aynı sütunda €2.049,1 ile €2.063,18 alt alta. Üstteki kur kutusu da nokta kullanıyor (55.3512).
+5. **Telefonda fatura tutarı görünmüyor.** Listeden önce beş satır araç var; tutar için tabloyu yana kaydırmak gerekiyor.
+
+## 2. Aşamalar
+
+Her aşama ayrı bir sürümdür. Bir aşama yayında sorunsuz çalışmadan sonraki yayınlanmaz.
+
+### Aşama 1: Hız (görünüm değişmez)
+
+- [ ] Tablo tek seferde çizilir; ölçü almak için sayfayı bekleten `tgAcikGenislik` düzeltilir.
+- [ ] Gizli kart yalnız satır açılınca üretilir. Sağ tık menüsü ve toplu silme kartın düğmelerini kullandığı için bu ikisi birlikte uyarlanır.
+- [ ] Listelerde önce 100 satır çizilir, kaydırdıkça devamı gelir. Arama, süzgeç, toplam ve Excel **her zaman bütün kayıtlarda** çalışır.
+- [ ] Sayı biçimlendirici bir kez kurulur.
+- [ ] Sürüm kontrolü küçük bir `surum.json` dosyasına bakar.
+- [ ] Kullanılmayan Space Grotesk yazı tipi indirilmez.
+
+Deneme kopyasında (telefon benzetimi, ikişer ölçüm) ilk kazanç:
+
+| Sayfa | Bugün | Deneme |
+|---|---|---|
+| Satış Faturaları | 2,3 sn | 1,2 sn |
+| Üretim Kayıtları | 2,3 sn | 0,5 sn |
+
+Denemede çift çizim, ölçü bekletmesi, 100 satır sınırı ve sayı biçimlendirme vardı. Gizli kartların kaldırılması yoktu; Satış Faturaları'nda ek kazanç oradan beklenir.
+
+**Bitti sayılması için:** telefon benzetiminde bu iki sayfa 1 saniyenin altında açılır, `test/beklenen.json` değişmez, bütün testler geçer.
+
+### Aşama 2: Görünüm (tek tasarım dili)
+
+- [ ] Ölçüler tek yerde: 6 yazı boyutu, 3 köşe, 2 gölge, tek boşluk ölçeği. Renkler yalnız değişkenden gelir; tanımsız olanlar tanımlanır.
+- [ ] Kart ve bloklarda gri başlık bandı ve kalın renkli kenar kalkar. Renk yalnız anlam taşıdığında kullanılır (zarar, gecikme, onay).
+- [ ] Her sayfada tek ana düğme mavi, diğerleri sade. Düğmelerdeki emojiler yerine tek tip çizgi simgeler gelir.
+- [ ] Tutarlar her zaman iki haneli ya da tam sayı, sütun içinde aynı. Kur kutusu virgüllü.
+
+**Bitti sayılması için:** hesaplar aynı kalır; 65 sayfanın masaüstü ve telefon ekran görüntüleri önce / sonra karşılaştırılır.
+
+### Aşama 3: Sade listeler ve telefon
+
+- [ ] Her liste sayfası aynı düzende: başlık ve sağında tek "+ Yeni", altında tek araç satırı, altında liste.
+- [ ] CSV ve Excel tek "İndir" menüsünde birleşir. Uzun kullanım ipucu ⓘ simgesine taşınır.
+- [ ] Telefonda satırlar iki satırlık özet olur: müşteri ve tutar üstte, belge no ve vade / gecikme altta.
+- [ ] Sıra: Satış Faturaları, Üretim Kayıtları, Sevkiyat, Stok Hareketleri, Alış Faturaları, Cari Hesap, sonra diğerleri.
+
+**Bitti sayılması için:** telefonda ilk ekranda en az 6 fatura tutarıyla görünür; hiçbir işlev kaybolmaz.
+
+### Aşama 4: Akıcı gezinme
+
+r462'de yazılıp geri alınan özellikler iki küçük parça halinde döner (kod `2f73343` sürümünde duruyor):
+
+- [ ] Önce: dönülen sayfanın kaldığı yerden açılması, sabit üst çubuk.
+- [ ] Sonra: açık sayfalar şeridi, klavye kısayolları.
+- [ ] Yeni: geniş ekranda liste solda, seçilen kayıt sağda. Faturalara art arda bakarken listeye dönmek gerekmez.
+
+### Aşama 5: Açılış hızı
+
+- [ ] Son veriler cihazda saklanır; program onlarla hemen açılır, güncel veri arkadan gelir. Güncelleme bitene kadar üstte "güncelleniyor" yazar.
+- [ ] Program dosyası için internet 1,5 saniye beklenir, gelmezse cihazdaki son sürüm açılır.
+
+**Önce karar gerekir:** bu aşamada şirket verisinin bir kopyası her cihazda durur. Çıkışta ve yetki değişince silinmesi tasarıma dahildir;
+ortak kullanılan cihazlarda (atölye tableti) kapalı tutulabilir.
+
+## 3. Yayın kuralları
+
+r462 (akıcı arayüz) ile r463 (sunucu tarafı yetki) birlikte yayınlandı, kullanıcılar giremedi ve ikisi birden geri alındı.
+Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
+
+1. Arayüz sürümünde veri biçimi, giriş ve yetki koduna dokunulmaz.
+2. Bir sürümde tek aşama (ya da parçası) yayınlanır.
+3. Yayından önce bütün testler geçer; ayrıca yönetici dışında bir rolle giriş denenir.
+4. Yayından sonra bir yönetici olmayan kullanıcının girebildiği doğrulanır. Giremiyorsa önceki sürüme hemen dönülür.
+5. Bu belgedeki süreler her aşamadan sonra yeniden ölçülür.
+
+## 4. Kapsam dışı
+
+- Programı React gibi bir altyapıyla baştan yazmak. Yavaşlığın nedeni altyapı değil, yukarıdaki noktalar.
+- Koyu tema. Aşama 2'de renkler tek yere toplanınca kolaylaşır, istenirse sonra eklenir.
