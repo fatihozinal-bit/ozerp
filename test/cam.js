@@ -23,6 +23,8 @@ module.exports = async function cam(p){
   const sonuc = () => H('({ hata: CAM.son.hata, uyari: CAM.son.uyari })');
   await p.evaluate(() => document.querySelector('.navbtn[data-tab="cam"]').click());
   await p.waitForSelector('#camDosya', { state: 'attached' });
+  // 1–9. adımlar genel takımlarla sınanır; taretteki takım listesi (r470) 10. adımda geri konur
+  await H('window.__taret = CAM_AYAR.takimlar, CAM_AYAR.takimlar = [], 0');
 
   // 1) STEP torna: uzayda eğik duran, kanallı ve kademeli delikli burç
   esit('yeni programın malzemesi 316Ti', await H('camBos("torna").malzeme'), 'Paslanmaz 316Ti / 1.4571'); await H('CAM.malzeme = "C45 / 1.0503", 0');
@@ -153,5 +155,43 @@ module.exports = async function cam(p){
   // freze: aynı ad, sıra ve süre listesi
   await H('CAM.kirli = false, 0'); await yukle(dosya('plaka.step')); esit('freze yazıları', await yazi(), ['1 Punta', '2 Delme Ø6,6', '3 Delme Ø8,5', '4 Delik frezeleme Ø11', '5 Delik frezeleme Ø30', '6 Kontur dış 100×60']);
   esit('freze süresi', await H('(function(){ var s = CAM.son.sim, g = s.gruplar[1], S = Number(/T2 M6[\\s\\S]*? S(\\d+) M3/.exec(CAM.nc)[1]); return [s.gruplar.length, s.gruplar.every(function(x){ return x.op && x.kes > 0; }), Math.abs(s.gruplar.reduce(function(a, x){ return a + x.top; }, 0) - s.sure) < 1e-9, Math.abs(g.kes - g.op.adet * (g.op.derin + 3) / Math.round(S * g.op.f)) < 1e-6]; })()'), [6, true, true, true]);
+
+  // 10) taretteki takımlar, U matkap, G dişi, çubuk çekme ve çubuk döngüsü (r470). G1/2" soket, Ø27 çubuk, 1 m'den 25 adet
+  await H('CAM_AYAR.takimlar = window.__taret, 0'); const pens = { pensAc: 'M69', pensKapa: 'M68' }; // M kodları örnek: gerçek kodu kullanıcı girer
+  const g12 = { ic: 'ic', g: '1/2', d: 20.955, p: 1.8143, z0: 0, z1: 36, kanal: false }, boru = { ham: 27, hamOto: false, alinPay: 0.5, disari: '60', cubukAdet: '25', dis: S('25/0 26/0.5 26/34'), ic: S('21/0 18.63/1.2 18.63/34'), disler: [g12], ayar: pens };
+  const uyr = async () => (await sonuc()).uyari.filter(x => !/Taretteki takım listesi/.test(x)), acik = () => H('CAM.son.ops.filter(function(o){ return o.ac; }).map(function(o){ return o.k + ":T" + o.t; }).join(" ")');
+  await elle(boru); esit('G1/2" soket benzetimi', [(await sonuc()).hata, await uyr()], [[], []]);
+  esit('soket taretteki takımlarla işlenir', await acik(), 'alin:T1 matkap:T3 icfinis:T5 disfinis:T1 icdis:T6 kesme:T7 cek:T8');
+  const cnc = await H('CAM.nc'), var_ = (ad, metin, parca) => { n++; if (!metin.includes(parca)) l.push(ad + ': NC metninde yok: ' + JSON.stringify(parca)); };
+  var_('ana program', cnc, 'M98 P6001\nM98 P00247001\nM30\n\nO6001(SOKET - PARCA)'); var_('U matkap gagalamadan iner', cnc, 'G97 S2250 M3\nG0 X0 Z5. M8\nG0 Z2.\nG1 Z-37. F0.08\nG0 Z5.');
+  var_('G1/2" diş', cnc, 'G76 P020055 Q50 R0.03\nG76 X20.955 Z-36. P1162 Q411 F1.8143'); var_('iç finiş dişin bittiği yeri geçer', cnc, 'X18.63 Z-1.2\nZ-36.5\n');
+  var_('çubuk çekme', cnc, 'T0808\nM5\nG4 X1.\nG0 X0 Z5.\nG0 Z-33.\nG98 G1 Z-51. F2000\nM69 (PENS AC)\nG4 X1.\nG1 Z-14.5 F2000\nM68 (PENS KAPA)\nG4 X1.\nG1 Z3.5 F2000\nG99\nG28 U0 W0\nM98 P6001\nM99');
+  // elle hesap: S2250, F0,08, 39 mm yol → 13 sn; çekme yolu 18 + 36,5 + 18 mm / 2000 mm/dk + 3 sn bekleme
+  esit('U matkap ve çekme süresi', await H('(function(){ var g = CAM.son.sim.gruplar, b = function(k){ return g.find(function(x){ return x.k === k; }); }; return [Math.round(b("matkap").kes * 600) / 10, Math.round(b("cek").bek * 600) / 10]; })()'), [13, 5.2]);
+  esit('çubuk hesabı', await H('(function(){ var c = CAM.son.p.cubuk; return [c.boy, c.birim, c.oto, c.sigar, c.artik]; })()'), [1000, 36.5, 26, 27, 87.5]);
+  const sure1 = await H('CAM.son.sim.sure'); await H('CAM.cubukAdet = "10", camHesapla(), 0'); esit('süre bir parçanın süresidir', Math.abs(await H('CAM.son.sim.sure') - sure1) < 1e-9, true); await H('CAM.cubukAdet = "25", camHesapla(), 0');
+  for (const [ad, m, re] of [['yanlış çekme boyu', cnc.replace('G1 Z-14.5 F2000', 'G1 Z-24.5 F2000'), /26\.5 mm çekiliyor, 36\.5/], ['mil dönerken pens', cnc.replace(/\nM5(?=\n)/g, ''), /dönerken pens/], ['çubuğa hızlı dalma', cnc.replace('G0 Z-33.', 'G0 Z-45.'), /çekici hızlı/], ['tutmadan pens açma', cnc.replace('G98 G1 Z-51.', 'G98 G1 Z-34.'), /tutmadan pens/],
+    ['pens kapanmıyor', cnc.replace('M68 (PENS KAPA)\n', ''), /pens açık kalıyor/], ['G99 unutuldu', cnc.replace('G99\nG28 U0 W0\nM98', 'G28 U0 W0\nM98').replace('G97 G99', 'G97'), /öncesinde G99 yok/], ['alt program yok', cnc.replace('\nO7001', '\nO7003'), /pens açılıp kapanmıyor/], ['çubuktan uzun döngü', cnc.replace('P00247001', 'P00307001'), /en çok 27 parça/]]){
+    n++; const h = await H('camTornaSim(' + JSON.stringify(m) + ', CAM.son.p).hata'); if (m === cnc || !h.some(x => re.test(x))) l.push('bozuk çubuk programı yakalanmadı (' + ad + '): ' + JSON.stringify(h));
+  }
+  const dene = async (ad, ek, hata) => { await elle(Object.assign({}, boru, ek)); n++; const h = (await sonuc()).hata; if (hata ? !h.some(x => hata.test(x)) : h.length) l.push(ad + ': ' + JSON.stringify(h)); return H('CAM.nc'); };
+  var_('pens kodu girilmeden durur', await dene('pens kodu yok', { ayar: null }, /pens açma M kodu girilmedi/), 'M0 (PENS AC KODU GIRILMEDI)');
+  await dene('sığmayan adet', { cubukAdet: '30' }, /30 adet çıkmaz.*en çok 27/); await dene('kısa bağlama', { disari: '45' }, /45 mm dışarıda.*En az 53 mm/); await dene('M99 ile çubuk çekme', { ayar: Object.assign({ bitis: 'M99' }, pens) }, /M30 olmalı/);
+  var_('L biçimi', await dene('L biçimi', { ayar: Object.assign({ tekrar: 'L' }, pens) }), 'M98 P7001 L24'); var_('B sistemi', await dene('B sistemi', { ayar: Object.assign({ sistem: 'B' }, pens) }), 'G94 G1 Z-51. F2000'); var_('numara çakışmaz', await dene('6000 sırası', { no: '6500' }), 'M98 P4500\nM98 P00245500\nM30');
+  await dene('G3/4" soket', { ham: 33, dis: S('31/0 32/0.5 32/34'), ic: S('26.5/0 24.12/1.2 24.12/34'), disler: [Object.assign({}, g12, { g: '3/4', d: 26.441 })] }); esit('G3/4" soket Ø23 U matkapla delinir', await H('CAM.son.ops.find(function(o){ return o.k === "matkap"; }).cap'), 23);
+  await dene('kalın çubuk', { ham: 30 }); esit('talaş çoksa dış kaba açılır', /diskaba:T1/.test(await acik()), true);
+  // ölçülen çevrim: karşılaştırma ve tek düğmeyle eşitleme; takım listesi makineye kaydedilir
+  await elle(Object.assign({}, boru, { olculen: '110', makineId: await H('state.makineler[0].id') })); const tik = s => p.evaluate(x => document.querySelector(x).click(), s);
+  esit('tezgâhla karşılaştırma', await p.evaluate(() => /tezgâhta 1 dk 50 sn: hesap .* kısa/.test(document.querySelector('#panel-cam').textContent)), true);
+  await tik('[data-camis="duzelt"]'); esit('hesap tezgâha eşitlenir', [Math.abs(await H('CAM.son.sim.sure * 60') - 110) < 0.6, await p.evaluate(() => /tezgâhta 1 dk 50 sn: aynı/.test(document.querySelector('#panel-cam').textContent))], [true, true]);
+  await p.evaluate(() => { const e = document.querySelector('[data-cam="takim.2.t"]'); e.value = '11'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }); await H('camYenile(true), 0');
+  esit('taretteki T numarası programa geçer', [/matkap:T11/.test(await acik()), /\nT1111\n/.test(await H('CAM.nc'))], [true, true]);
+  esit('liste kaydedilmeden uyarır', (await sonuc()).uyari.some(x => /Taretteki takım listesi/.test(x)), true); await tik('#camTaret [data-camis="ayarkaydet"]');
+  await p.waitForFunction(() => window.__ozerp.hesapla('camTaretKayitli()'), null, { timeout: 5000 }).catch(() => {}); await H('camYenile(true), 0');
+  esit('liste makineye kaydedilir', [await sonuc(), await H('state.makineler[0].camAyar.torna.takimlar[2].t'), await H('camAyarAl().pensAc')], [{ hata: [], uyari: [] }, 11, 'M69']);
+  // eski kayıt: hesap değişmiş olsa da kayıttaki metin korunur, sorulmadan değiştirilmez
+  await p.evaluate(() => document.querySelector('[data-camis="kaydet"]').click()); await p.waitForFunction(() => (window.__ozerp.state().cncProgramlari || []).some(r => r.ad === 'Soket'), null, { timeout: 5000 }).catch(() => {});
+  esit('eski kaydın metni korunur', await H('(function(){ var r = state.cncProgramlari.find(function(x){ return x.ad === "Soket"; }), a = r.nc; camAc(r.id); var ayni = [CAM.nc === a, !!CAM.elle, CAM.olculen, CAM.cubukAdet]; r.nc = a.replace("F0.08", "F0.05"); CAM.kirli = false; camAc(r.id); return ayni.concat([CAM.nc === r.nc, !!CAM.kayitMetni]); })()'), [true, false, '110', '25', true, true]);
+  await tik('[data-camis="olustur"]'); esit('yeniden oluşturunca yeni metin gelir', [await H('/F0\\.08/.test(CAM.nc)'), await H('!!CAM.kayitMetni')], [true, false]);
   return { l, n };
 };
