@@ -24,6 +24,10 @@ Test yedi şeye bakar:
    `index.html`'deki `CAM_PDFJS` ile aynı olmalıdır.
    Beş kanallı bir soket elle girilir (r469): iç ve dış kanalların hepsinin operasyona girdiği, resimde her operasyonun adının yazdığı ve yazıların
    üst üste binmediği, işlenemeyen yerlerin (alın kanalı, 0,8 mm kanal, arka taraf) listelendiği, süre tablosunun çevrime eşit çıktığı denetlenir.
+   Son adımda G1/2" soket taretteki takım listesiyle işlenir (r470): U matkap, 55° boru dişi, çubuk çekme, 1 m'den 25 adetlik döngü ve sürenin
+   bir parçaya ait olduğu denetlenir. Çekme satırları da bozulur (yanlış boy, dönen mil, açık kalan pens, unutulan G99, fazla tekrar). Ölçülen
+   çevrimle karşılaştırma, takım listesinin makineye kaydı ve eski kaydın metninin korunması da burada sınanır. Pens M kodları örnektir.
+   Önceki adımlar genel takımlarla çalışır; taret listesi o sırada boşaltılır.
    Kesme değerlerinin (Vc, f) sizin takımınıza uygunluğu burada **ölçülmez**; onlar başlangıç önerisidir.
 7. **CNC canlı izleme doğru mu?** (`cnc.js`) Gerçek makine yerine sahte köprü verisi verilir. Durumlar, günün toplamları, duruşların birleşmesi,
    nedenin Duruş Kayıtları'na bir kez yazılması, bitişin kendiliğinden yazılması ve üretim girişine aktarılan adet denenir.
