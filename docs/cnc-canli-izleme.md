@@ -28,8 +28,8 @@ CNC → atölye ağı → köprü bilgisayarı → Supabase (`cnc_*` tabloları)
 1. Makineler ağ kablosuyla atölye dağıtıcısına bağlanır, her birine sabit IP verilir.
 2. Köprü bilgisayarına (Windows ya da Mac) [Node.js](https://nodejs.org) LTS kurulur. OzERP › CNC Canlı İzleme › Bağlantılar'dan
    **Köprü programını indir** ile gelen zip açılır, `BENIOKU.txt`'deki gibi çalıştırılır.
-3. Menüden **Makineleri bul**, sonra **Bir makineyi dene**. Yazılan durum, program ve sayaç makinenin ekranıyla karşılaştırılır.
-   Bu adım OzERP'ye bir şey göndermez; tablolar kurulmadan da yapılabilir.
+3. Menüden **Makineleri bul**, sonra **Bir makineyi dene** (ağ girişi olmayan makinede **Sinyal modülü dene**). Yazılan durum, program ve sayaç
+   makinenin ekranıyla karşılaştırılır. Bu adım OzERP'ye bir şey göndermez; tablolar kurulmadan da yapılabilir.
 4. Bağlantılar'da her makinenin kontrol ünitesi, yöntemi ve IP adresi girilir.
 5. `supabase/cnc.sql` Supabase › SQL Editor'de bir kez çalıştırılır (geri almak: `supabase/cnc-geri-al.sql`, toplanmış geçmişi siler).
    Sonuçta köprü anahtarı bir kez görünür. Kaybolursa `select cnc_ozel.anahtar_uret('atolye');` yenisini üretir, eskisi geçersiz olur.
@@ -61,9 +61,29 @@ Kaynaklar: [FOCAS](https://docs.machinemetrics.com/docs/machine-connectivity/foc
 [Okuma](https://okuma.com/mtconnect) · [Mazak / MTConnect](https://docs.machinemetrics.com/docs/machine-connectivity/mtconnect-connectivity-guide) ·
 [Heidenhain](https://docs.machinemetrics.com/docs/machine-connectivity/heidenhain-connectivity-guide)
 
-Fanuc'ta Ethernet olup olmadığı kontrolün ekranından anlaşılır: SYSTEM › (devam tuşu) › EMBED / ETHERNET sayfası varsa vardır; IP adresi ve
-FOCAS2 TCP port (8193) orada yazar. FANUC'un FOCAS kütüphanesi gerekmez: köprü aynı bağlantıyı kendisi kurar ve yalnız yedi okuma işlevi kullanır
-(`FANUC_OKU`). Sinyal modülünde makine başına art arda üç giriş vardır: çalışıyor, alarm, parça.
+**Fanuc'ta ağ girişi var mı?** SYSTEM tuşu, sonra sağdaki devam tuşuyla ağ sayfasına gidilir. İki ayrı ekran tuşu olabilir:
+
+- **EMBED:** kontrolde ağ girişi vardır. IP adresi ve FOCAS2 TCP port (8193) bu sayfadadır; köprü buraya bağlanır.
+- **Yalnız PCMCIA:** ağ girişi yoktur (eski 0i Mate'lerde böyle olabilir). PCMCIA, ekranın yanındaki kart yuvasına takılan ağ kartıdır; MAC adresi boşsa kart
+  takılı değildir, 192.168.1.1 de fabrika değeridir. [Fanuc kılavuzu](https://www.cnc1.com/hubfs/fanuc-library/Fanuc_0iD_Ethernet_Settings.pdf)
+  sürekli çalışan programlar için EMBED girişini ister. Bu makineler sinyal modülüyle bağlanır.
+
+FANUC'un FOCAS kütüphanesi gerekmez: köprü aynı bağlantıyı kendisi kurar ve yalnız yedi okuma işlevi kullanır (`FANUC_OKU`).
+
+### Sinyal modülü bağlantısı (elektrikçi için)
+
+Makinenin enerjisi kesikken yapılır, emniyet devrelerine dokunulmaz.
+
+1. Modül: Modbus TCP, 24 V DC dijital giriş, girişleri işlev 02 (read discrete inputs) ile veren; ör.
+   [Moxa ioLogik E1210](https://www.moxa.com/getmedia/68772fd1-d7e9-451b-8cb7-18560ee302ab/moxa-iologik-e1200-series-manual-v16.1.pdf)
+   (16 giriş). Makine başına üç giriş yeter, bir modül birkaç makineye bakabilir. Atölye ağında sabit IP verilir.
+2. Her makinenin üç sinyali art arda girişlere bağlanır:
+   1. **Çalışıyor:** ikaz lambasının yeşili (çevrim sürerken yanan sinyal).
+   2. **Alarm:** ikaz lambasının kırmızısı.
+   3. **Parça:** her parçada bir kez, en az 0,2 saniye gelen sinyal (parça yakalayıcı, iş sonu lambası ya da boş bir M kodunun rölesi).
+3. Üçüncü giriş boş kalırsa her çevrimin sonu bir parça sayılır. Çubuk sürücüyle aralıksız çalışan makinede yeşil lamba sönmez, orada üçüncü giriş şarttır.
+4. Köprü menüsünden **Sinyal modülü dene**: lamba yanınca ekranda AÇIK yazmalıdır.
+5. OzERP › Bağlantılar'da yöntem "Sinyal modülü", modülün IP'si ve makinenin ilk girişi yazılır (birinci makine 1, ikinci 4, üçüncü 7…).
 
 ## Köprünün kuralları
 
@@ -129,7 +149,8 @@ okunur: IP, ERP'den değiştirilince köprüye dokunmak gerekmez. `port` boşsa 
 - Mesai dışı: gece yarısına değen, 3 saatten uzun ve alarmsız duruş (makine gece açık bırakılmış). Neden istenmez, çalışma oranına katılmaz.
 - Çalışma oranı = çalıştığı süre ÷ (açık olduğu süre − mesai dışı).
 - Operatör ekranından ya da elle girilmiş duruş kaydı aynı duruşu kapsıyorsa neden yeniden sorulmaz.
-- Program → ürün: Ürün Ağacı & Rota'daki **CNC program no** ve satırın makinesi. Eşleşme belirsizse ürün yazılmaz.
+- Program → ürün: Ürün Ağacı & Rota'daki **CNC program no** ve satırın makinesi; orada yoksa **CNC Programı (CAM)** sayfasında ürünü seçilerek
+  kaydedilmiş aynı numaralı program. Eşleşme belirsizse ürün yazılmaz.
 - Sayfa Operatör, Planlama ve Kalite rollerinde açıktır; Bağlantılar bölümünü yalnız Yönetici görür. Rol yetkileri elle değiştirilmişse
   sayfa Kullanıcılar › Rol yetkileri'nden açılır.
 

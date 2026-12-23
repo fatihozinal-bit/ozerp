@@ -36631,7 +36631,7 @@ var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malze
     p = String(p || '').replace(/\(.*$/, '').trim().toUpperCase().replace(/\.[A-Z]{1,4}$/, '');
     var m = /^O?0*(\d+)$/.exec(p); return m ? m[1] : p;
   }
-  // Ürün Ağacı & Rota'daki "CNC program no" (satırda birden çok no olabilir: O1001 / O1002) → program no: [{ urunId, ad, op, cevrimSn, makineId }]
+  // Ürün Ağacı & Rota'daki "CNC program no" (satırda birden çok no olabilir: O1001 / O1002) ve CNC Programı sayfasında ürünü seçilerek kaydedilenler (cam) → program no: [{ urunId, ad, op, cevrimSn, makineId, cam }]
   function cncProgramlar(){
     var o = {};
     state.stok.forEach(function(s){ (s.rota || []).forEach(function(r){
@@ -36639,18 +36639,26 @@ var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malze
         var no = cncProgramNo(x); if (no) (o[no] = o[no] || []).push({ urunId: s.id, ad: s.ad, op: r.operasyon || '', cevrimSn: (Number(r.cevrimDk) || 0) * 60, makineId: r.makineId || '' });
       });
     }); });
+    (state.cncProgramlari || []).forEach(function(r){
+      var no = cncProgramNo(r.programNo), s = r.stokId && state.stok.find(function(x){ return x.id === r.stokId; });
+      if (!no || !s) return; var satir = (s.rota || []).filter(function(x){ return r.makineId && x.makineId === r.makineId; }); // ürünün bu makinede tek operasyonu varsa odur
+      (o[no] = o[no] || []).push({ urunId: s.id, ad: s.ad, op: satir.length === 1 ? satir[0].operasyon || '' : '', cevrimSn: (Number(r.sureDk) || 0) * 60, makineId: r.makineId || '', cam: true });
+    });
     return o;
   }
   // Çalışan program → ürün + operasyon. Rota satırının makinesi bu makineyse o alınır; makinesi boş satır ikinci sıradadır.
-  // Aynı no birden çok üründeyse iş emri açık olan seçilir; yine belirsizse eşleşme yok (yanlış ürün göstermektense program no yazılır).
+  // Aynı no birden çok üründeyse iş emri açık olan seçilir; yine belirsizse eşleşme yok (yanlış ürün göstermektense program no yazılır). Önce rotaya, sonra CNC Programı sayfasına bakılır.
   function cncIs(v, makineId, program){
     if (CNC.ornek) return cncOrnekIs(makineId);
     v.programlar = v.programlar || cncProgramlar();
-    var l = v.programlar[cncProgramNo(program)] || [], u = l.filter(function(x){ return x.makineId === makineId; });
-    var tek = function(){ return u.length && u.every(function(x){ return x.urunId === u[0].urunId && x.op === u[0].op; }) ? u[0] : null; };
-    if (!u.length) u = l.filter(function(x){ return !x.makineId; });
-    if (!tek()) u = u.filter(function(x){ return cncIsEmri(makineId, x.urunId); });
-    return tek();
+    var bul = function(cam){
+      var l = (v.programlar[cncProgramNo(program)] || []).filter(function(x){ return !!x.cam === cam; }), u = l.filter(function(x){ return x.makineId === makineId; });
+      var tek = function(){ return u.length && u.every(function(x){ return x.urunId === u[0].urunId && x.op === u[0].op; }) ? u[0] : null; };
+      if (!u.length) u = l.filter(function(x){ return !x.makineId; });
+      if (!tek()) u = u.filter(function(x){ return cncIsEmri(makineId, x.urunId); });
+      return tek();
+    };
+    return bul(false) || bul(true);
   }
   function cncIsEmri(makineId, urunId){
     var l = state.isemirleri.filter(function(ie){ return ie.durum !== 'İptal' && ie.durum !== 'Tamamlandı' && urunEsit(ie.stokId, urunId) && isEmriKalan(ie) > 0; }).sort(planSiraKarsilastir);
@@ -36924,7 +36932,7 @@ var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malze
     }
     if (d && d.suruyor && !d.mesaiDisi) h += '<div class="cnc-neden">' + cncNedenHtml(d, 'Neden duruyor?') + '</div>';
     var fark = is && is.cevrimSn && c.cevrimSn ? c.cevrimSn / is.cevrimSn - 1 : 0;
-    h += '<dl class="cnc-alt"><div><dt>Son çevrim</dt><dd>' + (c.cevrimSn ? cncCevrim(c.cevrimSn) : '—') + (is && is.cevrimSn ? '<small>rota ' + cncCevrim(is.cevrimSn) + (fark > 0.05 ? ' <b class="neg" title="Çevrim, rotadaki süreden uzun">+' + yuzde(fark) + '</b>' : '') + '</small>' : '') + '</dd></div>' +
+    h += '<dl class="cnc-alt"><div><dt>Son çevrim</dt><dd>' + (c.cevrimSn ? cncCevrim(c.cevrimSn) : '—') + (is && is.cevrimSn ? '<small>' + (is.cam ? 'benzetim ' : 'rota ') + cncCevrim(is.cevrimSn) + (fark > 0.05 ? ' <b class="neg" title="Çevrim, ' + (is.cam ? 'benzetimdeki' : 'rotadaki') + ' süreden uzun">+' + yuzde(fark) + '</b>' : '') + '</small>' : '') + '</dd></div>' +
       '<div><dt>Bugün sayılan</dt><dd>' + fmt(g.o.adet) + '<small>parça</small></dd></div><div><dt>Bugün çalıştı</dt><dd>' + (g.o.oran == null ? '—' : yuzde(g.o.oran)) + '<small>' + cncDk(g.o.calisiyor) + '</small></dd></div></dl>';
     return '<article class="cnc-kart cnc-d-' + x.durum + '">' + h + '</article>';
   }
@@ -37077,7 +37085,7 @@ var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malze
   function cncAktar(id, gun, x, kapat){
     if (CNC.ornek){ toast('Örnek veri: makine bağlanınca bu düğme Üretim Girişi\'ni sayaç adediyle doldurur.'); return; }
     if (!x.is){ toast('Program ' + (x.program || '') + ' bir ürüne bağlı değil. Ürün Ağacı & Rota\'da bu makinenin satırına "CNC program no" yazın.', true); return; }
-    var girilen = state.uretim.filter(function(k){ return k.makineId === id && k.tarih === gun && (k.operasyon || '') === x.is.op && urunEsit(k.urunId, x.is.urunId); });
+    var girilen = state.uretim.filter(function(k){ return k.makineId === id && k.tarih === gun && (!x.is.op || (k.operasyon || '') === x.is.op) && urunEsit(k.urunId, x.is.urunId); });
     var once = toplamla(girilen, function(k){ return Number(k.sayacAdet) || (Number(k.adet) || 0) + (Number(k.fireAdet) || 0); }), adet = x.adet - once;
     if (adet <= 0){ toast('Bu işin ' + fmt(x.adet) + ' adedi Üretim Girişi\'nden zaten girilmiş.', true); return; }
     kapat(); gitSekme('uretim'); renderAllNow();

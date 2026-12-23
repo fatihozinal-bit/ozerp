@@ -61,6 +61,11 @@ async function cncDene(p){
   esit(await h(gunler), [{ oran: 0.7, acikDk: 120, adet: 55, durus: ['08:00-08:20 Ayar / setup', '09:00-09:18'] }, { oran: null, acikDk: 0, adet: 0, durus: ['00:00-10:00 sürüyor mesai dışı'] }, { oran: 0.833, acikDk: 120, adet: 50, durus: ['09:40-10:00 sürüyor'] }], 'günün toplamları ve duruşları');
   esit(await p.$$eval('#cncKartlar .cnc-is', a => a.map(e => e.textContent.replace(/ ürüne bağlı değil.*/, ' eşleşmedi'))), ['Gövde A Operasyon 1 · O1001', 'Program O7777 eşleşmedi'], 'program → ürün (aynı no ikinci makinede başka operasyon)');
   esit(await p.$$eval('.cnc-cz-yol', a => a.length), 3, 'çizelge satırları');
+  // CNC Programı sayfasında ürünü seçilerek kaydedilen program: rotada karşılığı olmayan no bununla eşleşir, rotadaki eşleşme değişmez
+  await h('kayitGuncelle("stok", "s2", { rota: [{ operasyon: "Operasyon 1", makineId: "m3", cevrimDk: 2 }] }), 0');
+  await h('[{ programNo: 7777, makineId: "m3", stokId: "s2" }, { programNo: 1001, makineId: "m1", stokId: "s3" }].forEach(function(r){ kayitEkle("cncProgramlari", Object.assign({ ad: "Deneme", durum: "Onaylı" }, r)); }), 0');
+  await bekle('state.cncProgramlari.length === 2 && (cncCiz(), true)', 'CNC programı kaydı');
+  esit(await p.$$eval('#cncKartlar .cnc-is', a => a.map(e => e.textContent.trim())), ['Gövde A Operasyon 1 · O1001', await h('state.stok.find(function(x){ return x.id === "s2"; }).ad') + ' Operasyon 1 · O7777'], 'CNC Programı sayfasındaki ürünle eşleşme');
 
   // 3) Neden: süren duruşta bitiş boş; değiştirilince aynı kayıt; makine çalışınca bitiş kendiliğinden yazılır
   const N = 'cnc-m3-20261208-0940';

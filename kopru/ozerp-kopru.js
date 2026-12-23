@@ -419,13 +419,14 @@ async function ara(){
 }
 async function menu(){
   for (;;){
-    soyle('\nOzERP köprüsü ' + SURUM + '\n\n  1  Makineleri bul       bu ağdaki Fanuc kontrolleri arar\n  2  Bir makineyi dene    okuduklarını ekrana yazar, OzERP\'ye bir şey göndermez\n  3  Bu bilgisayara kur   bilgisayar her açıldığında kendiliğinden çalışır\n  4  Kurulumu kaldır\n  5  Çıkış\n');
+    soyle('\nOzERP köprüsü ' + SURUM + '\n\n  1  Makineleri bul       bu ağdaki Fanuc kontrolleri arar\n  2  Bir makineyi dene    okuduklarını ekrana yazar, OzERP\'ye bir şey göndermez\n  3  Sinyal modülü dene   ağ girişi olmayan makineye bağlanan modülün girişlerini gösterir\n  4  Bu bilgisayara kur   bilgisayar her açıldığında kendiliğinden çalışır\n  5  Kurulumu kaldır\n  6  Çıkış\n');
     const s = await sor('Numara yazıp Enter\'a basın: ');
-    if (s === null || s === '5') return 0;
+    if (s === null || s === '6') return 0;
     if (s === '1') await ara();
     else if (s === '2'){ const ip = await sor('Makinenin IP adresi (ör. 192.168.1.101): '); if (ip) await dene(ip); }
-    else if (s === '3') await kur({});
-    else if (s === '4') await kaldir({});
+    else if (s === '3'){ const ip = await sor('Modülün IP adresi (ör. 192.168.1.50): '); if (ip) await dene(ip, Number(await sor('Makinenin ilk girişi (boş: 1): ')) || 1); }
+    else if (s === '4') await kur({});
+    else if (s === '5') await kaldir({});
   }
 }
 
