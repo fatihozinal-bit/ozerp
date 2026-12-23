@@ -22,6 +22,9 @@ Test yedi şeye bakar:
    Okunan ölçüler, her satırın dayanağı (yazılı / hesap / ölçüldü), yazıyla çizimin tutmadığı yerlerin söylenmesi, taranmış ve yazısı çizgiye
    çevrilmiş PDF'lerin geri çevrilmesi denetlenir. PDF okuyucu (pdf.js) `test/node_modules`'ten gelir; `test/package.json`'daki sürüm
    `index.html`'deki `CAM_PDFJS` ile aynı olmalıdır.
+   Beş kanallı bir soket elle girilir (r469): iç ve dış kanalların hepsinin operasyona girdiği, resimde her operasyonun adının yazdığı ve yazıların
+   üst üste binmediği, işlenemeyen yerlerin (alın kanalı, 0,8 mm kanal, arka taraf) listelendiği, süre tablosunun çevrime eşit çıktığı denetlenir.
+   Kesme değerlerinin (Vc, f) sizin takımınıza uygunluğu burada **ölçülmez**; onlar başlangıç önerisidir.
 7. **CNC canlı izleme doğru mu?** (`cnc.js`) Gerçek makine yerine sahte köprü verisi verilir. Durumlar, günün toplamları, duruşların birleşmesi,
    nedenin Duruş Kayıtları'na bir kez yazılması, bitişin kendiliğinden yazılması ve üretim girişine aktarılan adet denenir.
    Köprü susunca hiçbir makine "çalışıyor" görünmemelidir. Örnek veri açıkken hiçbir kayıt yazılmamalıdır.
