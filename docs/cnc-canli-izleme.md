@@ -25,7 +25,7 @@ CNC → atölye ağı → köprü bilgisayarı → Supabase (`cnc_*` tabloları)
 
 ## Kurulum sırası
 
-1. Makineler ağ kablosuyla atölye dağıtıcısına bağlanır, her birine sabit IP verilir.
+1. Makineler ağ kablosuyla atölye dağıtıcısına bağlanır, her birine sabit IP verilir (Fanuc'ta girilecek değerler aşağıda).
 2. Köprü bilgisayarına (Windows ya da Mac) [Node.js](https://nodejs.org) LTS kurulur. OzERP › CNC Canlı İzleme › Bağlantılar'dan
    **Köprü programını indir** ile gelen zip açılır, `BENIOKU.txt`'deki gibi çalıştırılır.
 3. Menüden **Makineleri bul**, sonra **Bir makineyi dene** (ağ girişi olmayan makinede **Sinyal modülü dene**). Yazılan durum, program ve sayaç
@@ -61,12 +61,25 @@ Kaynaklar: [FOCAS](https://docs.machinemetrics.com/docs/machine-connectivity/foc
 [Okuma](https://okuma.com/mtconnect) · [Mazak / MTConnect](https://docs.machinemetrics.com/docs/machine-connectivity/mtconnect-connectivity-guide) ·
 [Heidenhain](https://docs.machinemetrics.com/docs/machine-connectivity/heidenhain-connectivity-guide)
 
-**Fanuc'ta ağ girişi var mı?** SYSTEM tuşu, sonra sağdaki devam tuşuyla ağ sayfasına gidilir. İki ayrı ekran tuşu olabilir:
+**Fanuc'ta ağ girişi var mı?** SYSTEM tuşu, sonra sağdaki devam tuşuyla ağ sayfasına gidilir. Ekranın altındaki tuşlara bakılır:
 
-- **EMBED:** kontrolde ağ girişi vardır. IP adresi ve FOCAS2 TCP port (8193) bu sayfadadır; köprü buraya bağlanır.
-- **Yalnız PCMCIA:** ağ girişi yoktur (eski 0i Mate'lerde böyle olabilir). PCMCIA, ekranın yanındaki kart yuvasına takılan ağ kartıdır; MAC adresi boşsa kart
-  takılı değildir, 192.168.1.1 de fabrika değeridir. [Fanuc kılavuzu](https://www.cnc1.com/hubfs/fanuc-library/Fanuc_0iD_Ethernet_Settings.pdf)
-  sürekli çalışan programlar için EMBED girişini ister. Bu makineler sinyal modülüyle bağlanır.
+- **EMBED varsa** kontrolde ağ girişi vardır, köprü buraya bağlanır. Sayfadaki AVAILABLE DEVICE yalnız o an seçili aygıtı gösterir. Orada PCMCIA
+  yazıyorsa giriş seçili değildir: EMBED › (OPRT) › EMB/PCM (bazı kontrollerde PCMCIA/EMBDD) › EXEC ile çevrilir, kontrol kapatılıp açılır.
+- **Yalnız PCMCIA varsa** ağ girişi yoktur (eski 0i Mate'lerde böyle olabilir). PCMCIA, ekranın yanındaki yuvaya geçici takılan ağ kartıdır; MAC adresi
+  boşsa kart takılı değildir. Bu makineler sinyal modülüyle bağlanır.
+
+**EMBED sayfasına girilecekler** (önce eski değerlerin fotoğrafı çekilir, sonunda kontrol kapatılıp açılır):
+
+| Sayfa | Alan | Değer |
+|---|---|---|
+| COMMON | IP ADDRESS | Her makineye ayrı, ör. 192.168.1.101. Modemin adresi (çoğunlukla 192.168.1.1) ve modemin dağıttığı aralık kullanılmaz |
+| COMMON | SUBNET MASK | 255.255.255.0 |
+| FOCAS2 | PORT NUMBER (TCP) | 8193 |
+| FOCAS2 | PORT NUMBER (UDP), TIME INTERVAL | 0 |
+
+Kaynaklar: [Fanuc 0i-D kılavuzu](https://www.cnc1.com/hubfs/fanuc-library/Fanuc_0iD_Ethernet_Settings.pdf) ·
+[aygıt seçimi](https://support.machinemetrics.com/hc/en-us/articles/360020895854-How-to-Collect-Data-using-FANUC-FOCAS-Machine-Data-Collection-) ·
+[yalnız PCMCIA görünmesi](https://kb.alleantia.com/how-to-check-for-fanuc-focas-)
 
 FANUC'un FOCAS kütüphanesi gerekmez: köprü aynı bağlantıyı kendisi kurar ve yalnız yedi okuma işlevi kullanır (`FANUC_OKU`).
 
