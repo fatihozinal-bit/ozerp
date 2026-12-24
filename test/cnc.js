@@ -140,14 +140,25 @@ async function cncDene(p){
   esit([inen.suggestedFilename(), icinde], ['ozerp-kopru.zip', [['ozerp-kopru.js', true], ['Windows-kopru.bat', true], ['BENIOKU.txt', true]]], 'indirilen köprü programı depodakiyle aynı');
   await tikla('#cncGorBag [data-cncduzenle="m1"]'); await p.waitForTimeout(150);
   const formaYaz = (ad, d) => p.evaluate(([a, v]) => { const f = [...document.querySelectorAll('#formFields .field')].find(x => x.textContent.startsWith(a)), e = f.querySelector('input,select'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [ad, d]);
-  await formaYaz('Bağlantı yöntemi', 'focas'); await formaYaz('IP adresi', '192.168.1.999'); await tikla('#formKaydet'); await p.waitForTimeout(150);
+  // Makineler ayrı ağdadır: adres önerilir (addaki numara, yoksa sıra), makinenin ekranına girilecek değerler formda yazar, aynı adres iki makineye verilemez
+  const kutu = () => p.$eval('.cnc-gir', e => e.textContent), onerilen = l => h('(function(){ var e = state.makineler; state.makineler = ' + JSON.stringify(l) + '; var r = cncIpOnerileri(); state.makineler = e; return r; })()');
+  esit([await h('cncIpOnerileri()'), await p.$eval('#formFields [data-ffkey="2"]', e => e.value), await kutu()], [{ m1: '192.168.50.101', m2: '192.168.50.102', m3: '192.168.50.103' }, '192.168.50.101', ''], 'önerilen adresler');
+  esit([await onerilen([{ id: 'a', ad: '101' }, { id: 'b', ad: 'Yeni torna' }, { id: 'c', ad: 'NP20 102 (2020)' }, { id: 'd', ad: 'Testere', cncYontem: 'yok' }, { id: 'e', ad: '105', durum: 'Pasif' }, { id: 'f', ad: '103', cncIp: '10.0.7.104' }]), await onerilen([{ id: 'a', ad: '102' }, { id: 'b', ad: '102 yedek' }])],
+    [{ a: '10.0.7.101', c: '10.0.7.102', b: '10.0.7.103' }, { a: '192.168.50.102', b: '192.168.50.101' }], 'addaki numara ve var olan ağ');
+  esit(await onerilen([{ id: 'a', ad: '102', cncIp: '192.168.1.40' }, { id: 'b', ad: '101' }]), { a: '192.168.50.102', b: '192.168.50.101' }, 'ofis ağından kalma adres öneriyi kaydırmamalı');
+  await formaYaz('Bağlantı yöntemi', 'focas'); esit([/IP ADDRESS192\.168\.50\.101SUBNET MASK255\.255\.255\.0ROUTER IP ADDRESSboş/.test(await kutu()), /PORT NUMBER \(TCP\)8193PORT NUMBER \(UDP\)0TIME INTERVAL0/.test(await kutu())], [true, true], 'makineye girilecek değerler');
+  await formaYaz('IP adresi', '192.168.1.40'); esit(await kutu(), '192.168.1.x çoğu modemin kendi ağıdır. Makineler ayrı ağda durur; bu adres 192.168.50.101 olmalı.', 'ofis ağının adresi uyarılmalı');
+  await formaYaz('IP adresi', '192.168.300.7'); await tikla('#formKaydet'); await p.waitForTimeout(150);
   esit([await h('makineById("m1").cncIp || ""'), await h('errorLog.splice(0).length')], ['', 1], 'hatalı IP uyarılmalı, kaydedilmemeli');
-  await formaYaz('IP adresi', '192.168.1.101');
+  esit(await kutu(), '', 'hatalı IP makineye girilecek diye yazılmamalı'); await formaYaz('IP adresi', '192.168.50.101');
   const girisGorunur = () => p.evaluate(() => [...document.querySelectorAll('#formFields .field')].find(x => x.textContent.startsWith('Sinyal modülündeki')).offsetHeight > 0), once2 = await girisGorunur();
-  await formaYaz('Bağlantı yöntemi', 'io'); esit([once2, await girisGorunur()], [false, true], 'giriş numarası yalnız sinyal modülünde sorulmalı');
+  await formaYaz('Bağlantı yöntemi', 'io'); esit([once2, await girisGorunur(), /^Sinyal modülüne girileceklerIP adresi192\.168\.50\.101/.test(await kutu())], [false, true, true], 'giriş numarası yalnız sinyal modülünde sorulmalı');
   await formaYaz('Sinyal modülündeki', '0'); await tikla('#formKaydet'); await p.waitForTimeout(150);
   esit([await h('makineById("m1").cncIp || ""'), await h('errorLog.splice(0).length')], ['', 1], 'hatalı giriş numarası uyarılmalı'); await formaYaz('Sinyal modülündeki', '4'); await tikla('#formKaydet');
-  await bekle('makineById("m1").cncIp === "192.168.1.101" && makineById("m1").cncYontem === "io" && makineById("m1").cncGiris === "4" && makineById("m1").ad === "CNC Torna 1"', 'bağlantı bilgisi kaydı');
+  await bekle('makineById("m1").cncIp === "192.168.50.101" && makineById("m1").cncYontem === "io" && makineById("m1").cncGiris === "4" && makineById("m1").ad === "CNC Torna 1"', 'bağlantı bilgisi kaydı');
+  await tikla('#cncGorBag [data-cncduzenle="m2"]'); await p.waitForTimeout(150); await formaYaz('Bağlantı yöntemi', 'focas'); await formaYaz('IP adresi', '192.168.50.101'); await tikla('#formKaydet'); await p.waitForTimeout(150);
+  esit([await h('makineById("m2").cncIp || ""'), await h('errorLog.splice(0).map(function(x){ return /CNC Torna 1 için yazılmış/.test(x.msg || x.mesaj || JSON.stringify(x)); })')], ['', [true]], 'aynı IP iki makineye verilmemeli');
+  await formaYaz('Bağlantı yöntemi', 'io'); await formaYaz('Sinyal modülündeki', '7'); await tikla('#formKaydet'); await bekle('makineById("m2").cncIp === "192.168.50.101" && makineById("m2").cncGiris === "7"', 'bir sinyal modülü iki makineye bakabilmeli');
   await h('cncDur(), cncSb = null, CNC.gorunum = "canli", cncOrnekAc(true), 0');
   return l;
 }

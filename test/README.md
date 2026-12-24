@@ -31,7 +31,8 @@ Test dokuz şeye bakar:
    Kesme değerlerinin (Vc, f) sizin takımınıza uygunluğu burada **ölçülmez**; onlar başlangıç önerisidir.
 7. **CNC canlı izleme doğru mu?** (`cnc.js`) Gerçek makine yerine sahte köprü verisi verilir. Durumlar, günün toplamları, duruşların birleşmesi,
    nedenin Duruş Kayıtları'na bir kez yazılması, bitişin kendiliğinden yazılması ve üretim girişine aktarılan adet denenir.
-   Köprü susunca hiçbir makine "çalışıyor" görünmemelidir. Örnek veri açıkken hiçbir kayıt yazılmamalıdır.
+   Köprü susunca hiçbir makine "çalışıyor" görünmemelidir. Örnek veri açıkken hiçbir kayıt yazılmamalıdır. Bağlantı formunda önerilen IP,
+   makineye girilecek değerler ve aynı IP'nin iki makineye verilememesi de denenir (r473).
 8. **Uzun listeler eksiksiz mi?** (`liste.js`) Listelerin önce yalnız ilk 100 satırı çizilir (r471). Aramanın, sayacın, toplam satırının,
    CSV'nin ve kayda gitmenin çizilmemiş kayıtları da kapsadığı, kaydırınca hepsinin geldiği denetlenir. `surum.json` ile `index.html`'deki
    sürüm numarası da burada karşılaştırılır: **yeni sürümde ikisi birlikte artırılır**, yoksa "Yeni sürüm yayınlandı" bildirimi yanılır.

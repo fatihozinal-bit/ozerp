@@ -1,4 +1,4 @@
-# CNC canlı izleme (r468)
+# CNC canlı izleme (r468, ayrı makine ağı r473)
 
 Hareketler › Üretim › **CNC Canlı İzleme** sayfası: hangi makine çalışıyor, hangisi ne kadardır duruyor, kaç parça saydı, alarmı ne.
 
@@ -8,15 +8,15 @@ Hareketler › Üretim › **CNC Canlı İzleme** sayfası: hangi makine çalı�
 |---|---|
 | Ekran (`index.html`, modül `m27_cnc.js`) | Hazır. Bağlı makine yokken örnek veriyle gösterilebilir |
 | Veri tabloları (`supabase/cnc.sql`) | Hazır, yerel PostgreSQL 16'da denendi. Canlı Supabase'de **henüz çalıştırılmadı** |
-| Köprü programı (`kopru/ozerp-kopru.js`) | Hazır: Fanuc'u ve sinyal modülünü okur. Taklit kontrolle denendi, **gerçek makinede henüz denenmedi** |
+| Köprü programı (`kopru/ozerp-kopru.js`) | Hazır (1.1): Fanuc'u ve sinyal modülünü okur. Taklit kontrolle, iki ayrı ağı olan sanal bir atölyede denendi; **gerçek makinede henüz denenmedi** |
 
 ## Yol
 
-CNC → atölye ağı → köprü bilgisayarı → Supabase (`cnc_*` tabloları) → OzERP
+CNC → makine ağı → köprü bilgisayarı → internet → Supabase (`cnc_*` tabloları) → OzERP
 
 - **Köprü** atölyede sürekli açık duran bir bilgisayarda çalışan küçük bir programdır. Makineleri saniyede bir okur, internete yalnız dışarı doğru
   HTTPS ile çıkar. Makineye program, ofset ya da komut göndermez. İnternet kesilirse biriktirir, gelince gönderir.
-- **Makineler internete açılmaz.** Atölye ağında kalırlar; modemde port yönlendirme yapılmaz.
+- **Makineler internete ve ofis ağına bağlı değildir.** Kendi ağlarında dururlar (aşağıda, Ağ düzeni); modemde port yönlendirme yapılmaz.
 - **Makine verisi `docs` tablosuna yazılmaz.** Oradaki her değişiklik açık bütün ekranları yeniden çizdirir.
 - **Duruş nedeni** kullanıcı seçince Duruş Kayıtları'na yazılır ve OEE'ye girer. Makine dururken girilen kaydın bitişi, makine yeniden parça
   işlemeye başlayınca kendiliğinden yazılır.
@@ -25,12 +25,13 @@ CNC → atölye ağı → köprü bilgisayarı → Supabase (`cnc_*` tabloları)
 
 ## Kurulum sırası
 
-1. Makineler ağ kablosuyla dağıtıcıya (switch) bağlanır, her birine sabit IP verilir (Fanuc'ta girilecek değerler ve ağ düzeni aşağıda).
-2. Köprü bilgisayarına (Windows ya da Mac) [Node.js](https://nodejs.org) LTS kurulur. OzERP › CNC Canlı İzleme › Bağlantılar'dan
+1. Bağlantılar'da her makinede **Düzenle**'ye basılır: kontrol ünitesi ve yöntem girilir, önerilen IP adresiyle kaydedilir. Makinenin ekranına
+   girilecek değerler aynı pencerede yazar.
+2. Makineler ve köprü bilgisayarının kablolu girişi makinelerin dağıtıcısına (switch) bağlanır; değerler makinelere ve bilgisayara girilir.
+3. Köprü bilgisayarına (Windows ya da Mac) [Node.js](https://nodejs.org) LTS kurulur. OzERP › CNC Canlı İzleme › Bağlantılar'dan
    **Köprü programını indir** ile gelen zip açılır, `BENIOKU.txt`'deki gibi çalıştırılır.
-3. Menüden **Makineleri bul**, sonra **Bir makineyi dene** (ağ girişi olmayan makinede **Sinyal modülü dene**). Yazılan durum, program ve sayaç
+4. Menüden **Makineleri bul**, sonra **Bir makineyi dene** (ağ girişi olmayan makinede **Sinyal modülü dene**). Yazılan durum, program ve sayaç
    makinenin ekranıyla karşılaştırılır. Bu adım OzERP'ye bir şey göndermez; tablolar kurulmadan da yapılabilir.
-4. Bağlantılar'da her makinenin kontrol ünitesi, yöntemi ve IP adresi girilir.
 5. `supabase/cnc.sql` Supabase › SQL Editor'de bir kez çalıştırılır (geri almak: `supabase/cnc-geri-al.sql`, toplanmış geçmişi siler).
    Sonuçta köprü anahtarı bir kez görünür. Kaybolursa `select cnc_ozel.anahtar_uret('atolye');` yenisini üretir, eskisi geçersiz olur.
 6. Menüden **Bu bilgisayara kur**: anahtarı sorar, makineleri okuyup gösterir, sonra kendini hizmet olarak kurar.
@@ -86,28 +87,46 @@ EXECUTE ile çevrilir. PCMCIA, kart yuvasına takılan ağ kartıdır; Fanuc bun
 |---|---|---|
 | COMMON | IP ADDRESS | Her makineye ayrı, ör. 192.168.50.101 (ağ düzeni aşağıda) |
 | COMMON | SUBNET MASK | 255.255.255.0 |
-| COMMON | ROUTER IP ADDRESS | boş |
+| COMMON | ROUTER IP ADDRESS | boş. Doluysa boşluk yazıp INPUT ile silinir: başka ağın adresi kalırsa kontrol "Router IP address is wrong" (E-0B04) verebilir |
+| COMMON | DHCP CLIENT (varsa) | 0: açıkken IP elle girilemez (E-0B18) |
 | FOCAS2 | PORT NUMBER (TCP) | 8193 |
 | FOCAS2 | PORT NUMBER (UDP), TIME INTERVAL | 0 |
 
-Kaynak: [Fanuc 0i-D / 0i Mate-D bakım kılavuzu B-64305EN/03](https://www.drivesul.com.br/template/imagens/manuais/manuais-fanuc/fanuc-series-0i-model-d/B-64305EN03%20-Series%200i-Model%20D%20-Maintenance%20Manual.pdf), bölüm 7 ve sondaki 03-04 eki (sayfa 2–6).
+Kaynak: [Fanuc 0i-D / 0i Mate-D bakım kılavuzu B-64305EN/03](https://www.drivesul.com.br/template/imagens/manuais/manuais-fanuc/fanuc-series-0i-model-d/B-64305EN03%20-Series%200i-Model%20D%20-Maintenance%20Manual.pdf), bölüm 7 ve sondaki 03-04 eki (sayfa 2–6);
+[Fanuc 0i-F işletme ve bakım el kitabı B-64607EN/01](https://www.drivesul.com.br/template/imagens/manuais/manuais-fanuc/fanuc-series-0i-model-f/FANUC%20Series%200i%20MODEL%20F%20-%20OPERATION%20AND%20MAINTENANCE%20HANDBOOK.pdf), bölüm 6.1 (CD38A'nın yeri: ekranın arkası) ve 11.4–11.6.
 
 ### Ağ düzeni
 
-**Makinelerden biri zaten atölye ağına ayarlıysa** (COMMON sayfasında IP ADDRESS dolu, AVAILABLE DEVICE: EMBEDDED) onun değerleri değiştirilmez, öteki
-makinelere aynı ağdan boş birer adres verilir. Bu adresler modemin kendiliğinden dağıttığı aralığın dışında olmalıdır; yoksa aynı adres bir telefona da
-verilebilir ve makine ağdan düşer.
+Makineler ayrı bir ağdadır, ofis ağına ve internete karışmaz. Fanuc da bunu ister: aynı ağdaki başka cihazlar kontrolü yavaşlatabilir, yanlış girilen bir
+IP bütün ağı bozabilir.
 
-**Sıfırdan kuruluyorsa** ayrı ağ daha iyidir. Fanuc, CNC'lerin genel ağdan ayrılmasını ister: aynı ağdaki başka cihazlar kontrolü yavaşlatabilir, yanlış
-girilen bir IP bütün ağı bozabilir. Makineler ve köprü bilgisayarının **kablolu** girişi küçük bir dağıtıcıya (switch) bağlanır; bilgisayar internete
-**kablosuz** ağdan çıkar.
+```
+101 ─┐
+102 ─┤
+103 ─┼─ dağıtıcı (switch) ─── [kablolu] köprü bilgisayarı [kablosuz] ─── modem ─── internet ─── OzERP
+104 ─┤   192.168.50.x                                         ofis ağı
+105 ─┘   modeme bağlı DEĞİL
+```
 
-| | IP | Maske | Ağ geçidi |
+| | IP | Maske | Ağ geçidi, DNS |
 |---|---|---|---|
 | Köprü bilgisayarı, kablolu giriş | 192.168.50.10 | 255.255.255.0 | boş |
-| Makineler, sinyal modülü | 192.168.50.101, .102, .103 … | 255.255.255.0 | boş |
+| Makineler, sinyal modülü | 192.168.50.101, .102, .103 … (sonu makinenin numarası) | 255.255.255.0 | boş |
 
-Bilgisayarın kablosuz ağı da 192.168.50 ile başlıyorsa başka bir sayı seçilir (ör. 192.168.60).
+- **Dağıtıcıdan modeme kablo çekilmez.** İki ağa birden bağlı tek cihaz köprü bilgisayarıdır; Windows ve Mac bir ağdan ötekine kendiliğinden geçiş vermez
+  (Windows'ta "İnternet bağlantısı paylaşımı" açılmaz).
+- Bilgisayarın kablosuz ağı da 192.168.50 ile başlıyorsa makine ağı için başka bir sayı seçilir (ör. 192.168.60). OzERP öneriyi ilk kaydedilen IP'ye göre değiştirir.
+- Makinede ofis ağından kalma bir IP varsa ayrı ağın değerleri girilir; eski değerlerin önce fotoğrafı çekilir. OzERP'ye çoğu modemin kendi ağından
+  bir adres (192.168.0, .1 ya da .2 ile başlayan) yazılırsa form uyarır.
+- **Bilgisayarın kablolu girişine IP verme:** Windows'ta Windows tuşu + R, `ncpa.cpl`, Ethernet'e sağ tık › Özellikler › İnternet Protokolü Sürüm 4 (TCP/IPv4) ›
+  Özellikler › Aşağıdaki IP adresini kullan. Mac'te Sistem Ayarları › Ağ › Ethernet › Ayrıntılar › TCP/IP › IPv4'ü elle ayarla. Bu girişte "internet yok"
+  yazması doğrudur.
+- **Kablo takılınca kablosuz ağ kapanıyorsa:** Windows, internete çıkan kablolu ağ varken kablosuza kendiliğinden bağlanmaz; makine ağının interneti
+  olmadığı için bunun olmaması beklenir, ama gerçek bilgisayarda denenmedi. Olursa bilgisayara ikinci bir kablolu giriş (USB ağ kartı) takılır ve internet oradan alınır.
+  ([Microsoft: Windows Connection Manager](https://learn.microsoft.com/en-us/windows-hardware/drivers/mobilebroadband/understanding-and-configuring-windows-connection-manager))
+- Köprü bunları denetler: **Makineleri bul** ve **Bu bilgisayara kur** ağların ayrı olup olmadığını, kablolu ile kablosuz girişin aynı ağda kaldığını yazar.
+  Bilgisayar makine ağından düşerse (kablo çıktı,
+  dağıtıcı kapandı, IP silindi) OzERP'de "köprü bilgisayarı 192.168.50.x ağında değil" uyarısı çıkar.
 
 ### Ağ kablosu (elektrikçi için)
 
@@ -118,18 +137,16 @@ Bilgisayarın kablosuz ağı da 192.168.50 ile başlıyorsa başka bir sayı se�
    (en çok 50 m).
 4. Motor ve güç kablolarından ayrı yoldan geçirilir.
 5. Kontrolün yanında kelepçeyle sabitlenir. Kelepçe hem soketin çekilmesini önler hem kablonun zırhını topraklar.
-6. Dağıtıcı (switch) toz ve yağ buharı almayan, kapalı bir yere konur.
+6. Dağıtıcı (switch) toz ve yağ buharı almayan, kapalı bir yere konur ve topraklanır.
 7. Makine açılınca EMBED › COM STS sayfasında BAUDRATE'e bakılır: hız yazıyorsa kablo tamamdır, `--------` yazıyorsa dağıtıcıya bağlı değildir.
 
-Kaynak: [Fanuc 0i-D / 0i Mate-D bağlantı kılavuzu B-64303EN/03](https://www.drivesul.com.br/template/imagens/manuais/manuais-fanuc/fanuc-series-0i-model-d/B-64303EN03%20-%20Series%200i%20_%200i%20Mate%20Model%20D%20-%20Connection%20Manual%28Hardware%29.pdf), bölüm 5.4 ve 9.4; bakım kılavuzu, bölüm 2.8 ve 7.6.
+Kaynak: [Fanuc 0i-D / 0i Mate-D bağlantı kılavuzu B-64303EN/03](https://www.drivesul.com.br/template/imagens/manuais/manuais-fanuc/fanuc-series-0i-model-d/B-64303EN03%20-%20Series%200i%20_%200i%20Mate%20Model%20D%20-%20Connection%20Manual%28Hardware%29.pdf), bölüm 5.4 ve 9.4; bakım kılavuzu, bölüm 2.8 ve 7.6; 0i-F el kitabı, bölüm 11.6.1.
 
 ### Kablo döşemeden ilk deneme
 
-**Makinede IP zaten girilmişse** hiçbir değer değiştirilmez: aynı modeme bağlı bir bilgisayarda köprü açılır, **Makineleri bul** seçilir. Makine çıkarsa
-kablosu takılı demektir, **Bir makineyi dene** ile okunur.
-
-**IP boşsa** bir dizüstü bilgisayar düz bir ağ kablosuyla doğrudan makineye takılır (arada dağıtıcı gerekmez). Bilgisayarın kablolu girişine elle 192.168.50.10 /
-255.255.255.0 verilir, makineye yukarıdaki değerler girilir, köprüde **Bir makineyi dene** seçilir. Okunanlar makinenin ekranıyla aynıysa kalıcı kablo çekilir.
+Bir dizüstü bilgisayar düz bir ağ kablosuyla doğrudan makineye takılır (arada dağıtıcı gerekmez). Bilgisayarın kablolu girişine 192.168.50.10 / 255.255.255.0
+verilir, makineye yukarıdaki değerler girilir, köprüde **Bir makineyi dene** seçilir. Okunanlar makinenin ekranıyla aynıysa kalıcı kablo çekilir. Bu deneme
+için Supabase tabloları ve internet gerekmez.
 
 ### Sinyal modülü bağlantısı (elektrikçi için)
 
@@ -137,7 +154,7 @@ Makinenin enerjisi kesikken yapılır, emniyet devrelerine dokunulmaz.
 
 1. Modül: Modbus TCP, 24 V DC dijital giriş, girişleri işlev 02 (read discrete inputs) ile veren; ör.
    [Moxa ioLogik E1210](https://www.moxa.com/getmedia/68772fd1-d7e9-451b-8cb7-18560ee302ab/moxa-iologik-e1200-series-manual-v16.1.pdf)
-   (16 giriş). Makine başına üç giriş yeter, bir modül birkaç makineye bakabilir. Atölye ağında sabit IP verilir.
+   (16 giriş). Makine başına üç giriş yeter, bir modül birkaç makineye bakabilir. Makine ağında sabit IP verilir.
 2. Her makinenin üç sinyali art arda girişlere bağlanır:
    1. **Çalışıyor:** ikaz lambasının yeşili (çevrim sürerken yanan sinyal).
    2. **Alarm:** ikaz lambasının kırmızısı.
@@ -170,7 +187,8 @@ Makinenin enerjisi kesikken yapılır, emniyet devrelerine dokunulmaz.
 - Makine başına tek bağlantı açılır, saniyede bir okunur: Fanuc'ta gömülü Ethernet kontrolün kendi işlemcisini kullanır, aynı anda en çok
   5 bağlantı kabul eder.
 
-"Kapalı" ile "ağ kablosu çıktı" ayırt edilemez. Durum tablosu pilot makinede ekrana bakarak doğrulanacak.
+Makinenin kapanması ile makineye giden kablonun çıkması ayırt edilemez, ikisi de "Kapalı" yazar. Köprü bilgisayarının kendi kablosu çıkarsa ya da
+dağıtıcı kapanırsa bütün makineler "Kapalı" görünür ve üstte nedeni yazar. Durum tablosu pilot makinede ekrana bakarak doğrulanacak.
 
 ## Köprü ile OzERP arasındaki sözleşme
 
@@ -184,7 +202,7 @@ okunur: IP, ERP'den değiştirilince köprüye dokunmak gerekmez. `port` boşsa 
 
 ```json
 {
-  "surum": "1.0",
+  "surum": "1.1",
   "kurulum": "<kurulum kimliği>",
   "hata": "",
   "canli": [{ "makine": "<id>", "an": "2026-12-22T06:41:12Z", "durum": "calisiyor", "bas": "2026-12-22T06:18:00Z", "program": "O1001",
@@ -202,7 +220,7 @@ okunur: IP, ERP'den değiştirilince köprüye dokunmak gerekmez. `port` boşsa 
 - Gönderilemeyen paketler diskte sırayla bekler. Aynı paketi yeniden göndermek zararsızdır (`olay.id` tekildir).
   400 dönen paket `atlanan.jsonl`'a yazılıp atlanır. 409: köprü başka bir bilgisayarda çalışıyor.
 - Köprü saatini `simdi` ile düzeltir; 2 dakikadan ileri tarihli kayıt alınmaz.
-- Köprünün kendi sorunu (ör. "192.168.1.103 yanıt yok") `hata` alanına yazılır, ekranda görünür.
+- Köprünün kendi sorunu (ör. "103: 192.168.50.103:502 yanıt yok") `hata` alanına yazılır, ekranda görünür. Birkaç makinede aynıysa bir kez, adlarıyla yazılır.
 
 ## Ekrandaki kurallar
 
