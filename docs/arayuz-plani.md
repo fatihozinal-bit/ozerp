@@ -101,7 +101,13 @@ süreleri aynı kaldı. `test/telefon.js` bunları her sürümde denetliyor.
 
 r462'de yazılıp geri alınan özellikler iki küçük parça halinde döner (kod `2f73343` sürümünde duruyor):
 
-- [ ] Önce: dönülen sayfanın kaldığı yerden açılması, sabit üst çubuk.
+- [x] Önce: dönülen sayfanın kaldığı yerden açılması, sabit üst çubuk. **r475, hazır, yayın onayı bekliyor.**
+  - Geri / İleri ile dönülen sayfa aynı satırdan açılır; arama, süzgeç, açık kayıt ve sayfa içi sekme de aynı kalır. Menüden açılan sayfa baştan
+    başlar. Yer yalnız açık sekmenin belleğinde durur, sayfa yenilenince silinir.
+  - Bilgisayarda üst çubuk (Geri, arama, kur, QR, uyarılar) menünün altında sabit. Telefonda değişiklik yok: menü ve arama zaten alttaki çubukta.
+  - Yolda düzelen eski kusur: Tanımlar'daki "Değişiklikleri kaydet" çubuğu kaydırınca ekrandan çıkıyordu, artık görünür kalıyor.
+  - Ölçüldü (r474 ile yan yana): r474'te denenen 7 sayfanın hepsi Geri'de baştan açılıyordu, r475'te hepsi kaldığı yerden (bilgisayar, telefon ve
+    6 kat yavaşlatılmış bilgisayar). Listeler, düğmeler ve sağ tık menüleri aynı; sayfa geçişine 1–2 ms eklendi. `test/gezinme.js` denetliyor.
 - [ ] Sonra: açık sayfalar şeridi, klavye kısayolları.
 - [ ] Yeni: geniş ekranda liste solda, seçilen kayıt sağda. Faturalara art arda bakarken listeye dönmek gerekmez.
 

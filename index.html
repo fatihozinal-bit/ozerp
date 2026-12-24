@@ -66,7 +66,7 @@
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  html { scroll-padding-top: calc(var(--yapiskan-ust, 0px) + env(safe-area-inset-top, 0px)); } /* --yapiskan-ust: r475, sabit üst çubuğun altı */
   * { box-sizing: border-box; }
   html, body {
     height: 100%;
@@ -2096,6 +2096,20 @@
     /* Liste satırı ayrıntısı (teklif / sipariş kalemleri) satır genişliğini aşmasın; geniş tablo kendi içinde kaydırılır */
     .recordrow > .rmain { align-self:stretch; width:100%; }
   }
+  /* r475: masaüstünde üst çubuk (Geri, arama, kur, QR, uyarılar) kaydırınca menünün altında sabit kalır. Yükseklikler JS'te ölçülür (ustOlc).
+     main'deki overflow-x:hidden onu kaydırma kutusu yaptığından içindeki sabit çubuklar hiç sabit kalmıyordu; clip aynı biçimde keser, kutu olmaz.
+     Telefonda (860 px ve altı) değişiklik yok: orada menü ve arama zaten alttaki çubukta. */
+  @media screen and (min-width: 861px) {
+    @supports (overflow-x: clip) {
+      :root { --bant: 0px; --yapiskan-ust: calc(var(--bant) + var(--ust-yuk, 0px) + var(--cubuk-yuk, 0px) + 8px); }
+      :root:has(body.has-banner) { --bant: 40px; }
+      main { overflow-x: clip; }
+      main > .topbar { position: sticky; top: calc(var(--bant) + var(--ust-yuk, 0px)); z-index: 250; margin: -8px -22px 4px; padding: 8px 22px; background: var(--bg); border-bottom: 1px solid transparent; }
+      body.kaydi main > .topbar { border-bottom-color: var(--border); }
+      .tanim-kaydet-bar, .ut-ust, .oz-duzen-cubuk, .kv-var-nav { top: var(--yapiskan-ust); }
+      #kbgBlok, #hhBlok, #takvimIcerik, #ozetSevkFatura, .block.by-kart, .ut-bolum { scroll-margin-top: 0; }
+    }
+  }
   /* r338: Üst menü (861 px ve üstü): sol menü üstte yatay çubuk. Alanlar aşağı açılır, alt başlıklar yana pencere açar. Telefon / dar tablet değişmez. */
   .side-alt { margin-top:auto; display:flex; flex-direction:column; }
   .side-alt .status:first-of-type { margin-top:0; }
@@ -2488,7 +2502,7 @@
   #panel-cam .cam-sec .cam-notk { flex:1 1 220px; } #panel-cam .cam-sec .cam-notk input { flex:1; min-width:0; }
   #panel-cam #camTur { display:inline-flex; gap:0; } #panel-cam #camTur .btn + .btn { border-left:0; }
   #panel-cam .cam-iki { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:12px; align-items:start; }
-  #panel-cam .cam-sag { position:sticky; top:12px; min-width:0; }
+  #panel-cam .cam-sag { min-width:0; }
   #panel-cam #camGorsel iframe { display:block; width:100%; height:60vh; border:0; } #panel-cam #camGorsel img { display:block; width:100%; height:auto; }
   #panel-cam .cam-bas { display:flex; align-items:center; gap:6px; margin:10px 0 4px; font-size:var(--y3); } #panel-cam .cam-bas .btn { margin-left:auto; }
   #panel-cam .cam-tablo { width:100%; border-collapse:collapse; } #panel-cam .cam-tablo th { font-size:var(--y1); padding:3px 4px; text-align:left; } #panel-cam .cam-tablo td { padding:2px 4px; }
@@ -2777,7 +2791,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-24-r474</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-24-r475</div>
     </div>
   </nav>
   <main>
@@ -4632,6 +4646,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   document.querySelectorAll('.navbtn[data-tab]').forEach(function(btn){
     btn.addEventListener('click', function(){
       var onceki = aktifSekme(), sessiz = adresSessiz();
+      yerSakla(); // r475
       document.querySelectorAll('.navbtn').forEach(function(b){ b.classList.remove('active'); });
       document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
       btn.classList.add('active');
@@ -12357,7 +12372,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // r352: geçmiş satırı { ozerp, n: uygulama içindeki sıra (0 = ilk açılan), alt: sayfa içi sekme } — Geri düğmesi n > 0 iken çalışır
   function gecmisN(){ var s = history.state; return (s && s.ozerp && s.n) || 0; }
   function gecmisDurum(yeni, alt){ var o = { ozerp: 1, n: gecmisN() + (yeni ? 1 : 0) }; if (alt) o.alt = alt; return o; }
-  function geriBtnGuncelle(){ var b = byId('geriBtn'); if (b) b.disabled = !(gecmisN() > 0); }
+  function geriBtnGuncelle(){ var b = byId('geriBtn'); if (b) b.disabled = !(gecmisN() > 0); _yer.n = gecmisN(); }
   // degistir: geçmişe yeni satır açmadan bulunulan satırı günceller
   function adresYaz(tab, id, degistir){
     if (adresSessiz() || !tab) return;
@@ -12384,6 +12399,48 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var b = Array.prototype.find.call(document.querySelectorAll('.sidebar .navbtn[data-tab]'), function(x){ return sekmeIzinli(x.dataset.tab); });
     return b ? b.dataset.tab : 'ozet';
   }
+  // ---------- r475: Geri / İleri ile dönülen sayfa kaldığı yerden açılır ----------
+  // Sayfadan (ya da sayfa içi sekmeden) çıkarken o geçmiş satırının yeri bellekte tutulur: kaydırma, listede çizilmiş satır sayısı, tablo
+  // kutusunun yeri, arama yazısı ve süzgeçler. Menüden ya da bağlantıyla açılan sayfa yine baştan başlar. Hiçbir yere yazılmaz, yenileyince silinir.
+  var _yer = { satir: {}, n: 0, don: null, tur: 0 };
+  function yerSakla(){
+    if (!_adres || !_adres.aktif) return;
+    var tab = aktifSekme(), panel = byId('panel-' + tab), l = {};
+    if (!panel || String(_adres.son || '').replace(/^#\/?/, '').split('/')[0] !== tab) return; // kayıt aranırken arada gezilen sayfa
+    panel.querySelectorAll('[id]').forEach(function(el){
+      if (!el._lfArac && !el._parca) return;
+      var kutu = el._tg && el._tg.querySelector('.tg-kutu');
+      l[el.id] = { ara: LISTE_FILTRE[el.id] || '', lf: JSON.stringify(lfAyar(el)), n: el._parca ? el._parca.n : 0, limit: el._tg ? tgDurum(el.id).limit : 0, kay: kutu ? { ust: kutu.scrollTop, sol: kutu.scrollLeft } : null };
+    });
+    _yer.satir[_yer.n] = { adres: _adres.son, y: window.scrollY, l: l };
+  }
+  function yerBul(){ var y = _yer.satir[gecmisN()]; return y && y.adres === location.hash ? y : null; }
+  // Listeler çizilmeden önce: arama ve süzgeçler ayrılırkenki hâline döner, aynı sayıda satır çizilir (listeleriBasaAl çağırır)
+  function yerListeler(l){
+    Object.keys(l).forEach(function(id){
+      var el = byId(id), s = l[id]; if (!el) return;
+      if (el.tagName === 'TABLE') el._parcaIlk = s.n;
+      if (el._tg){ tgDurum(id).limit = Math.max(TG_LIMIT, s.limit || 0); el._tgKay = s.kay; }
+      if ((LISTE_FILTRE[id] || '') !== s.ara){ LISTE_FILTRE[id] = s.ara; var i = el._lfArac && el._lfArac.querySelector('input[type=search]'); if (i) i.value = s.ara; }
+      if (JSON.stringify(lfAyar(el)) !== s.lf){ var a = tgAyar(id); a.lf = JSON.parse(s.lf); tgAyarYaz(id, a); }
+    });
+  }
+  // Bazı bölümler sayfadan az sonra çizilir: yer kısa süre yeniden denenir; kullanıcı kaydırır ya da tuşa basarsa bırakılır
+  function yereDon(tab, y){
+    var tur = ++_yer.tur, git = function(){ if (tur === _yer.tur && aktifSekme() === tab && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y); };
+    git(); [60, 160, 320].forEach(function(ms){ setTimeout(git, ms); });
+  }
+  ['wheel', 'touchstart', 'mousedown', 'keydown'].forEach(function(ad){ window.addEventListener(ad, function(){ _yer.tur++; }, { passive: true, capture: true }); });
+  // Sabit üst çubuk: menünün ve çubuğun yüksekliği (CSS: --ust-yuk, --cubuk-yuk)
+  function ustOlc(){
+    var kok = document.documentElement.style, sb = document.querySelector('.sidebar'), tb = document.querySelector('main > .topbar');
+    var menu = sb && ustMenuMu() ? sb.offsetHeight : 0, cubuk = tb ? tb.offsetHeight : 0;
+    if (_yer.menu !== menu) kok.setProperty('--ust-yuk', (_yer.menu = menu) + 'px');
+    if (_yer.cubuk !== cubuk) kok.setProperty('--cubuk-yuk', (_yer.cubuk = cubuk) + 'px');
+  }
+  if (window.ResizeObserver) (function(){ var g = new ResizeObserver(ustOlc); document.querySelectorAll('.sidebar, main > .topbar').forEach(function(x){ g.observe(x); }); })();
+  window.addEventListener('scroll', function(){ document.body.classList.toggle('kaydi', window.scrollY > 4); }, { passive: true });
+
   // Adresteki sayfayı / kaydı açar (ilk açılış, yenileme, Geri / İleri). Geçersiz adres Özet'e, yetkisiz sayfa izinli ilk sayfaya düşer.
   function adresUygula(ilk){
     var a = adresOku();
@@ -12394,7 +12451,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     else if (id && !/^[\w-]{1,80}$/.test(id)){ uyari = 'Adresteki kayıt numarası geçersiz; sayfa açıldı.'; id = ''; }
     _adres.sessiz = true;
     try {
-      if (id) gitKayit(tab, id, function(){ toast('Adresteki kayıt bulunamadı (silinmiş olabilir); sayfa açıldı.'); try { history.replaceState(gecmisDurum(false), '', adresMetni(tab, '')); } catch(e){} _adres.son = location.hash; });
+      // r475: kayda bağlantıyla gelinmiş, sonra sayfadan çıkılmış: dönünce kaydı yeniden aramak yerine sayfa bırakıldığı gibi açılır
+      var birakilan = !!(id && _yer.don && !KAYIT_ACICI[tab]); if (birakilan) gitSekme(tab);
+      if (birakilan && document.querySelector('#panel-' + tab + ' [data-rid="' + id + '"]')){}
+      else if (id) gitKayit(tab, id, function(){ toast('Adresteki kayıt bulunamadı (silinmiş olabilir); sayfa açıldı.'); try { history.replaceState(gecmisDurum(false), '', adresMetni(tab, '')); } catch(e){} _adres.son = location.hash; });
       else if (!ilk || aktifSekme() !== tab) gitSekme(tab);
     } finally { _adres.sessiz = false; }
     if (uyari || !a.tab){ try { history.replaceState(gecmisDurum(false, history.state && history.state.alt), '', adresMetni(tab, id)); } catch(e){} }
@@ -12428,8 +12488,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       else if (atolye) toast('Atölye modunda Geri operatör ekranından çıkarmaz. Menüye dönmek için atölye modunu kapatın.');
       return;
     }
-    if (ayniSayfa){ altSekmeUygula(history.state.alt); geriBtnGuncelle(); return; }
-    adresUygula(false);
+    if (ayniSayfa){
+      if (gecmisN() === _yer.n) return; // hashchange: popstate zaten uyguladı
+      yerSakla(); var yer = yerBul();
+      altSekmeUygula(history.state.alt); geriBtnGuncelle(); if (yer) yereDon(aktifSekme(), yer.y); return;
+    }
+    _yer.don = yerBul();
+    try { adresUygula(false); } finally { _yer.don = null; }
   }
   window.addEventListener('popstate', adresGeriIleri);
   window.addEventListener('hashchange', adresGeriIleri);
@@ -12460,6 +12525,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var bar = b.parentNode, onceki = bar && Array.prototype.find.call(bar.querySelectorAll('button'), function(x){ return x !== b && x.classList.contains('aktif'); });
     var eski = onceki ? altSekmeKimlik(onceki) : null;
     if (!eski || eski.a !== yeni.a) return; // önceden seçili sekme yoksa (aç / kapa düğmesi) geçmişe yazılmaz
+    yerSakla(); // r475
     try {
       history.replaceState(gecmisDurum(false, eski), '', location.hash);
       history.pushState(gecmisDurum(true, yeni), '', location.hash);
@@ -12491,7 +12557,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     listeleriBasaAl(tab);
     sekmeListeleriniCiz(tab);
     try { renderEkModuller(); } catch(e){ renderHatasi('sekme', e); }
-    try { window.scrollTo(0,0); } catch(e){}
+    var yer = _yer.don; _yer.don = null; _yer.tur++; // r475: Geri / İleri ile dönülüyorsa kaldığı yer, değilse sayfa başı
+    if (yer) yereDon(tab, yer.y); else try { window.scrollTo(0,0); } catch(e){}
   }
 
   function renderEkModuller(){
@@ -13553,6 +13620,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var panel = byId('panel-' + tab); if (!panel) return;
     panel.querySelectorAll('table[id]').forEach(function(t){ t._parca = null; });
     panel.querySelectorAll('.tg').forEach(function(tg){ if (tg.__el) tgDurum(tg.__el.id).limit = TG_LIMIT, tg.__el._tgKay = null; });
+    if (_yer.don) yerListeler(_yer.don.l);
   }
 
   // --- Parça parça çizilen düz tablo (<table id>): tablo._parca = P
@@ -13563,7 +13631,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var eski = tablo._parca;
     P.liste = P.liste.slice(); tablo._parca = P;
     parcaSuz(tablo);
-    parcaBastan(tablo, eski && eski.imza === P.imza ? eski.n : 0);
+    parcaBastan(tablo, eski && eski.imza === P.imza ? eski.n : tablo._parcaIlk); tablo._parcaIlk = 0;
   }
   function parcaBastan(tablo, n){
     tablo._parca.n = 0; tablo.tBodies[0].innerHTML = '';
@@ -14329,6 +14397,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var acik = function(x){ var el = byId(x); return !!(el && el.classList.contains('open')); };
     if (acik('userGateOverlay') || acik('girisOverlay')) return;
     _adres.aktif = true;
+    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch(e){} // r475: dönülen sayfanın yerini program koyar (yereDon)
     setTimeout(function(){ try { adresUygula(true); } catch(e){ renderHatasi('adres', e); } }, 0);
   }
   EK_HER_ZAMAN.push(adresBaslat);
