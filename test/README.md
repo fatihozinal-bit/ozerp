@@ -1,7 +1,7 @@
 # OzERP otomatik testleri
 
 Program, gerçek veriye hiç dokunmadan örnek bir fason atölyenin 13 aylık kayıtlarıyla açılır. Saat 08.12.2026 10:00'da (İstanbul) sabittir.
-Test sekiz şeye bakar:
+Test dokuz şeye bakar:
 
 1. **Hesaplar değişti mi?** `olcumler.js`'deki her ölçüm (Özet kartları, dönem şeridi ve çalışma günü, ay sonu tahmini, kasa, KDV, vergi borçları, gelir tablosu,
    açık alacaklar, stok, kredi…) program içinde hesaplanır ve `beklenen.json` ile karşılaştırılır.
@@ -35,6 +35,9 @@ Test sekiz şeye bakar:
 8. **Uzun listeler eksiksiz mi?** (`liste.js`) Listelerin önce yalnız ilk 100 satırı çizilir (r471). Aramanın, sayacın, toplam satırının,
    CSV'nin ve kayda gitmenin çizilmemiş kayıtları da kapsadığı, kaydırınca hepsinin geldiği denetlenir. `surum.json` ile `index.html`'deki
    sürüm numarası da burada karşılaştırılır: **yeni sürümde ikisi birlikte artırılır**, yoksa "Yeni sürüm yayınlandı" bildirimi yanılır.
+9. **Görünüm tek dilde mi?** (`tasarim.js`, r472) Yazı boyutu, köşe, gölge ve renkler yalnız `index.html`'in başındaki `:root` değişkenlerinden
+   gelmeli (kâğıda basılan çıktılar hariç). Bir sayfada en çok bir mavi (ana) düğme olmalı; düğmelerde emoji değil çizgi simge kullanılmalı;
+   para işaretli tutar tam sayı ya da iki haneli yazılmalı. Yalnız stil kuralları için: `node test/tasarim.js`.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

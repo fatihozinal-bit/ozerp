@@ -62,14 +62,21 @@ Bilinen iki küçük fark: tarayıcının kendi araması (Ctrl+F) henüz çizilm
 
 Kayda gitme (arama, bağlantı) tablo görünümünde kaydın satırına kaydırır ve satırı vurgular; r470'te liste başta kalıyordu.
 
-### Aşama 2: Görünüm (tek tasarım dili)
+### Aşama 2: Görünüm (tek tasarım dili) — r472, hazır, yayın onayı bekliyor
 
-- [ ] Ölçüler tek yerde: 6 yazı boyutu, 3 köşe, 2 gölge, tek boşluk ölçeği. Renkler yalnız değişkenden gelir; tanımsız olanlar tanımlanır.
-- [ ] Kart ve bloklarda gri başlık bandı ve kalın renkli kenar kalkar. Renk yalnız anlam taşıdığında kullanılır (zarar, gecikme, onay).
-- [ ] Her sayfada tek ana düğme mavi, diğerleri sade. Düğmelerdeki emojiler yerine tek tip çizgi simgeler gelir.
-- [ ] Tutarlar her zaman iki haneli ya da tam sayı, sütun içinde aynı. Kur kutusu virgüllü.
+- [x] Ölçüler tek yerde: 6 yazı boyutu (atölye ekranında bir de 28 px), 3 köşe, 2 gölge. Renkler yalnız değişkenden gelir; tanımsız olan
+  kalmadı. Boşluk ölçeği ana bileşenlerde (blok, kart, araç satırı) kullanılıyor, küçük iç boşluklarda henüz değil.
+- [x] Kart ve bloklarda gri başlık bandı ve kalın renkli kenar kalktı. Renk yalnız anlam taşıdığında kullanılıyor (zarar, gecikme, onay, makine durumu).
+- [x] Her sayfada en çok bir mavi düğme var, diğerleri sade. Seçili dönem ve sekme mavi düğme değil, açık mavi zemin. Düğmelerdeki
+  emojiler yerine tek tip çizgi simgeler geldi; menülerde yalnız yazı var.
+- [x] Para işaretli tutarlar iki haneli ya da tam sayı. Kur kutusu virgüllü; virgül de nokta da kabul edilir.
+- [x] Yolda düzeltilen eski kusurlar: telefonda Aylık kapasite tablosunda ürün ve kalem adları görünmüyordu; bazı seçim kutuları telefonda
+  sağdan taşıyordu; pencere boyutu değişince menü başlıkları büyük harfe dönüyordu.
 
-**Bitti sayılması için:** hesaplar aynı kalır; 65 sayfanın masaüstü ve telefon ekran görüntüleri önce / sonra karşılaştırılır.
+**Ölçüldü (örnek veri, r471 ile yan yana):** 49 hesap ölçümü aynı. 88 görünümün bütün metni, yazım farkları dışında aynı. 65 sayfa masaüstü ve
+telefonda, 77 yeni kayıt formu açılıp bakıldı; hata yok. Ekrana sığan kayıt sayısı masaüstünde aynı. Açılış ve sayfa geçiş süreleri aynı kaldı.
+Müşteriye giden çıktıların (fatura, sipariş, irsaliye…) düzeni değişmedi, yalnız tutarlar iki haneli yazılıyor.
+Kurallar `test/tasarim.js` ile her sürümde denetleniyor.
 
 ### Aşama 3: Sade listeler ve telefon
 
