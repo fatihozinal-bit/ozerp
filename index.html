@@ -2777,7 +2777,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-24-r474</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-24-r475</div>
     </div>
   </nav>
   <main>
@@ -2836,7 +2836,6 @@ Kesikli çubuklar gelecek 3 ayın tahmini: sönümlü Holt (eğilim zamanla fren
       <div class="block" id="ozetAnaliz"></div>
       </div>
       <div id="ozetGizliDepo" hidden></div>
-      <div id="ozetVirgoBorc"></div>
     </section>
 
     <!-- r390: Takvim Özet'ten çıktı, kendi sayfası (menüde Özet'in altında, telefonda alt çubukta) -->
@@ -8493,7 +8492,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var sfv = null; try { if (sevkFaturaGorunur()) sfv = sevkFaturaVerisi(); } catch(e){ renderHatasi('Sevkiyat & fatura', e); } // r381
     // r390: kartlar kullanıcı isteğiyle sadeleşti: Üretilen (adet) kalktı (Üretim Kayıtları'nda), Gelir (KDV hariç) kalktı; yerine dönemde
     // kesilen satış faturaları (KDV hariç / KDV / KDV dahil; tıklayınca Satış Faturaları). Sıra: Stok · Gider · Kesilen fatura · Kazanç ·
-    // Ay sonu tahmini · Kasa & banka · KDV · Fire · € borç (makine). r407: Kazanç'tan sonra Elde kalacak nakit (r435: kaldırıldı)
+    // Ay sonu tahmini · Kasa & banka · KDV · Fire. r407: Kazanç'tan sonra Elde kalacak nakit (r435: kaldırıldı)
     // r382: kazanç iki ölçüyle: üretime göre (üretim karşılığı) ve faturaya göre (kesilen fatura − iade); gider ikisinden de düşülür
     // r420: "Üretim" satırı yerine "Stok dahil"; r429 (kullanıcı isteği): Stok dahil de kalktı — Kazanç yalnız kesilen fatura − iade − gider
     var fg = null; try { if (sekmeIzinli('faturalar')) fg = ozetFaturaGelir(); } catch(e){ renderHatasi('Fatura geliri', e); }
@@ -8528,10 +8527,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var fireO = (iyi+fire) ? fire/(iyi+fire)*100 : null, yzB = function(v){ return '%' + fmt2(v); };
     cards.push({label:'Fire oranı', value: fireO != null ? '%'+fmt2(fireO) : '-', cls:'', detay:'fire', sub: kSar('k:fire' + kDonemEk(), fmt(fire)+' adet'),
       rozet: fireO != null ? rz(function(){ return ozetKartRozet('fireOran', fireO, 'Fire oranı', -1, yzB); }) : '', mini: rz(function(){ return ozetMiniAkis('fireOran', 'Fire oranı', yzB); })});
-    // r370: € borç (makine): MS Mekanik Sanatlar faturalarının fatura günü kuruyla € karşılığı − € borç ödemeleri; tıklayınca ayrıntı
-    if (sekmeIzinli('virgo')) try { var eb = virgoIkiBorc(), ebKur = virgoGunKuru(todayISO());
-      cards.push({ label: '€ borç (makine)', value: virgoEur(eb.eur.eur), cls: 'accent', detay: 'eurborc', sub: virgoEurCariler().length ? 'ödenen ' + virgoEur(eb.eurOdenen.eur) + (ebKur ? ' · ≈ ₺' + fmt(eb.eur.eur * ebKur) + ' bugünkü kurla' : '') : 'MS Mekanik Sanatlar cari kartı bulunamadı — tıklayıp seçin' });
-    } catch(e){ renderHatasi('€ borç', e); }
+    // r475 (kullanıcı isteği): € borç (makine) kartı Özet'ten kaldırıldı, € borç artık izlenmiyor (MS Mekanik Sanatlar faturaları ve Virgo hesabı duruyor)
     document.getElementById('ozetCards').innerHTML = cards.map(function(c){
       return '<div class="card '+c.cls+(c.detay?' tiklanir" data-ozetdetay="'+c.detay+'" title="'+escAttr(c.title || 'Hesabı görmek için tıklayın'):'')+'"><div class="label">'+c.label+(c.detay?' <span class="kart-ok">›</span>':'')+'</div><div class="value">'+c.value+'</div>'+(c.rozet||'')+(c.sub?'<div class="sub">'+c.sub+'</div>':'')+(c.mini||'')+'</div>';
     }).join('');
@@ -8542,7 +8538,6 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     try { renderOzetOnay(); } catch(e){ renderHatasi('Onay bekleyen işler', e); } // r412
     try { renderOzetDonemSerit(); } catch(e){ renderHatasi('dönem şeridi', e); }
     renderOzetTrendGrafik();
-    try { renderOzetVirgoBorc(); } catch(e){ renderHatasi('Virgo borcu', e); }
     try { renderOzetSevkFatura(sfv); } catch(e){ renderHatasi('Sevkiyat & fatura', e); }
     // r448: 13 haftalık nakit projeksiyonu Özet'ten kaldırıldı (Finans raporları'nda duruyor)
     try { renderOzetTakvimIsi(); } catch(e){ renderHatasi('Üretim takvimi', e); } // r438 (C6)
@@ -18269,9 +18264,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // r280: iki borç, ikisi de ₺ izlenir. "Virgo ₺ fatura" (r278'de "Makine borcu" adıyla) yalnız formda o seçilen kayıtlar (KDV hariç);
   // kategoriye bakılmaz (r277'de kategori Makine kendiliğinden ayrılıyordu; varsayılan kategori Makine olduğu için günlük alımlar kaymıştı).
   // Kartta ₺, altında bugünkü kurla küçük € karşılığı (bilgi). Diğer her şey Virgo borcunda.
-  // Eski değerler: '₺ sabit (devirde ₺ mahsup)', 'Makine borcu (€)' (r277) ve 'Makine borcu' (r278) Virgo ₺ fatura, '€ (varsayılan)' Otomatik (virgoYeniAd çevirir).
-  var VIRGO_BORC_PB = ['Otomatik', 'Virgo borcu', 'Virgo ₺ fatura', 'Virgo € borcu (makine)']; // r368: 4. seçenek yeni € (makine) borcu ödemesi
-  var VIRGO_ESKI_BORC_PB = { '₺ sabit (devirde ₺ mahsup)': VIRGO_BORC_PB[2], 'Makine borcu (€)': VIRGO_BORC_PB[2], 'Makine borcu': VIRGO_BORC_PB[2], 'Virgo borcu (₺)': VIRGO_BORC_PB[1], '€ (varsayılan)': VIRGO_BORC_PB[0] };
+  // Eski değerler: '₺ sabit (devirde ₺ mahsup)', 'Makine borcu (€)' (r277) ve 'Makine borcu' (r278) Virgo ₺ fatura, '€ (varsayılan)' Otomatik;
+  // 'Virgo € borcu (makine)' (r368, r475'te kalktı) Virgo borcu sayılır (virgoYeniAd çevirir).
+  var VIRGO_BORC_PB = ['Otomatik', 'Virgo borcu', 'Virgo ₺ fatura'];
+  var VIRGO_ESKI_BORC_PB = { '₺ sabit (devirde ₺ mahsup)': VIRGO_BORC_PB[2], 'Makine borcu (€)': VIRGO_BORC_PB[2], 'Makine borcu': VIRGO_BORC_PB[2], 'Virgo borcu (₺)': VIRGO_BORC_PB[1], 'Virgo € borcu (makine)': VIRGO_BORC_PB[1], '€ (varsayılan)': VIRGO_BORC_PB[0] };
   function virgoTlFaturaMi(v, tip, kaynak){
     if (!(tip === 'geri' || (tip === 'harcama' && kaynak === 'kb'))) return false;
     return v.borcPb === VIRGO_BORC_PB[2];
@@ -18395,18 +18391,17 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         aciklama: muhAyAdi(b.ay) + ' bordrosu' + (b.kisi ? ' (' + b.kisi + ' kişi)' : ''), paraBirimi: '₺', tutarTuru: 'KDV hariç', tutar: h.maliyet, kdvOrani: '0', fatura: VIRGO_FATURA[1], kur: kur, tl: h.maliyet, eur: kur ? muhR2(h.maliyet / kur) : 0, kdvTl: 0, kdvEur: 0 }); });
     // r375: ortağın kendi cebinden yaptığı ödeme (tedarikçiye) ya da gider: belge Virgo'nun (yukarıda Virgo ödedi sayılır, borca KDV hariç girer),
     // parayı ortak verdi → Virgo'ya geri ödeme sayılır: ödeyen ortak, KDV dahil tutar. Net etki: Virgo'nun indirdiği KDV borçtan düşer, tutarın tamamı ortağın katkısı.
-    // € borç tedarikçisinin (makine) faturasıysa € borçtan (ödeme günü kuruyla), değilse ₺ borçtan düşer.
-    var ortakOdeme = [], eurCari = virgoEurCariler();
+    var ortakOdeme = [];
     [['odemeler', 'ödeme', 'kasabanka'], ['giderler', 'gider', 'giderler']].forEach(function(c){
       (state[c[0]] || []).forEach(function(r){
         if (!r.odeyenOrtak || virgoErpEskiMi(r) || !/^\d{4}-\d{2}-\d{2}/.test(r.tarih || '')) return;
         if (c[0] === 'giderler' && r.odemeDurumu !== 'Ödendi') return;
         var tl = c[0] === 'odemeler' ? odemeTL(r) : muhR2(belgeTL(r, 'tutar', 'belgeTutar') + belgeTL(r, 'kdvTutar', 'belgeKdv')); if (!(tl > 0.004)) return;
         var af = c[0] === 'odemeler' && r.alisFaturaId ? (state.alisFaturalari || []).find(function(f){ return f.id === r.alisFaturaId; }) : null;
-        var cari = c[0] === 'odemeler' ? r.cariId || (af && af.tedarikciId) || '' : r.cariId || '', eurMi = !!cari && eurCari.indexOf(cari) > -1, kur = muhKur(r.tarih, r.kur) || 0;
+        var cari = c[0] === 'odemeler' ? r.cariId || (af && af.tedarikciId) || '' : r.cariId || '', kur = muhKur(r.tarih, r.kur) || 0;
         var belge = c[0] === 'odemeler' ? (af ? af.faturaNo || af.no || '' : r.belgeNo || '') : r.belgeNo || '';
         ortakOdeme.push({ id: 'erp:ortak:' + c[0] + ':' + r.id, tur: 'virgo', _erp: { col: c[0], id: r.id, tab: c[2], etiket: c[1] + ' (ortak cebinden)' }, olusturma: r.olusturma || '', tarih: String(r.tarih).slice(0, 10),
-          hareket: VIRGO_HAREKET[2], odeyen: r.odeyenOrtak, kaynak: VIRGO_KAYNAK[0], kategori: '', borcPb: eurMi ? VIRGO_BORC_PB[3] : VIRGO_BORC_PB[1], kazancDus: 'Hayır', omurYil: '', odemeSekli: 'Mahsup', durum: 'Ödendi',
+          hareket: VIRGO_HAREKET[2], odeyen: r.odeyenOrtak, kaynak: VIRGO_KAYNAK[0], kategori: '', borcPb: VIRGO_BORC_PB[1], kazancDus: 'Hayır', omurYil: '', odemeSekli: 'Mahsup', durum: 'Ödendi',
           saticiId: cari, belgeNo: belge, ettn: '', aciklama: [cari ? cariAdi(cari) : (r.tur || ''), belge, r.odeyenOrtak + ' kendi cebinden ödedi (KDV dahil)'].filter(Boolean).join(' · '),
           paraBirimi: '₺', tutarTuru: 'KDV hariç', tutar: muhR2(tl), kdvOrani: '0', fatura: VIRGO_FATURA[0], kur: kur, tl: muhR2(tl), eur: kur ? muhR2(tl / kur) : 0, kdvTl: 0, kdvEur: 0, ortakOdemesi: true });
       });
@@ -18868,182 +18863,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         return '<div class="card"><div class="label">Son mutabakat · ' + esc(kvTarihTR(son.tarih)) + '</div><div class="value">' + virgoTl(an.tl) + '</div><div class="sub">' + virgoEur(an.eur) + ' · program ' + virgoET(p) + ' · ' + (Math.abs(f) < 0.5 ? '<span class="pos">✓ tutuyor</span>' : '<span class="neg">fark ' + virgoET({ eur: f, tl: f * (Number(son.kur) || virgoGunKuru(son.tarih)) }) + '</span>') + '</div></div>'; })() +
       '</div>';
   }
-  // r368: Virgo borcu iki kalem. € borç (makine): yalnız € borç tedarikçisinden (varsayılan MS Mekanik Sanatlar) Virgo'nun ödediği faturalar,
-  // fatura günü kuruyla € (KDV hariç; Virgo adına fatura). ₺ borç: Virgo'nun ödediği diğer her şey + Virgo'dan alınan para − Virgo'nun indirdiği KDV.
-  // Ödemeler: "Virgo € borcu (makine)" seçilen geri ödemeler € borçtan (ödeme günü kuruyla), diğerleri
-  // ve sevk mahsubu ₺ borçtan düşer. Sevkte "Virgo para ödedi" seçilen tutar elimizdeki sevk parasıdır; Özet'teki dağıtımla önce ₺ borç, kalanı € borç ödenir.
-  function virgoEurCariler(){
-    var c = (state.config || {}).virgoEurCariler; if (Array.isArray(c) && c.length) return c;
-    var sade = function(t){ return String(t || '').toLocaleLowerCase('tr').replace(/[^a-zçğıöşü0-9]/g, ''); }; // r370: 'MEKANİK' (Türkçe İ) /i ile eşleşmiyordu
-    var m = (state.musteriler || []).find(function(x){ var a = sade(x.ad) + ' ' + sade(x.unvan); return /msmekanik/.test(a) || /mekaniksanat/.test(a); });
-    return m ? [m.id] : [];
-  }
-  function virgoEurOdemeMi(v){ return v.borcPb === VIRGO_BORC_PB[3]; } // yalnız 'Virgo € borcu (makine)'; eski 'Virgo ₺ fatura' ₺ borçtan düşer
-  var _vgIki = null;
-  function virgoIkiBorc(){
-    var l = virgoKayitlari(); if (_vgIki && _vgIki.l === l && _vgIki.c === state.config) return _vgIki.r;
-    var cari = virgoEurCariler(), r = { eur: { eur: 0, tl: 0 }, eurFatura: { eur: 0, tl: 0 }, eurOdenen: { eur: 0, tl: 0 }, tl: 0, elde: 0, sevkPara: 0, dagitilan: 0, eurL: [], tlL: [], eldeL: [], msOdenmemis: 0 };
-    var ekle = function(liste, v, tl, eur){ liste.push({ v: v, n: virgoNorm(v), tl: muhR2(tl), eur: eur == null ? null : muhR2(eur) }); };
-    l.forEach(function(v){ var n = virgoNorm(v), ms = n.tip === 'harcama' && cari.indexOf(v.saticiId) > -1; // r370: MS faturası kim ödediyse € borç
-      // € borç fatura kesilince doğar (Virgo tedarikçiye ödemiş olsun olmasın); diğer kayıtlar ödenince sayılır
-      if (!n.odendi && !ms) return;
-      if (!n.odendi) r.msOdenmemis += n.m.tl;
-      if (n.tip === 'harcama'){
-        if (ms){ r.eur.eur += n.haric.eur; r.eur.tl += n.haric.tl; r.eurFatura.eur += n.haric.eur; r.eurFatura.tl += n.haric.tl; ekle(r.eurL, v, n.haric.tl, n.haric.eur); }
-        else if (n.kaynak === 'kb'){ r.tl += n.m.tl; ekle(r.tlL, v, n.m.tl); }
-        else if (n.iade.tl){ r.tl -= n.iade.tl; ekle(r.tlL, v, -n.iade.tl); }
-      } else if (n.tip === 'alinan'){ r.tl += n.tl; ekle(r.tlL, v, n.tl); }
-      else if (n.tip === 'geri'){
-        if (!n.sevk && virgoEurOdemeMi(v)){ r.eur.eur -= n.eur; r.eur.tl -= n.tl; r.eurOdenen.eur += n.eur; r.eurOdenen.tl += n.tl; ekle(r.eurL, v, -n.tl, -n.eur); } else { r.tl -= n.tl; ekle(r.tlL, v, -n.tl); }
-        if (v.sevkParasi){ r.dagitilan += n.tl; ekle(r.eldeL, v, -n.tl); }
-      } else if (n.tip === 'sevkPara'){ r.sevkPara += n.tl; ekle(r.eldeL, v, n.tl); }
-    });
-    r.elde = muhR2(r.sevkPara - r.dagitilan); r.tl = muhR2(r.tl); r.eur.eur = muhR2(r.eur.eur); r.eur.tl = muhR2(r.eur.tl);
-    _vgIki = { l: l, c: state.config, r: r }; return r;
-  }
-  function virgoIkiDetay(tur){
-    var r = virgoIkiBorc(), L = tur === 'eur' ? r.eurL : tur === 'tl' ? r.tlL : r.eldeL;
-    var bas = { eur: '€ borç (makine)', tl: '₺ borç (faturalar)', elde: 'Elimizdeki sevk parası' }[tur];
-    var top = L.reduce(function(a, x){ a.tl += x.tl; a.eur += x.eur || 0; return a; }, { tl: 0, eur: 0 });
-    var html = '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Tarih</th><th>Kayıt</th><th>Firma / kişi</th><th>Açıklama</th><th class="num">₺</th>' + (tur === 'eur' ? '<th class="num">Kur</th><th class="num">€</th>' : '') + '</tr></thead><tbody>' +
-      L.slice().sort(function(a, b){ return (a.v.tarih || '').localeCompare(b.v.tarih || ''); }).map(function(x){ var v = x.v;
-        return '<tr class="vg-tik" data-vduzelt="' + escAttr(v.id) + '" title="Kaydı açmak için tıklayın"><td>' + esc(kvTarihTR(v.tarih)) + '</td><td>' + esc(virgoTipAd(x.n)) + '</td><td>' + esc(v.saticiId ? cariAdi(v.saticiId) : x.n.kisi) + '</td><td>' + esc(v.aciklama || v.kategori || '') + '</td><td class="num' + (x.tl < 0 ? ' pos' : '') + '">' + virgoTl(x.tl) + '</td>' +
-          (tur === 'eur' ? '<td class="num">' + (x.eur ? '₺' + kurYazi(Math.abs(x.tl / x.eur)) : '—') + '</td><td class="num' + (x.eur < 0 ? ' pos' : '') + '"><b>' + virgoEur(x.eur) + '</b></td>' : '') + '</tr>'; }).join('') +
-      '<tr class="kv-alt"><td colspan="4"><b>Toplam</b></td><td class="num"><b>' + virgoTl(top.tl) + '</b></td>' + (tur === 'eur' ? '<td></td><td class="num"><b>' + virgoEur(top.eur) + '</b></td>' : '') + '</tr></tbody></table></div>' +
-      (tur === 'eur' ? '<div class="helper" style="margin-top:6px">€ borç fatura günü kuruyla sabittir; ₺ karşılığı (ödenen) bilgi içindir. Ödeme, ödeme günü kuruyla €\'ya çevrilip düşer.</div>' : '');
-    modalAc({ title: bas, kaydetYok: true, genislik: 'genis', html: L.length ? html : '<div class="empty">Kayıt yok.</div>', onOpen: function(f, kapat){ f.addEventListener('click', function(e){ var z = e.target.closest('[data-vduzelt]'); if (!z) return; kapat(); virgoKayitAc(z.dataset.vduzelt); }); } });
-  }
-  function virgoIkiBorcHtml(){
-    var r = virgoIkiBorc(), kur = virgoGunKuru(todayISO()), cari = virgoEurCariler(), bugun = todayISO();
-    var kart = function(ad, ipucu, deger, alt, tur, cls){ return '<div class="card vg-satir' + (cls ? ' ' + cls : '') + '" data-vikidetay="' + tur + '" title="Kayıtları için tıklayın"><div class="label">' + ad + ' ' + infoIco(ipucu) + '</div><div class="value">' + deger + '</div>' + (alt ? '<div class="sub">' + alt + '</div>' : '') + '</div>'; };
-    var dag = Math.max(0, r.elde), tlPay = Math.min(dag, Math.max(0, r.tl)), eurPay = muhR2(dag - tlPay);
-    var html = '<div class="cards">' +
-      kart('€ borç (makine)', 'Yalnız ' + (cari.length ? cari.map(cariAdi).join(', ') : 'MS Mekanik Sanatlar') + '\'dan Virgo\'nun ödediği faturalar, fatura günü kuruyla € (KDV hariç). Borç € olarak sabit; ödemeler ödeme günü kuruyla €\'ya çevrilip düşer.', virgoEur(r.eur.eur), kur ? '≈ ' + virgoTl(r.eur.eur * kur) + ' bugünkü kurla' : '', 'eur', 'accent') +
-      kart('₺ borç (faturalar)', 'Virgo\'nun bizim için ödediği diğer bütün faturalar (malzeme, kira, elektrik, maaş…) ve Virgo\'dan alınan para; Virgo\'nun indirdiği KDV ve ₺ ödemeler / sevk mahsubu düşülür. Aylık üretimden ₺ mahsuplaşılır.', virgoTl(r.tl), r.tl < -0.5 ? 'eksi: ₺ faturalar fazla ödenmiş' : '', 'tl') +
-      kart('Elimizdeki sevk parası', 'Sevkte "Virgo para ödedi" seçilen kayıtların tutarı − bu paradan yapılan ödemeler (aşağıdaki dağıtım). ₺ borca ya da € borca ödenmeyi bekleyen para.', virgoTl(r.elde), r.sevkPara ? 'gelen ' + virgoTl(r.sevkPara) + ' · ödenen ' + virgoTl(r.dagitilan) : '', 'elde', r.elde > 0.5 ? 'good isaretli' : '') +
-      '</div>';
-    html += '<div class="block" id="vgDagitim"><div class="block-head"><h3>Sevk parasını dağıt ' + infoIco('Sevk girip ürün paraya dönünce: elimizdeki para önce ₺ borca (faturalar) ödenir, kalanı o günün kuruyla €\'ya çevrilip € borçtan (makine) düşer. Tutarları değiştirebilirsiniz. "Ödemeleri kaydet" iki geri ödeme kaydı açar (₺ ve €; kişi: Sevk parası); Ortaklar hareketlerinde görünür, silinip düzeltilebilir.') + '</h3><div class="bh-actions"><button class="btn secondary small" data-vsevkpara="1">+ Sevk gir (para geldi)</button></div></div><div class="block-body">' +
-      '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">' +
-        '<label style="margin:0">Tarih<br><input type="date" data-vdg="tarih" value="' + bugun + '"></label>' +
-        '<label style="margin:0">Dağıtılacak para (₺)<br><input type="number" step="0.01" min="0" data-vdg="top" value="' + (dag ? muhR2(dag) : '') + '" style="width:140px"></label>' +
-        '<label style="margin:0">₺ borca (faturalar)<br><input type="number" step="0.01" min="0" data-vdg="tl" value="' + (dag ? muhR2(tlPay) : '') + '" style="width:140px"></label>' +
-        '<label style="margin:0">Kur (1 € = ₺)<br><input type="number" step="0.0001" min="0" data-vdg="kur" value="' + (kur ? kur : '') + '" style="width:110px"></label>' +
-        '<div style="padding-bottom:6px">€ borca: <b data-vdg-eurtl>' + virgoTl(eurPay) + '</b> = <b data-vdg-eur>' + virgoEur(kur ? eurPay / kur : 0) + '</b></div>' +
-        '<button class="btn secondary small" data-vdgkaydet="1"' + (izinVar('ekle') ? '' : ' disabled') + '>Ödemeleri kaydet</button>' +
-      '</div>' +
-      '<div class="helper" style="margin-top:8px" data-vdg-sonuc>' + virgoDagitimSonuc(dag, tlPay, kur) + '</div>' +
-      (r.msOdenmemis > 0.5 ? '<div class="helper" style="margin-top:4px">€ borca, Virgo\'nun tedarikçiye henüz ödemediği ' + virgoTl(r.msOdenmemis) + '\'lik fatura da dahil (borç fatura kesilince doğar).</div>' : '') +
-      '<div class="muted" style="font-size:var(--y2);margin-top:6px">€ borç tedarikçisi: <select data-vdgcari="1">' + [{ id: '', ad: '— seçin —' }].concat(virgoSaticilar()).map(function(m){ return '<option value="' + escAttr(m.id) + '"' + (cari[0] === m.id ? ' selected' : '') + '>' + esc(m.ad) + '</option>'; }).join('') + '</select></div>' +
-      '</div></div>';
-    return html;
-  }
-  // r368: Özet'te ödemeler — her geri ödeme ve sevk mahsubu hangi borçtan (₺ / €) düştüğüyle
-  function virgoIkiOdemelerHtml(){
-    var l = virgoKayitlari().filter(function(v){ return virgoNorm(v).tip === 'geri'; }).sort(function(a, b){ return (b.tarih || '').localeCompare(a.tarih || '') || String(b.olusturma || '').localeCompare(String(a.olusturma || '')); });
-    var T = { tl: 0, eurTl: 0, eur: 0 };
-    var satir = l.map(function(v){ var n = virgoNorm(v), eurMi = !n.sevk && virgoEurOdemeMi(v), gec = !n.odendi && v.vade && v.vade < todayISO();
-      if (n.odendi){ if (eurMi){ T.eurTl += n.tl; T.eur += n.eur; } else T.tl += n.tl; }
-      return '<tr class="vg-tik" data-vduzelt="' + escAttr(v.id) + '" title="Kaydı açmak için tıklayın"><td>' + esc(kvTarihTR(n.odendi ? v.tarih : (v.vade || v.tarih))) + '</td><td>' + (n.odendi ? '<span class="pos">Ödendi</span>' : '<span class="' + (gec ? 'neg' : 'muted') + '">' + (gec ? 'Gecikti' : 'Planlı') + '</span>') + '</td><td>' + esc(n.sevk ? 'Sevk (mahsup)' : n.kisi) + '</td><td>' + esc(v.aciklama || '') + '</td>' +
-        '<td>' + (eurMi ? '<b>€ borç</b>' : '₺ borç') + '</td><td class="num"><b>' + virgoTl(n.tl) + '</b></td><td class="num">' + (eurMi ? '₺' + kurYazi(Number(v.kur) || virgoGunKuru(v.tarih)) : '') + '</td><td class="num">' + (eurMi ? virgoEur(n.eur) : '') + '</td></tr>'; }).join('');
-    return '<div class="block"><div class="block-head"><h3>Virgo\'ya ödemeler ' + infoIco('Virgo\'ya yapılan geri ödemeler ve sevk mahsubu. € borç ödemeleri ödeme günü kuruyla €\'ya çevrilip € borçtan, diğerleri ₺ borçtan düşer. Satıra tıklayınca kayıt açılır; hangi borçtan düşeceği kayıttaki "Hangi borç" alanıdır.') + '</h3><div class="bh-actions"><button class="btn small" data-vodemegir="1">+ Ödeme gir</button></div></div><div class="block-body">' +
-      (l.length ? '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Tarih</th><th>Durum</th><th>Ödeyen</th><th>Açıklama</th><th>Borç</th><th class="num">₺</th><th class="num">Kur</th><th class="num">€</th></tr></thead><tbody>' + satir +
-        '<tr class="kv-alt"><td colspan="5"><b>Ödenen: ₺ borca ' + virgoTl(T.tl) + ' · € borca ' + virgoTl(T.eurTl) + '</b></td><td class="num"><b>' + virgoTl(T.tl + T.eurTl) + '</b></td><td></td><td class="num"><b>' + virgoEur(T.eur) + '</b></td></tr></tbody></table></div>'
-      : '<div class="empty">Henüz Virgo\'ya ödeme yok.</div>') + '</div></div>';
-  }
-  // r369: € borç (makine) kur farkı ve ay ay borç / kur. Borç € sabit; ₺ karşılığı işlem günlerinin kuruyla (fatura günü / ödeme günü) ve bugünkü kurla.
-  // Kur farkı = bugünkü kurla ₺ − işlem günlerinin kuruyla ₺; artıysa (kur yükseldi) borcun ₺ karşılığı arttı: aleyhimize.
-  function virgoEurKurHtml(){
-    var r = virgoIkiBorc(), L = r.eurL.slice().sort(function(a, b){ return (a.v.tarih || '').localeCompare(b.v.tarih || ''); }); if (!L.length) return '';
-    var bugun = todayISO(), kb = kayitliKur('EUR', bugun), kur = kb ? kb.kur : virgoGunKuru(bugun);
-    var kurH = function(k){ return k ? '₺' + kurYazi(muhR2(k * 10000) / 10000) : '—'; };
-    var fk = function(x){ return '<span class="' + (x > 0.5 ? 'neg' : x < -0.5 ? 'pos' : 'muted') + '" title="' + (x > 0.5 ? 'Aleyhimize: kur yükseldi, borcun ₺ karşılığı arttı' : x < -0.5 ? 'Lehimize: kur düştü' : '') + '">' + (x > 0.004 ? '+' : '') + virgoTl(x) + '</span>'; };
-    var top = L.reduce(function(a, x){ a.tl += x.tl; a.eur += x.eur || 0; return a; }, { tl: 0, eur: 0 }), bTl = top.eur * kur, fark = bTl - top.tl, ort = top.eur ? top.tl / top.eur : 0;
-    var html = '<div class="block"><div class="block-head"><h3>€ borç: kur farkı ve ay ay ' + infoIco('Makine borcu € olarak sabittir: fatura günü kuruyla €\'ya çevrildi, ödemeler ödeme günü kuruyla düşer. ₺ karşılığı kurla değişir. İşlem günlerinin kuruyla ₺: her kayıt kendi günündeki ₺ tutarıyla. Bugünkü kurla ₺: kalan € borç bugün ödense. Kur farkı artıysa (kur yükseldi) aleyhimize, eksiyse lehimize.') + '</h3></div><div class="block-body">' +
-      '<div class="helper" style="margin:0 0 8px">Bugünkü kur <b>1 € = ' + kurH(kur) + '</b>' + (kb ? ' <span class="muted">(' + esc(kb.etiket) + ')</span>' : '') + ' · Kalan € borç <b>' + virgoEur(top.eur) + '</b>; bugün ödense <b>' + virgoTl(bTl) + '</b>. İşlem günlerinin kuruyla ' + virgoTl(top.tl) + (ort ? ' (ortalama 1 € = ' + kurH(ort) + ')' : '') + (Math.abs(fark) > 0.5 ? '; kur farkı <b>' + fk(fark) + '</b> (' + (fark > 0 ? 'kur yükseldi, aleyhimize' : 'kur düştü, lehimize') + ')' : '') + '.</div>' +
-      '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Tarih</th><th>Kalem</th><th>Firma / açıklama</th><th class="num">€</th><th class="num">İşlem günü kuru</th><th class="num">₺ (işlem günü)</th><th class="num">₺ (bugünkü kurla)</th><th class="num">Kur farkı</th></tr></thead><tbody>' +
-      L.map(function(x){ var e = x.eur || 0, b = e * kur;
-        return '<tr class="vg-tik" data-vduzelt="' + escAttr(x.v.id) + '" title="Kaydı açmak için tıklayın"><td>' + esc(kvTarihTR(x.v.tarih)) + '</td><td style="white-space:nowrap">' + (e < 0 ? '− Ödeme' : '+ Fatura') + '</td><td>' + esc((x.v.saticiId ? cariAdi(x.v.saticiId) + ' · ' : '') + (x.v.aciklama || '')) + '</td><td class="num"><b>' + virgoEur(e) + '</b></td><td class="num">' + kurH(e ? Math.abs(x.tl / e) : 0) + '</td><td class="num">' + virgoTl(x.tl) + '</td><td class="num">' + virgoTl(b) + '</td><td class="num">' + fk(b - x.tl) + '</td></tr>'; }).join('') +
-      '<tr class="kv-alt"><td colspan="3"><b>Kalan € borç</b></td><td class="num"><b>' + virgoEur(top.eur) + '</b></td><td class="num">' + kurH(ort) + '</td><td class="num"><b>' + virgoTl(top.tl) + '</b></td><td class="num"><b>' + virgoTl(bTl) + '</b></td><td class="num"><b>' + fk(fark) + '</b></td></tr></tbody></table></div>';
-    // Ay ay: ay sonundaki kalan € borç, ₺ (işlem günleri), ay sonu kuru ve o kurla ₺, bugünkü kurla ₺, kur farkı
-    var ilk = L[0].v.tarih.slice(0, 7), son = bugun.slice(0, 7), sat = [];
-    for (var ay = ilk; ay <= son; ay = KV_MODEL.ayEkle(ay, 1)){
-      var sg = muhAySonu(ay), g = sg > bugun ? bugun : sg, o = L.filter(function(x){ return (x.v.tarih || '') <= g; }).reduce(function(a, x){ a.tl += x.tl; a.eur += x.eur || 0; return a; }, { tl: 0, eur: 0 });
-      var akK = virgoKurKesin(g), ak = akK ? akK.kur : 0;
-      sat.push('<tr><td>' + esc(muhAyAdi(ay)) + '</td><td class="num"><b>' + virgoEur(o.eur) + '</b></td><td class="num">' + virgoTl(o.tl) + '</td><td class="num">' + kurH(o.eur ? o.tl / o.eur : 0) + '</td><td class="num"' + (akK ? ' title="' + escAttr(akK.etiket || '') + '"' : '') + '>' + (ak ? kurH(ak) : '<span class="muted">kur kaydı yok</span>') + '</td><td class="num">' + (ak ? virgoTl(o.eur * ak) : '—') + '</td><td class="num">' + virgoTl(o.eur * kur) + '</td><td class="num">' + fk(o.eur * kur - o.tl) + '</td></tr>');
-    }
-    html += '<h4 style="margin:14px 0 6px">Ay ay borç ve kur ' + infoIco('Her ay sonundaki kalan € borç. Ay sonu kuru: o ayın son günündeki (içinde bulunulan ayda bugünkü) kayıtlı kur; o güne ya da önceki 7 güne ait kur yoksa "kur kaydı yok" yazar. Ay sonu kuruyla ₺: o gün ödenseydi. Kur farkı: bugünkü kurla ₺ − işlem günlerinin kuruyla ₺.') + '</h4>' +
-      '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th>Ay</th><th class="num">Ay sonu borç €</th><th class="num">₺ (işlem günlerinin kuruyla)</th><th class="num">Ortalama kur</th><th class="num">Ay sonu kuru</th><th class="num">₺ (ay sonu kuruyla)</th><th class="num">₺ (bugünkü kurla)</th><th class="num">Kur farkı</th></tr></thead><tbody>' + sat.join('') + '</tbody></table></div></div></div>';
-    return html;
-  }
-  // r370: € borç ayrıntısı (Özet kartı): borç (MS faturaları), ödenen, kalan; + € borca ödeme gir; tedarikçi seçimi; kalem kalem kur farkı ve ay ay
-  function virgoEurBorcDetay(){
-    var r = virgoIkiBorc(), kur = virgoGunKuru(todayISO()), cari = virgoEurCariler();
-    var sat = function(ad, o, kalin){ return '<tr' + (kalin ? ' class="kv-alt"' : '') + '><td>' + (kalin ? '<b>' + ad + '</b>' : ad) + '</td><td class="num">' + (kalin ? '<b>' + virgoEur(o.eur) + '</b>' : virgoEur(o.eur)) + '</td><td class="num">' + virgoTl(o.tl) + '</td><td class="num">' + (kur ? virgoTl(o.eur * kur) : '—') + '</td></tr>'; };
-    var html = '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><span class="muted">€ borç tedarikçisi</span><select data-vdgcari="1">' + [{ id: '', ad: '— seçin —' }].concat(virgoSaticilar()).map(function(m){ return '<option value="' + escAttr(m.id) + '"' + (cari[0] === m.id ? ' selected' : '') + '>' + esc(m.ad) + '</option>'; }).join('') + '</select>' +
-      '<button class="btn small" data-veurodeme="1"' + (izinVar('ekle') ? '' : ' disabled') + '>+ € borca ödeme gir</button></div>' +
-      '<div class="tablewrap"><table class="vg-tablo"><thead><tr><th></th><th class="num">€</th><th class="num">₺ (işlem günlerinin kuruyla)</th><th class="num">₺ (bugünkü kurla)</th></tr></thead><tbody>' +
-        sat('Borç (MS Mekanik Sanatlar faturaları, KDV hariç)', r.eurFatura) + sat('− Ödenen', r.eurOdenen) + sat('Kalan € borç', r.eur, true) + '</tbody></table></div>' +
-      '<div class="helper" style="margin:6px 0 12px">Borç, faturanın fatura günü kuruyla € karşılığıdır ve sabittir. Ödeme ₺ girilir, ödeme günü kuruyla €\'ya çevrilip düşer (ödemede "Hangi borç = Virgo € borcu (makine)"). Diğer faturalar ve Virgo hesabı eskisi gibi işler.</div>' +
-      (virgoEurKurHtml() || '<div class="empty">' + (cari.length ? 'Henüz € borç kaydı yok.' : 'Yukarıdan MS Mekanik Sanatlar cari kartını seçin.') + '</div>');
-    modalAc({ title: '€ borç (makine)', kaydetYok: true, genislik: 'genis', html: html, onOpen: function(f, kapat){
-      f.addEventListener('click', function(e){
-        if (e.target.closest('[data-veurodeme]')){ kapat(); crudYeni(VIRGO_TANIM, { hareket: VIRGO_HAREKET[2], borcPb: VIRGO_BORC_PB[3], kategori: '', kdvOrani: '0', paraBirimi: '₺' }); return; }
-        var z = e.target.closest('[data-vduzelt]'); if (z){ kapat(); virgoKayitAc(z.dataset.vduzelt); } });
-      f.addEventListener('change', function(e){ var t = e.target; if (!t.matches || !t.matches('[data-vdgcari]')) return;
-        configWrite({ virgoEurCariler: t.value ? [t.value] : [] }).then(function(){ toast('✓ € borç tedarikçisi: ' + (t.value ? cariAdi(t.value) : 'yok')); kapat(); setTimeout(virgoEurBorcDetay, 300); }).catch(function(err){ toast('Kaydedilemedi: ' + dbErrMsg(err), true); }); });
-    } });
-  }
-  function virgoDagitimSonuc(top, tlPay, kur){
-    var r = virgoIkiBorc(), eurTl = muhR2(top - tlPay), eur = kur ? eurTl / kur : 0;
-    if (!(top > 0)) return 'Dağıtılacak para yok. Sevk girip "Virgo para ödedi" seçince burada görünür; elinizdeki başka bir tutarı da yazabilirsiniz.';
-    return 'Ödemelerden sonra: ₺ borç <b>' + virgoTl(r.tl - tlPay) + '</b> · € borç <b>' + virgoEur(r.eur.eur - eur) + '</b>' + (r.elde > 0.5 ? ' · elde kalan sevk parası ' + virgoTl(Math.max(0, r.elde - top)) : '');
-  }
-  function virgoDagitimOku(host){ var g = function(k){ var e = host.querySelector('[data-vdg="' + k + '"]'); return e ? e.value : ''; };
-    var top = Math.max(0, Number(g('top')) || 0), tl = Math.max(0, Math.min(top, Number(g('tl')) || 0)), kur = Number(g('kur')) || 0; return { tarih: g('tarih') || todayISO(), top: muhR2(top), tl: muhR2(tl), eurTl: muhR2(top - tl), kur: kur }; }
-  function virgoDagitimKaydet(host){
-    if (!izinVar('ekle')){ toast(izinYokMesaji('ekle'), true); return; }
-    var d = virgoDagitimOku(host); if (!(d.top > 0)){ toast('Dağıtılacak tutarı yazın.', true); return; }
-    if (d.eurTl > 0 && !(d.kur > 0)){ toast('€ borca ödeme için kuru yazın.', true); return; }
-    var kilit = virgoKilitTarihi(); if (kilit && d.tarih <= kilit){ toast(kvTarihTR(kilit) + ' mutabakatıyla bu tarih dahil önceki kayıtlar kilitli.', true); return; }
-    var ortak = { tur: 'virgo', tarih: d.tarih, hareket: VIRGO_HAREKET[2], odeyen: 'Sevk parası', kaynak: 'Otomatik', kategori: '', odemeSekli: 'Mahsup', durum: 'Ödendi', paraBirimi: '₺', tutarTuru: 'KDV hariç', kdvOrani: '0', fatura: 'Otomatik', sevkParasi: true };
-    var l = [];
-    if (d.tl > 0) l.push(Object.assign({}, ortak, { tutar: d.tl, borcPb: VIRGO_BORC_PB[1], kur: d.kur || '', aciklama: 'Sevk parasından ₺ faturalara ödeme' }));
-    if (d.eurTl > 0) l.push(Object.assign({}, ortak, { tutar: d.eurTl, borcPb: VIRGO_BORC_PB[3], kur: d.kur, aciklama: 'Sevk parasından € borca (makine) ödeme · ' + virgoEur(d.eurTl / d.kur) + ' (1 € = ₺' + kurYazi(d.kur) + ')' }));
-    onayIste(kvTarihTR(d.tarih) + ' tarihli ödemeler kaydedilsin mi?\n' + (d.tl > 0 ? '• ₺ borca ' + virgoTl(d.tl) + '\n' : '') + (d.eurTl > 0 ? '• € borca ' + virgoTl(d.eurTl) + ' = ' + virgoEur(d.eurTl / d.kur) + '\n' : ''), 'Ödemeleri kaydet', function(){
-      Promise.all(l.map(function(v){ return kayitEkle('tanimKayitlari', v); })).then(function(){ toast('✓ ' + l.length + ' ödeme kaydedildi (Ortaklar hareketlerinde)'); }).catch(function(e){ toast('Kaydedilemedi: ' + dbErrMsg(e), true); });
-    });
-  }
+  // r475: € borç (makine) izlemesi (r368–r370: MS Mekanik Sanatlar faturalarının € karşılığı, € borca ödeme, sevk parası dağıtımı) kaldırıldı.
   // r399: Özet'teki "Virgo'ya ödeme önerisi" (r376 tahsilat dağıtımı) kullanıcı isteğiyle kaldırıldı; uyarısı ve takvim maddesi de.
-  // Önceden onaylanmış dağıtım kayıtları (tahsilatDagitim) Hesap Defteri'nde kalır.
-  function renderOzetVirgoBorc(){
-    var host = byId('ozetVirgoBorc'); if (!host) return;
-    // r370: bölüm kaldırıldı; € borç Özet'in üst kartlarında (tıklayınca ayrıntı: virgoEurBorcDetay)
-    setHtmlIdle(host, ''); return;
-    if (!sekmeIzinli('virgo') || (!virgoKayitlariHam().length && !(state.alisFaturalari || []).length && !(state.giderler || []).length)){ setHtmlIdle(host, ''); return; }
-    if (!virgoKayitlari().length){ setHtmlIdle(host, ''); return; }
-    // r368: iki borç (€ makine / ₺ faturalar), sevk parası dağıtımı ve ödemeler; eski tek borçlu blok (grafik, kur ayrıntısı, ay ay) Özet'ten kalktı
-    setHtmlIdle(host, '<div class="vg-ozet-borc">' + virgoIkiBorcHtml() + virgoIkiOdemelerHtml() + virgoEurKurHtml() + '</div>');
-    if (host.dataset.bagli) return; host.dataset.bagli = '1';
-    host.addEventListener('click', function(e){
-      var vi = e.target.closest('[data-vikidetay]'); if (vi){ virgoIkiDetay(vi.dataset.vikidetay); return; }
-      if (e.target.closest('[data-vdgkaydet]')){ virgoDagitimKaydet(host); return; }
-      if (e.target.closest('[data-vsevkpara]')){ crudYeni(VIRGO_TANIM, { hareket: VIRGO_HAREKET[6], sevkKarsilik: VIRGO_SEVK_KARSILIK[1], kategori: '', kdvOrani: '0', paraBirimi: '₺', odeyen: '' }); return; }
-      var vd = e.target.closest('[data-vd]'); if (vd){ virgoDetayAc(vd.dataset.vd); return; }
-      var vz = e.target.closest('[data-vduzelt]'); if (vz){ virgoKayitAc(vz.dataset.vduzelt); return; }
-      if (e.target.closest('[data-vodemegir]')){ crudYeni(VIRGO_TANIM, { hareket: VIRGO_HAREKET[2], kategori: '', kdvOrani: '0', paraBirimi: '₺' }); return; }
-      if (e.target.closest('[data-vdokum]')){ var sel = host.querySelector('[data-vdokumay]'); if (sel && sel.value) virgoAyDokum(sel.value); return; }
-    });
-    host.addEventListener('input', function(e){
-      var t = e.target; if (!t.matches || !t.matches('[data-vdg]')) return;
-      if (t.dataset.vdg === 'top'){ var r = virgoIkiBorc(), top = Math.max(0, Number(t.value) || 0), tlI = host.querySelector('[data-vdg="tl"]'); if (tlI) tlI.value = top ? muhR2(Math.min(top, Math.max(0, r.tl))) : ''; }
-      var d = virgoDagitimOku(host), et = host.querySelector('[data-vdg-eurtl]'), ee = host.querySelector('[data-vdg-eur]'), so = host.querySelector('[data-vdg-sonuc]');
-      if (et) et.textContent = virgoTl(d.eurTl); if (ee) ee.textContent = virgoEur(d.kur ? d.eurTl / d.kur : 0); if (so) so.innerHTML = virgoDagitimSonuc(d.top, d.tl, d.kur);
-    });
-    host.addEventListener('change', function(e){
-      var t = e.target; if (!t.matches || !t.matches('[data-vdgcari]')) return;
-      configWrite({ virgoEurCariler: t.value ? [t.value] : [] }).then(function(){ toast('✓ € borç tedarikçisi: ' + (t.value ? cariAdi(t.value) : 'yok')); }).catch(function(err){ toast('Kaydedilemedi: ' + dbErrMsg(err), true); });
-    });
-  }
+  // Önceden onaylanmış dağıtım kayıtları (sevkParasi, tahsilatDagitim) Hesap Defteri'nde kalır.
   // r364: Virgo hesabı ay ay (Hesap Defteri'nden Özet › Virgo'ya borç'a taşındı)
   function virgoAyAyHtml(){
     var l = virgoAylar(), t = virgoToplam(), html = '';
@@ -19838,7 +19660,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       {key:'tutarTuru', label:'Girilen tutar', type:'select', options: ['KDV hariç', 'KDV dahil'], hint:'Fatura toplamını yazacaksanız "KDV dahil" seçin.'},
       {key:'tutar', label:'Tutar', type:'number', para:false, required:true},
       {key:'kdvOrani', label:'KDV oranı (%)', type:'select', options: VIRGO_KDV, hint:'Maaş, SGK, şahıstan kira, fişsiz alım: 0.'},
-      {key:'borcPb', label:'Hangi borç', type:'select', options: VIRGO_BORC_PB, hint:'Geri ödemede: Virgo € borcu (makine) seçilirse ödeme, ödeme günü kuruyla €\'ya çevrilip € borçtan düşer; Otomatik / Virgo borcu ₺ borçtan (faturalar) düşer. Virgo ₺ fatura (eski seçenek) de ₺ borçtan düşer.'},
+      {key:'borcPb', label:'Hangi borç', type:'select', options: VIRGO_BORC_PB, hint:'Otomatik / Virgo borcu: Virgo\'ya olan borca işler. Virgo ₺ fatura: ayrı izlenen ₺ fatura borcuna işler.'},
       {key:'fatura', label:'Fatura kimin adına', type:'select', options: VIRGO_FATURA, hint:'Otomatik: Virgo\'nun parasıyla yapılan harcamada Virgo adına (maliyet KDV hariç), kendi cebimizden yapılanda bizim adımıza / fişsiz (KDV maliyet).'},
       {key:'kur', label:'Kur (1 € = ₺)', type:'number', para:false, hint:'Boş: o tarihin TCMB döviz satış kuru. € ve ₺ karşılığı bu kurla saklanır.'}
     ]; },
@@ -27838,7 +27660,6 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   var _ozYigin = [], _ozSimdi = null, _ozKapat = null, _ozTik = null;
   function ozetDetay(k, icten){
     if (!icten) _ozYigin = [];
-    if (k === 'eurborc'){ virgoEurBorcDetay(); return; } // r370
     if (k === 'sevk'){ sevkFaturaGoster(); return; } // r381
     if (k === 'faturalar'){ gitSekme('faturalar'); return; } // r390: Kesilen fatura kartı Satış Faturaları'nı açar
     var bugun = todayISO(), ay = thisMonthKey(), d = null;
