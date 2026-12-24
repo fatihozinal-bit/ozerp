@@ -1,0 +1,122 @@
+# OzERP arayüz geliştirme planı
+
+Tarih: 23.12.2026 · Başlangıç sürümü: r470 · Amaç: daha hızlı, daha temiz, daha şık
+
+## 1. Başlangıçtaki durum (r470'te ölçüldü)
+
+Örnek veriyle (184 fatura, 999 üretim kaydı) ölçüldü. Telefon sütunu, işlemcisi 4 kat yavaşlatılmış benzetimdir.
+
+| Sayfa | Bilgisayar | Telefon | Sayfadaki öğe sayısı |
+|---|---|---|---|
+| Satış Faturaları | 0,4 sn | 2,3–3,1 sn | 22.117 |
+| Üretim Kayıtları | 0,3 sn | 2,3–3,5 sn | 18.431 |
+| Stok Hareketleri | 0,2 sn | 2,3 sn | 10.577 |
+| Defterler | 0,2 sn | 1–2 sn | 11.315 |
+| Programın açılışı (yerel sunucu, internet süresi hariç) | 0,7 sn | 3,6 sn | 5.336 |
+
+### Yavaşlığın nedenleri
+
+1. **Fatura listesi iki kez çiziliyor.** `tgUygula` tabloyu çizer, hemen ardından `filtreUygula` aynı tabloyu yeniden çizer.
+2. **Görünmeyen kartlar da üretiliyor.** Tablo görünümünde 184 faturanın kartı (16.361 öğe) gizli olarak yine çizilir.
+3. **Bütün satırlar birden basılıyor.** Üretim Kayıtları 999 satırı düğmeleriyle birlikte tek seferde çizer.
+4. **Sayı biçimlendirme pahalı.** `fmt` / `fmt2` her sayı için `toLocaleString` ayarını yeniden kurar.
+5. **Sürüm kontrolü programın tamamını indiriyor.** `yeniSurumBak`, açık her ekranda 10 dakikada bir 1,16 MB indirir (saatte yaklaşık 7 MB).
+6. **Açılışta veritabanının tamamı iniyor.** Cihazda kopya tutulmadığı için ekran her seferinde internetin hızını bekler.
+
+### Dağınık görünümün nedenleri
+
+1. **Tek bir tasarım ölçüsü yok.** 21 yazı boyutu, 17 köşe biçimi ve 42 gölge tanımı kullanılıyor.
+2. **Tanımsız renkler var.** `--line` hiç tanımlanmamış. Bu yüzden ör. Özet'teki dönem şeridinin ayırıcı çizgileri görünmüyor.
+3. **Liste sayfaları kalabalık.** Satış Faturaları'nda iki ayrı "Yeni fatura" düğmesi, iki araç satırı ve ayrı CSV / Excel düğmeleri var.
+4. **Tutarlar hizasız.** Aynı sütunda €2.049,1 ile €2.063,18 alt alta. Üstteki kur kutusu da nokta kullanıyor (55.3512).
+5. **Telefonda fatura tutarı görünmüyor.** Listeden önce beş satır araç var; tutar için tabloyu yana kaydırmak gerekiyor.
+
+## 2. Aşamalar
+
+Her aşama ayrı bir sürümdür. Bir aşama yayında sorunsuz çalışmadan sonraki yayınlanmaz.
+
+### Aşama 1: Hız (görünüm değişmez) — r471, 24.12.2026'da yayınlandı
+
+- [x] Tablo tek seferde çizilir; ölçü almak için sayfayı bekleten `tgAcikGenislik` düzeltildi.
+- [x] Satış Faturaları'nda gizli kart yalnız satır açılınca, işlem menüsünde, toplu silmede ya da kart görünümünde üretilir (`tembelKartlar`).
+- [x] Tablo görünümündeki listeler ile Üretim Kayıtları ve Stok Hareketleri'nde önce 100 satır çizilir, kaydırdıkça devamı gelir (`tgDevam`, `parcaCiz`).
+  Arama, süzgeç, sıralama, toplam, sayaç, CSV ve Excel bütün kayıtlarda çalışır.
+- [x] Sayı biçimlendirici bir kez kurulur.
+- [x] Sürüm kontrolü küçük `surum.json` dosyasına bakar; okunamazsa eskisi gibi program dosyasına. **Her sürümde `index.html` ile birlikte artırılır** (testte denetlenir).
+- [x] Kullanılmayan Space Grotesk yazı tipi indirilmez.
+
+Telefon benzetiminde sayfanın ilk açılışı, aynı ölçümde eski ve yeni sürüm (ikişer ölçümün ortalaması):
+
+| Sayfa | r470 | r471 |
+|---|---|---|
+| Satış Faturaları | 1,8 sn | 0,3 sn |
+| Üretim Kayıtları | 1,9 sn | 0,3 sn |
+| Stok Hareketleri | 1,7 sn | 0,2 sn |
+| Defterler | 1,2 sn | 0,9 sn |
+| Özet | 0,8 sn | 0,4 sn |
+
+Program açılışı bu aşamada ele alınmadı (Aşama 5).
+
+Bilinen iki küçük fark: tarayıcının kendi araması (Ctrl+F) henüz çizilmemiş satırları görmez, listenin arama kutusu görür.
+Üretim Kayıtları ve Stok Hareketleri'nde sütun genişliği ilk 100 satıra göre belirlenir (birkaç piksel oynar).
+
+Kayda gitme (arama, bağlantı) tablo görünümünde kaydın satırına kaydırır ve satırı vurgular; r470'te liste başta kalıyordu.
+
+### Aşama 2: Görünüm (tek tasarım dili) — r472, hazır, yayın onayı bekliyor
+
+- [x] Ölçüler tek yerde: 6 yazı boyutu (atölye ekranında bir de 28 px), 3 köşe, 2 gölge. Renkler yalnız değişkenden gelir; tanımsız olan
+  kalmadı. Boşluk ölçeği ana bileşenlerde (blok, kart, araç satırı) kullanılıyor, küçük iç boşluklarda henüz değil.
+- [x] Kart ve bloklarda gri başlık bandı ve kalın renkli kenar kalktı. Renk yalnız anlam taşıdığında kullanılıyor (zarar, gecikme, onay, makine durumu).
+- [x] Her sayfada en çok bir mavi düğme var, diğerleri sade. Seçili dönem ve sekme mavi düğme değil, açık mavi zemin. Düğmelerdeki
+  emojiler yerine tek tip çizgi simgeler geldi; menülerde yalnız yazı var.
+- [x] Para işaretli tutarlar iki haneli ya da tam sayı. Kur kutusu virgüllü; virgül de nokta da kabul edilir.
+- [x] Yolda düzeltilen eski kusurlar: telefonda Aylık kapasite tablosunda ürün ve kalem adları görünmüyordu; bazı seçim kutuları telefonda
+  sağdan taşıyordu; pencere boyutu değişince menü başlıkları büyük harfe dönüyordu.
+
+**Ölçüldü (örnek veri, r471 ile yan yana):** 49 hesap ölçümü aynı. 88 görünümün bütün metni, yazım farkları dışında aynı. 65 sayfa masaüstü ve
+telefonda, 77 yeni kayıt formu açılıp bakıldı; hata yok. Ekrana sığan kayıt sayısı masaüstünde aynı. Açılış ve sayfa geçiş süreleri aynı kaldı.
+Müşteriye giden çıktıların (fatura, sipariş, irsaliye…) düzeni değişmedi, yalnız tutarlar iki haneli yazılıyor.
+Kurallar `test/tasarim.js` ile her sürümde denetleniyor.
+
+### Aşama 3: Sade listeler ve telefon
+
+- [ ] Aşama 1'de görülen iki eski kusur: listede tarih ekranda yazdığı gibi (04.12.2026) aranınca bulunmuyor, yalnız 2026-12-04 biçimi bulunuyor;
+  bilgisayarda bir kayıt değişince (başka kullanıcının kaydı dahil) tablo kutusu en başa dönüyor.
+- [ ] Her liste sayfası aynı düzende: başlık ve sağında tek "+ Yeni", altında tek araç satırı, altında liste.
+- [ ] CSV ve Excel tek "İndir" menüsünde birleşir. Uzun kullanım ipucu ⓘ simgesine taşınır.
+- [ ] Telefonda satırlar iki satırlık özet olur: müşteri ve tutar üstte, belge no ve vade / gecikme altta.
+- [ ] Sıra: Satış Faturaları, Üretim Kayıtları, Sevkiyat, Stok Hareketleri, Alış Faturaları, Cari Hesap, sonra diğerleri.
+
+**Bitti sayılması için:** telefonda ilk ekranda en az 6 fatura tutarıyla görünür; hiçbir işlev kaybolmaz.
+
+### Aşama 4: Akıcı gezinme
+
+r462'de yazılıp geri alınan özellikler iki küçük parça halinde döner (kod `2f73343` sürümünde duruyor):
+
+- [ ] Önce: dönülen sayfanın kaldığı yerden açılması, sabit üst çubuk.
+- [ ] Sonra: açık sayfalar şeridi, klavye kısayolları.
+- [ ] Yeni: geniş ekranda liste solda, seçilen kayıt sağda. Faturalara art arda bakarken listeye dönmek gerekmez.
+
+### Aşama 5: Açılış hızı
+
+- [ ] Son veriler cihazda saklanır; program onlarla hemen açılır, güncel veri arkadan gelir. Güncelleme bitene kadar üstte "güncelleniyor" yazar.
+- [ ] Program dosyası için internet 1,5 saniye beklenir, gelmezse cihazdaki son sürüm açılır.
+
+**Önce karar gerekir:** bu aşamada şirket verisinin bir kopyası her cihazda durur. Çıkışta ve yetki değişince silinmesi tasarıma dahildir;
+ortak kullanılan cihazlarda (atölye tableti) kapalı tutulabilir.
+
+## 3. Yayın kuralları
+
+r462 (akıcı arayüz) ile r463 (sunucu tarafı yetki) birlikte yayınlandı, kullanıcılar giremedi ve ikisi birden geri alındı.
+Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
+
+1. Arayüz sürümünde veri biçimi, giriş ve yetki koduna dokunulmaz.
+2. Bir sürümde tek aşama (ya da parçası) yayınlanır.
+3. Yayından önce bütün testler geçer; ayrıca yönetici dışında bir rolle giriş denenir.
+4. Yayından sonra bir yönetici olmayan kullanıcının girebildiği doğrulanır. Giremiyorsa önceki sürüme hemen dönülür.
+5. Bu belgedeki süreler her aşamadan sonra yeniden ölçülür.
+
+## 4. Kapsam dışı
+
+- Programı React gibi bir altyapıyla baştan yazmak. Yavaşlığın nedeni altyapı değil, yukarıdaki noktalar.
+- Koyu tema. Aşama 2'de renkler tek yere toplanınca kolaylaşır, istenirse sonra eklenir.

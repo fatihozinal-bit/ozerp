@@ -14,6 +14,8 @@ const { ornekVeri } = require('./ornek-veri');
 const OLCUMLER = require('./olcumler');
 const cam = require('./cam');
 const { cncDene } = require('./cnc');
+const { listeDene } = require('./liste');
+const { tasarimDene } = require('./tasarim');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
 const SAAT = '2026-12-08T10:00:00+03:00';
@@ -79,7 +81,7 @@ async function fatura(p){
   if (!d.kart || d.oniz) l.push('satış faturası: tıklayınca kart açılmalı, önizleme açılmamalı (' + JSON.stringify(d) + ')');
   await tikla(1); await p.waitForTimeout(100); // kartı kapat
   const m = await sagTikla(p, '#panel-faturalar tr.tg-satir');
-  if (!m || m[0] !== '▾ Kartı aç' || m[1] !== '👁 Önizle') l.push('satış faturası sağ tık menüsü: ilk iki öğe "Kartı aç", "Önizle" olmalı (' + JSON.stringify(m && m.slice(0, 3)) + ')');
+  if (!m || m[0] !== '▾ Kartı aç' || m[1] !== 'Önizle') l.push('satış faturası sağ tık menüsü: ilk iki öğe "Kartı aç", "Önizle" olmalı (' + JSON.stringify(m && m.slice(0, 3)) + ')');
   else {
     await menudenSec(p, 'Önizle'); await p.waitForTimeout(150);
     if (!(await durum()).oniz) l.push('satış faturası: menüdeki Önizle önizlemeyi açmadı');
@@ -310,6 +312,16 @@ async function sagTikTara(p, sekmeler){
     if (kayit7.length) l7.push('ekrandaki hata kaydı: ' + kayit7.join(' | '));
     console.log((l7.length ? '✗' : '✓') + ' CNC canlı izleme: köprü verisi, duruş nedeni, üretime aktarma, köprü susunca uyarı' + (l7.length ? ', ' + l7.length + ' hata:\n  ' + l7.join('\n  ') : ' tutuyor'));
     if (l7.length) sonuc = 1;
+    // 8) r471: hızlı listeler (parça parça çizim, istenince dolan kart) ve surum.json
+    const ls = await listeDene(p), l8 = ls.l.concat(hatalar.splice(0));
+    const kayit8 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit8.length) l8.push('ekrandaki hata kaydı: ' + kayit8.join(' | '));
+    console.log((l8.length ? '✗' : '✓') + ' hızlı listeler: ' + ls.n + ' üretim kaydı, ' + ls.f + ' fatura' + (l8.length ? ', ' + l8.length + ' hata:\n  ' + l8.join('\n  ') : '; arama, toplam, CSV, kayda gitme ve kaydırma bütün kayıtlarda çalışıyor'));
+    if (l8.length) sonuc = 1;
+    // 9) r472: tek görünüm dili (ölçüler ve renkler değişkenden, sayfada tek ana düğme, düğmede emoji yok, iki haneli tutar)
+    const ts = await tasarimDene(p, sekmeler), l9 = ts.l.concat(hatalar.splice(0));
+    console.log((l9.length ? '✗' : '✓') + ' görünüm: ' + ts.n + ' stil kuralı, ' + sekmeler.length + ' sayfa' + (l9.length ? ', ' + l9.length + ' hata:\n  ' + l9.join('\n  ') : '; ölçü ve renkler tek yerden, sayfada tek ana düğme, tutarlar iki haneli'));
+    if (l9.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

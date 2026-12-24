@@ -1,7 +1,7 @@
 # OzERP otomatik testleri
 
 Program, gerçek veriye hiç dokunmadan örnek bir fason atölyenin 13 aylık kayıtlarıyla açılır. Saat 08.12.2026 10:00'da (İstanbul) sabittir.
-Test yedi şeye bakar:
+Test dokuz şeye bakar:
 
 1. **Hesaplar değişti mi?** `olcumler.js`'deki her ölçüm (Özet kartları, dönem şeridi ve çalışma günü, ay sonu tahmini, kasa, KDV, vergi borçları, gelir tablosu,
    açık alacaklar, stok, kredi…) program içinde hesaplanır ve `beklenen.json` ile karşılaştırılır.
@@ -22,9 +22,22 @@ Test yedi şeye bakar:
    Okunan ölçüler, her satırın dayanağı (yazılı / hesap / ölçüldü), yazıyla çizimin tutmadığı yerlerin söylenmesi, taranmış ve yazısı çizgiye
    çevrilmiş PDF'lerin geri çevrilmesi denetlenir. PDF okuyucu (pdf.js) `test/node_modules`'ten gelir; `test/package.json`'daki sürüm
    `index.html`'deki `CAM_PDFJS` ile aynı olmalıdır.
+   Beş kanallı bir soket elle girilir (r469): iç ve dış kanalların hepsinin operasyona girdiği, resimde her operasyonun adının yazdığı ve yazıların
+   üst üste binmediği, işlenemeyen yerlerin (alın kanalı, 0,8 mm kanal, arka taraf) listelendiği, süre tablosunun çevrime eşit çıktığı denetlenir.
+   Son adımda G1/2" soket taretteki takım listesiyle işlenir (r470): U matkap, 55° boru dişi, çubuk çekme, 1 m'den 25 adetlik döngü ve sürenin
+   bir parçaya ait olduğu denetlenir. Çekme satırları da bozulur (yanlış boy, dönen mil, açık kalan pens, unutulan G99, fazla tekrar). Ölçülen
+   çevrimle karşılaştırma, takım listesinin makineye kaydı ve eski kaydın metninin korunması da burada sınanır. Pens M kodları örnektir.
+   Önceki adımlar genel takımlarla çalışır; taret listesi o sırada boşaltılır.
+   Kesme değerlerinin (Vc, f) sizin takımınıza uygunluğu burada **ölçülmez**; onlar başlangıç önerisidir.
 7. **CNC canlı izleme doğru mu?** (`cnc.js`) Gerçek makine yerine sahte köprü verisi verilir. Durumlar, günün toplamları, duruşların birleşmesi,
    nedenin Duruş Kayıtları'na bir kez yazılması, bitişin kendiliğinden yazılması ve üretim girişine aktarılan adet denenir.
    Köprü susunca hiçbir makine "çalışıyor" görünmemelidir. Örnek veri açıkken hiçbir kayıt yazılmamalıdır.
+8. **Uzun listeler eksiksiz mi?** (`liste.js`) Listelerin önce yalnız ilk 100 satırı çizilir (r471). Aramanın, sayacın, toplam satırının,
+   CSV'nin ve kayda gitmenin çizilmemiş kayıtları da kapsadığı, kaydırınca hepsinin geldiği denetlenir. `surum.json` ile `index.html`'deki
+   sürüm numarası da burada karşılaştırılır: **yeni sürümde ikisi birlikte artırılır**, yoksa "Yeni sürüm yayınlandı" bildirimi yanılır.
+9. **Görünüm tek dilde mi?** (`tasarim.js`, r472) Yazı boyutu, köşe, gölge ve renkler yalnız `index.html`'in başındaki `:root` değişkenlerinden
+   gelmeli (kâğıda basılan çıktılar hariç). Bir sayfada en çok bir mavi (ana) düğme olmalı; düğmelerde emoji değil çizgi simge kullanılmalı;
+   para işaretli tutar tam sayı ya da iki haneli yazılmalı. Yalnız stil kuralları için: `node test/tasarim.js`.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

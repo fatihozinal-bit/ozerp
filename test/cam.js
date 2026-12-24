@@ -23,13 +23,16 @@ module.exports = async function cam(p){
   const sonuc = () => H('({ hata: CAM.son.hata, uyari: CAM.son.uyari })');
   await p.evaluate(() => document.querySelector('.navbtn[data-tab="cam"]').click());
   await p.waitForSelector('#camDosya', { state: 'attached' });
+  // 1–9. adımlar genel takımlarla sınanır; taretteki takım listesi (r470) 10. adımda geri konur
+  await H('window.__taret = CAM_AYAR.takimlar, CAM_AYAR.takimlar = [], 0');
 
   // 1) STEP torna: uzayda eğik duran, kanallı ve kademeli delikli burç
+  esit('yeni programın malzemesi 316Ti', await H('camBos("torna").malzeme'), 'Paslanmaz 316Ti / 1.4571'); await H('CAM.malzeme = "C45 / 1.0503", 0');
   await yukle(dosya('burc_egik.step'));
   esit('burç işlem türü', await H('CAM.is'), 'torna');
   esit('burç dış profil', await satir('dis'), '48/0 50/-1 50/-15 46/-15 46/-19 50/-19 50/-30 60/-30 60/-50');
   esit('burç iç profil', await satir('ic'), '26/0 24/-1 24/-25 20/-25 20/-50');
-  esit('burç operasyonları', await H('CAM.son.ops.map(function(o){ return o.k; }).join(" ")'), 'alin diskaba matkap ickaba icfinis disfinis kanal kesme');
+  esit('burç operasyonları', await H('CAM.son.ops.map(function(o){ return o.k; }).join(" ")'), 'alin diskaba punta matkap ickaba icfinis disfinis kanal kesme');
   esit('burç benzetimi', await sonuc(), { hata: [], uyari: [] });
   const nc = await H('CAM.nc');
   for (const s of ['G71 U2. R0.5', 'G71 P100 Q200 U0.5 W0.1 F0.25', 'N100 G0 X46.', 'G74 Z-59.7 Q8000 F0.23', 'G71 P300 Q400 U-0.4 W0.1 F0.15', 'G41 G0 Z2.', 'G42 G0 Z2.', 'G75 X46. Z-19. P1500 Q2400 F0.06', 'G0 X69. Z-53. M8', 'M30'])
@@ -119,5 +122,76 @@ module.exports = async function cam(p){
   const once = await H('CAM.geo.delik.length');
   await pdf('tarama.pdf'); esit('taranmış PDF geri çevrilir, eski ölçüler durur', [/taranmış bir resim/.test(await H('CAM_D.hata')), await H('CAM.geo.delik.length')], [true, once]);
   await pdf('yazisiz.pdf'); esit('yazısı çizgiye çevrilmiş PDF geri çevrilir', [/okunabilen ölçü yok/.test(await H('CAM_D.hata')), await H('CAM.geo.delik.length')], [true, once]);
+
+  // 9) kanallar, resimdeki operasyon adları, 316Ti ve süre hesabı (r469)
+  esit('malzeme yazısı doğru satıra gider', await H('["AISI 316Ti", "1.4571", "X6CrNiMoTi17-12-2", "316L", "AISI 316", "1.4301", "C45", "Ç1040 / C45", ""].map(function(m){ var b = camMalzBul(m); return b ? b.ad : null; })'), ['Paslanmaz 316Ti / 1.4571', 'Paslanmaz 316Ti / 1.4571', 'Paslanmaz 316Ti / 1.4571', 'Paslanmaz 304 / 316', 'Paslanmaz 304 / 316', 'Paslanmaz 304 / 316', 'C45 / 1.0503', 'C45 / 1.0503', null]);
+  // soket: içte 45° kilit kanalı, O-ring kanalı ve 1,3 mm segman kanalı; dışta 1,85 mm segman kanalı ve bir yanı eğimli 7 mm kanal
+  const S = t => t.split(' ').map(x => { const m = /^(?:(G[23])R([\d.]+):)?([\d.]+)\/([\d.]+)$/.exec(x); return { d: +m[3], z: +m[4], t: m[1] || 'G1', r: m[2] ? +m[2] : '', k: '', kv: '' }; });
+  const elle = o => H('(function(){ CAM.kirli = false; CAM_D = null; CAM = Object.assign(camBos("torna"), { ad: "Soket" }, ' + JSON.stringify(o) + '); camHepsi(); return 0; })()');
+  const soket = { dis: S('44/0 46/1 46/12 43.5/12 43.5/13.85 46/13.85 46/20 50/22 50/45 40/45 40/47.5 G2R1:42/48.5 50/52 50/70'), ic: S('30/0 28/1 28/8 32/10 32/14 28/16 28/22 32.2/22 32.2/25.6 28/25.6 28/32 29.4/32 29.4/33.3 28/33.3 28/40 20/44 20/70'), disler: [{ ic: '', d: 46, p: 1.5, z0: 0, z1: 10, kanal: true }] };
+  await elle(soket); esit('soket benzetimi', await sonuc(), { hata: [], uyari: [] });
+  esit('soketin bütün kanalları operasyonda', await H('CAM.son.oyuk.map(function(u){ return [u.op && u.op.k, u.op && u.op.w, u.yer].join(" "); })'), ['kanal 1.5 Z-12 … -13.85, dip Ø43.5, 1.85 × 1.25 mm', 'kanal 2.5 Z-45 … -52, dip Ø40, 7 × 5 mm', 'ickanal 3 Z-8 … -16, dip Ø32, 8 × 2 mm', 'ickanal 3 Z-22 … -25.6, dip Ø32.2, 3.6 × 2.1 mm', 'ickanal 1 Z-32 … -33.3, dip Ø29.4, 1.3 × 0.7 mm']);
+  const yazi = () => p.evaluate(() => Array.from(document.querySelectorAll('#camResim .cam-et text')).map(e => e.textContent.trim()).sort());
+  esit('resimdeki yazılar', await yazi(), ['1 Alın', '10 Kanal 1,85×1,25', '11 Diş açma M46×1,5', '12 Kesme', '2 Dış kaba', '3 Delme', '4 İç kaba', '5 İç yüzey finiş', '6 İç kanal 3,6×2,1', '6 İç kanal 8×2', '7 İç kanal 1,3×0,7', '8 Dış yüzey finiş', '9 Kanal 7×5'].sort());
+  // yazı kutuları birbirine binmez, resmin dışına taşmaz
+  esit('yazılar üst üste binmez', await p.evaluate(() => { const s = document.querySelector('#camResim svg').getBoundingClientRect(), k = Array.from(document.querySelectorAll('#camResim .cam-et-kutu')).map(e => e.getBoundingClientRect()); let kotu = 0; k.forEach((a, i) => { if (a.left < s.left - 1 || a.right > s.right + 1 || a.top < s.top - 1 || a.bottom > s.bottom + 1) kotu++; k.slice(i + 1).forEach(b => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) kotu++; }); });
+    Array.from(document.querySelectorAll('#camResim .cam-et-cizgi')).forEach((c, i) => { const m = c.getScreenCTM(), L = c.getTotalLength(); for (let t = 0; t <= 40; t++){ const q = c.getPointAtLength(L * t / 40).matrixTransform(m); if (k.some((b, j) => j !== i && q.x > b.left && q.x < b.right && q.y > b.top && q.y < b.bottom)){ kotu++; break; } } }); return kotu; }), 0);
+  // kanal programı bozulunca benzetim yakalar: 0,5 mm derin dalma ve kanalın hiç işlenmemesi
+  const snc = await H('CAM.nc'), dip = /G1 X43\.5\nZ-13\.675/; n++; if (!dip.test(snc)) l.push('1,85 mm kanalın duvar finişi NC metninde yok'); else { const h = await H('camTornaSim(' + JSON.stringify(snc.replace(dip, 'G1 X43.\nZ-13.675')) + ', CAM.son.p).hata'); if (!h.some(x => /fazla talaş/.test(x))) l.push('derin kanal yakalanmadı'); }
+  await H('CAM.ez["ickanal|||"] = { ac: false }, camHesapla(), 0'); esit('geniş kater kapatılınca kanalları dar kater alır', [await sonuc(), await H('CAM.son.oyuk.filter(function(u){ return u.ic; }).map(function(u){ return u.op.w; })')], [{ hata: [], uyari: [] }, [1, 1, 1]]);
+  await H('CAM.ez["ickanal|||1"] = { ac: false }, camHesapla(), 0'); n++; if (!(await sonuc()).uyari.some(x => /İçte işlenmeden kalan yer/.test(x))) l.push('kapatılan iç kanal için kalan malzeme uyarısı çıkmadı'); await H('CAM.ez = {}, camYenile(true), 0');
+  // süre: gruplar toplamı çevrime eşit; delme süresi elle hesapla aynı; tezgâh ayarı süreye işler
+  esit('süre tablosu çevrime eşit', await H('(function(){ var s = CAM.son.sim, t = s.gruplar.reduce(function(a, g){ return a + g.top; }, 0); return [Math.abs(t - s.sure) < 1e-9, Math.abs(s.kesme + s.hizli + s.degisim - s.sure) < 1e-9, s.gruplar.every(function(g){ return g.op && g.kes > 0; }), s.gruplar.length]; })()'), [true, true, true, 12]);
+  esit('delme süresi', await H('(function(){ var g = CAM.son.sim.gruplar.find(function(x){ return x.k === "matkap"; }), S = Number(/G97 S(\\d+)/.exec(CAM.nc)[1]), z = Number(/G74 Z-([\\d.]+)/.exec(CAM.nc)[1]); return Math.abs(g.kes - (z + 2) / (S * g.op.f)) < 0.05; })()'), true);
+  esit('takım değişimi, düzeltme ve bağlama süreye girer', await H('(function(){ var a = CAM.son.sim.sure, n = CAM.son.sim.gruplar.reduce(function(t, g){ return t + g.deg; }, 0); CAM.ayar = { tdeg: 8 }; camHesapla(); var b = CAM.son.sim.sure; CAM.ayar = { tdeg: 8, duzelt: 110, verim: 50 }; CAM.yukle = 30; CAM.adet = 10; CAM.kurulum = 45; camHesapla(); var c = CAM.son.sim.sure, o = camSureOzet(); CAM.ayar = null; CAM.yukle = CAM.adet = CAM.kurulum = ""; camYenile(true); return [n, Math.abs(b - a - n * 0.1) < 1e-9, Math.abs(c - 1.1 * b) < 1e-9, Math.abs(o.birim - c - 0.5) < 1e-9, Math.abs(o.parti - 45 - 10 * o.birim / 0.5) < 1e-6]; })()'), [10, true, true, true, true]);
+  esit('süre tablosu ekranda', await p.evaluate(() => [document.querySelectorAll('#camSureTablo tbody tr').length, document.querySelectorAll('#camSureTablo .cam-serit > div').length, document.querySelectorAll('#camOps tbody .cam-dk').length]), [12, 12, 13]);
+  // tek operasyon seçimi ve adım adım ilerleme
+  await p.evaluate(() => document.querySelector('#camLejant .cam-lej:nth-child(12)').click()); esit('seçilen operasyonun yolu', await p.evaluate(() => [Array.from(document.querySelectorAll('#camResim .cam-kes')).map(e => e.getAttribute('class')), document.querySelector('#camResim .cam-et-su text').textContent.trim()]), [['cam-kes cam-a-dis'], '11 Diş açma M46×1,5']);
+  await p.evaluate(() => document.querySelector('#camLejant .cam-lej').click()); await H('CAM.adim = CAM.son.sim.hareket.findIndex(function(h){ return CAM.son.sim.gruplar[h.g].k === "icfinis"; }) + 1, camAdimCiz(), 0');
+  esit('adımda işlenen operasyon yazar', [await p.evaluate(() => document.querySelector('#camAdimYazi b').textContent), await p.evaluate(() => document.querySelectorAll('#camResim .cam-et.cam-et-bitti').length)], ['5İç yüzey finiş', 4]); await H('CAM.adim = null, 0');
+  // işlenemeyen yerler susulmaz: alın kanalı, 0,8 mm kanal ve arka taraf listelenir
+  await elle({ dis: S('20/0 20/3 26/3 26/0 40/0 40/20 38/20 38/20.8 40/20.8 40/40 30/40 30/60'), ic: [], disler: [] });
+  esit('programa girmeyenler', await p.evaluate(() => Array.from(document.querySelectorAll('#camOps .cam-atla li b')).map(e => e.textContent)), ['Alın kanalı', 'Kanal', 'Arka taraf']); esit('girmeyenler resimde', (await yazi()).filter(x => /^(Girmedi|2\. )/.test(x)), ['2. bağlamada', 'Girmedi: Alın kanalı', 'Girmedi: Kanal']);
+  // freze: aynı ad, sıra ve süre listesi
+  await H('CAM.kirli = false, 0'); await yukle(dosya('plaka.step')); esit('freze yazıları', await yazi(), ['1 Punta', '2 Delme Ø6,6', '3 Delme Ø8,5', '4 Delik frezeleme Ø11', '5 Delik frezeleme Ø30', '6 Kontur dış 100×60']);
+  esit('freze süresi', await H('(function(){ var s = CAM.son.sim, g = s.gruplar[1], S = Number(/T2 M6[\\s\\S]*? S(\\d+) M3/.exec(CAM.nc)[1]); return [s.gruplar.length, s.gruplar.every(function(x){ return x.op && x.kes > 0; }), Math.abs(s.gruplar.reduce(function(a, x){ return a + x.top; }, 0) - s.sure) < 1e-9, Math.abs(g.kes - g.op.adet * (g.op.derin + 3) / Math.round(S * g.op.f)) < 1e-6]; })()'), [6, true, true, true]);
+
+  // 10) taretteki takımlar, U matkap, G dişi, çubuk çekme ve çubuk döngüsü (r470). G1/2" soket, Ø27 çubuk, 1 m'den 25 adet
+  await H('CAM_AYAR.takimlar = window.__taret, 0'); const pens = { pensAc: 'M69', pensKapa: 'M68' }; // M kodları örnek: gerçek kodu kullanıcı girer
+  const g12 = { ic: 'ic', g: '1/2', d: 20.955, p: 1.8143, z0: 0, z1: 36, kanal: false }, boru = { ham: 27, hamOto: false, alinPay: 0.5, disari: '60', cubukAdet: '25', dis: S('25/0 26/0.5 26/34'), ic: S('21/0 18.63/1.2 18.63/34'), disler: [g12], ayar: pens };
+  const uyr = async () => (await sonuc()).uyari.filter(x => !/Taretteki takım listesi/.test(x)), acik = () => H('CAM.son.ops.filter(function(o){ return o.ac; }).map(function(o){ return o.k + ":T" + o.t; }).join(" ")');
+  await elle(boru); esit('G1/2" soket benzetimi', [(await sonuc()).hata, await uyr()], [[], []]);
+  esit('soket taretteki takımlarla işlenir', await acik(), 'alin:T1 matkap:T3 icfinis:T5 disfinis:T1 icdis:T6 kesme:T7 cek:T8');
+  const cnc = await H('CAM.nc'), var_ = (ad, metin, parca) => { n++; if (!metin.includes(parca)) l.push(ad + ': NC metninde yok: ' + JSON.stringify(parca)); };
+  var_('ana program', cnc, 'M98 P6001\nM98 P00247001\nM30\n\nO6001(SOKET - PARCA)'); var_('U matkap gagalamadan iner', cnc, 'G97 S2250 M3\nG0 X0 Z5. M8\nG0 Z2.\nG1 Z-37. F0.08\nG0 Z5.');
+  var_('G1/2" diş', cnc, 'G76 P020055 Q50 R0.03\nG76 X20.955 Z-36. P1162 Q411 F1.8143'); var_('iç finiş dişin bittiği yeri geçer', cnc, 'X18.63 Z-1.2\nZ-36.5\n');
+  var_('çubuk çekme', cnc, 'T0808\nM5\nG4 X1.\nG0 X0 Z5.\nG0 Z-33.\nG98 G1 Z-51. F2000\nM69 (PENS AC)\nG4 X1.\nG1 Z-14.5 F2000\nM68 (PENS KAPA)\nG4 X1.\nG1 Z3.5 F2000\nG99\nG28 U0 W0\nM98 P6001\nM99');
+  // elle hesap: S2250, F0,08, 39 mm yol → 13 sn; çekme yolu 18 + 36,5 + 18 mm / 2000 mm/dk + 3 sn bekleme
+  esit('U matkap ve çekme süresi', await H('(function(){ var g = CAM.son.sim.gruplar, b = function(k){ return g.find(function(x){ return x.k === k; }); }; return [Math.round(b("matkap").kes * 600) / 10, Math.round(b("cek").bek * 600) / 10]; })()'), [13, 5.2]);
+  esit('çubuk hesabı', await H('(function(){ var c = CAM.son.p.cubuk; return [c.boy, c.birim, c.oto, c.sigar, c.artik]; })()'), [1000, 36.5, 26, 27, 87.5]);
+  const sure1 = await H('CAM.son.sim.sure'); await H('CAM.cubukAdet = "10", camHesapla(), 0'); esit('süre bir parçanın süresidir', Math.abs(await H('CAM.son.sim.sure') - sure1) < 1e-9, true); await H('CAM.cubukAdet = "25", camHesapla(), 0');
+  for (const [ad, m, re] of [['yanlış çekme boyu', cnc.replace('G1 Z-14.5 F2000', 'G1 Z-24.5 F2000'), /26\.5 mm çekiliyor, 36\.5/], ['mil dönerken pens', cnc.replace(/\nM5(?=\n)/g, ''), /dönerken pens/], ['çubuğa hızlı dalma', cnc.replace('G0 Z-33.', 'G0 Z-45.'), /çekici hızlı/], ['tutmadan pens açma', cnc.replace('G98 G1 Z-51.', 'G98 G1 Z-34.'), /tutmadan pens/],
+    ['pens kapanmıyor', cnc.replace('M68 (PENS KAPA)\n', ''), /pens açık kalıyor/], ['G99 unutuldu', cnc.replace('G99\nG28 U0 W0\nM98', 'G28 U0 W0\nM98').replace('G97 G99', 'G97'), /öncesinde G99 yok/], ['alt program yok', cnc.replace('\nO7001', '\nO7003'), /pens açılıp kapanmıyor/], ['çubuktan uzun döngü', cnc.replace('P00247001', 'P00307001'), /en çok 27 parça/]]){
+    n++; const h = await H('camTornaSim(' + JSON.stringify(m) + ', CAM.son.p).hata'); if (m === cnc || !h.some(x => re.test(x))) l.push('bozuk çubuk programı yakalanmadı (' + ad + '): ' + JSON.stringify(h));
+  }
+  const dene = async (ad, ek, hata) => { await elle(Object.assign({}, boru, ek)); n++; const h = (await sonuc()).hata; if (hata ? !h.some(x => hata.test(x)) : h.length) l.push(ad + ': ' + JSON.stringify(h)); return H('CAM.nc'); };
+  var_('pens kodu girilmeden durur', await dene('pens kodu yok', { ayar: null }, /pens açma M kodu girilmedi/), 'M0 (PENS AC KODU GIRILMEDI)');
+  await dene('sığmayan adet', { cubukAdet: '30' }, /30 adet çıkmaz.*en çok 27/); await dene('kısa bağlama', { disari: '45' }, /45 mm dışarıda.*En az 53 mm/); await dene('M99 ile çubuk çekme', { ayar: Object.assign({ bitis: 'M99' }, pens) }, /M30 olmalı/);
+  var_('L biçimi', await dene('L biçimi', { ayar: Object.assign({ tekrar: 'L' }, pens) }), 'M98 P7001 L24'); var_('B sistemi', await dene('B sistemi', { ayar: Object.assign({ sistem: 'B' }, pens) }), 'G94 G1 Z-51. F2000'); var_('numara çakışmaz', await dene('6000 sırası', { no: '6500' }), 'M98 P4500\nM98 P00245500\nM30');
+  await dene('G3/4" soket', { ham: 33, dis: S('31/0 32/0.5 32/34'), ic: S('26.5/0 24.12/1.2 24.12/34'), disler: [Object.assign({}, g12, { g: '3/4', d: 26.441 })] }); esit('G3/4" soket Ø23 U matkapla delinir', await H('CAM.son.ops.find(function(o){ return o.k === "matkap"; }).cap'), 23);
+  await dene('kalın çubuk', { ham: 30 }); esit('talaş çoksa dış kaba açılır', /diskaba:T1/.test(await acik()), true);
+  // ölçülen çevrim: karşılaştırma ve tek düğmeyle eşitleme; takım listesi makineye kaydedilir
+  await elle(Object.assign({}, boru, { olculen: '110', makineId: await H('state.makineler[0].id') })); const tik = s => p.evaluate(x => document.querySelector(x).click(), s);
+  esit('tezgâhla karşılaştırma', await p.evaluate(() => /tezgâhta 1 dk 50 sn: hesap .* kısa/.test(document.querySelector('#panel-cam').textContent)), true);
+  await tik('[data-camis="duzelt"]'); esit('hesap tezgâha eşitlenir', [Math.abs(await H('CAM.son.sim.sure * 60') - 110) < 0.6, await p.evaluate(() => /tezgâhta 1 dk 50 sn: aynı/.test(document.querySelector('#panel-cam').textContent))], [true, true]);
+  await p.evaluate(() => { const e = document.querySelector('[data-cam="takim.2.t"]'); e.value = '11'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }); await H('camYenile(true), 0');
+  esit('taretteki T numarası programa geçer', [/matkap:T11/.test(await acik()), /\nT1111\n/.test(await H('CAM.nc'))], [true, true]);
+  esit('liste kaydedilmeden uyarır', (await sonuc()).uyari.some(x => /Taretteki takım listesi/.test(x)), true); await tik('#camTaret [data-camis="ayarkaydet"]');
+  await p.waitForFunction(() => window.__ozerp.hesapla('camTaretKayitli()'), null, { timeout: 5000 }).catch(() => {}); await H('camYenile(true), 0');
+  esit('liste makineye kaydedilir', [await sonuc(), await H('state.makineler[0].camAyar.torna.takimlar[2].t'), await H('camAyarAl().pensAc')], [{ hata: [], uyari: [] }, 11, 'M69']);
+  // eski kayıt: hesap değişmiş olsa da kayıttaki metin korunur, sorulmadan değiştirilmez
+  await p.evaluate(() => document.querySelector('[data-camis="kaydet"]').click()); await p.waitForFunction(() => (window.__ozerp.state().cncProgramlari || []).some(r => r.ad === 'Soket'), null, { timeout: 5000 }).catch(() => {});
+  esit('eski kaydın metni korunur', await H('(function(){ var r = state.cncProgramlari.find(function(x){ return x.ad === "Soket"; }), a = r.nc; camAc(r.id); var ayni = [CAM.nc === a, !!CAM.elle, CAM.olculen, CAM.cubukAdet]; r.nc = a.replace("F0.08", "F0.05"); CAM.kirli = false; camAc(r.id); return ayni.concat([CAM.nc === r.nc, !!CAM.kayitMetni]); })()'), [true, false, '110', '25', true, true]);
+  await tik('[data-camis="olustur"]'); esit('yeniden oluşturunca yeni metin gelir', [await H('/F0\\.08/.test(CAM.nc)'), await H('!!CAM.kayitMetni')], [true, false]);
   return { l, n };
 };
