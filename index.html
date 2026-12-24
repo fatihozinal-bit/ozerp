@@ -2623,6 +2623,9 @@
   .cnc-adim b { font-size: var(--y3); }
   .cnc-adim b .badge { margin-left: 6px; vertical-align: 1px; }
   .cnc-adim > div { font-size: var(--y2); color: var(--ink-soft); line-height: 1.5; }
+  .cnc-gir table { width: 100%; margin-bottom: 8px; }
+  .cnc-gir td { padding: 4px 0; white-space: normal; }
+  .cnc-gir td + td { text-align: right; font-variant-numeric: tabular-nums; }
   @media (max-width: 767px) {
     .cnc-cz-satir { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 6px 0; }
     .cnc-cz-satir > .cnc-cz-yol, .cnc-cz-satir > .cnc-cz-olcek { grid-column: 1 / -1; grid-row: 2; }
@@ -37542,7 +37545,7 @@ var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malze
       if ('serviceWorker' in navigator && location.protocol === 'https:' && !yerelAdres()) navigator.serviceWorker.register('sw.js').catch(function(){});
     } catch(e){}
   })();
-// ===== m27_cnc.js — CNC canlı izleme: makineler şu an ne yapıyor, günün çizelgesi, duruş nedeni, makine bağlantıları (r468) =====
+// ===== m27_cnc.js — CNC canlı izleme: makineler şu an ne yapıyor, günün çizelgesi, duruş nedeni, makine bağlantıları (r468; r473: ayrı makine ağı) =====
   // Yol: CNC → köprü (atölyedeki bilgisayarda kopru/ozerp-kopru.js; makineyi yalnız OKUR) → Supabase'de ayrı tablolar (supabase/cnc.sql) → bu sayfa.
   // Makine verisi "docs" tablosuna yazılmaz: docs'taki her değişiklik açık bütün ekranları yeniden çizdirir. Abonelik yalnız bu sayfa açıkken durur.
   //   cnc_kopru  köprünün son sinyali (30 sn'de bir)
@@ -37603,6 +37606,27 @@ var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malze
   function cncYontemOnerisi(m){
     var metin = [m.kontrolUnitesi, m.marka, m.model].join(' ');
     return Object.keys(CNC_YONTEM).find(function(k){ return CNC_YONTEM[k].re && CNC_YONTEM[k].re.test(metin); }) || '';
+  }
+  // Makineler internetten ayrı bir ağdadır (docs/cnc-canli-izleme.md › Ağ düzeni): köprü bilgisayarının kablolu girişi .10.
+  // Önerilen adres makinenin adındaki üç haneli numaradır (102 → .102), yoksa 101'den sırayla; bir adres iki makineye önerilmez
+  function cncIpMi(x){ return /^\d{1,3}(\.\d{1,3}){3}$/.test(x) && x.split('.').every(function(p){ return Number(p) < 256; }); }
+  function cncOfisIp(x){ return /^192\.168\.[012]\./.test(x || ''); } // modemlerin alışılmış kendi ağı: makineye önerilmez, yazılırsa uyarılır
+  function cncAg(){ var m = state.makineler.find(function(x){ return x.durum !== 'Pasif' && cncIpMi(x.cncIp || '') && !cncOfisIp(x.cncIp); }); return m ? m.cncIp.replace(/\d+$/, '') : '192.168.50.'; }
+  function cncIpOnerileri(){
+    var ag = cncAg(), dolu = {}, r = {}, l = state.makineler.filter(function(x){ return x.durum !== 'Pasif' && x.cncYontem !== 'yok'; }), ver = function(x, n){ if ((x.cncIp && !cncOfisIp(x.cncIp)) || r[x.id] || dolu[ag + n]) return; r[x.id] = ag + n; dolu[ag + n] = 1; };
+    l.forEach(function(x){ if (x.cncIp) dolu[x.cncIp] = 1; });
+    l.forEach(function(x){ var n = /(?:^|\D)(1\d\d|2[0-4]\d)(?!\d)/.exec(x.ad); if (n) ver(x, n[1]); });
+    l.forEach(function(x){ for (var n = 101; n < 250; n++) ver(x, n); });
+    return r;
+  }
+  function cncGirilecekHtml(yontem, ip, port, oneri){ // makinenin (ya da sinyal modülünün) kendi ekranına yazılacak değerler
+    var satir = function(a, b){ return '<tr><td>' + a + '</td><td><b>' + esc(b) + '</b></td></tr>'; };
+    if (cncOfisIp(ip) && yontem !== 'yok') return '<div class="oz-uyari-yazi">' + esc(ip.replace(/\d*$/, 'x')) + ' çoğu modemin kendi ağıdır. Makineler ayrı ağda durur; bu adres ' + (oneri || cncAg() + 'x') + ' olmalı.</div>';
+    if (!cncIpMi(ip) || (yontem !== 'focas' && yontem !== 'io')) return '';
+    return yontem === 'io' ? '<div class="form-section">Sinyal modülüne girilecekler</div><table class="no-arac">' + satir('IP adresi', ip) + satir('Alt ağ maskesi', '255.255.255.0') + satir('Ağ geçidi', 'boş') + satir('Modbus TCP portu', port || '502') + '</table>'
+      : '<div class="form-section">Makinenin ekranına girilecekler</div><table class="no-arac"><tr><td colspan="2">SYSTEM › sağ ok › EMBED › <b>COMMON</b></td></tr>' + satir('IP ADDRESS', ip) + satir('SUBNET MASK', '255.255.255.0') + satir('ROUTER IP ADDRESS', 'boş') +
+        '<tr><td colspan="2">Aynı yerde <b>FOCAS2</b></td></tr>' + satir('PORT NUMBER (TCP)', port || '8193') + satir('PORT NUMBER (UDP)', '0') + satir('TIME INTERVAL', '0') + '</table>' +
+        '<div class="helper">Önce iki sayfanın fotoğrafını çekin. Değeri yazıp INPUT\'a basın; ROUTER doluysa boşluk yazıp INPUT ile silinir. DHCP CLIENT satırı varsa 0 olmalı. AVAILABLE DEVICE\'ta PCMCIA yazıyorsa: (OPRT) › EMB/PCM › EXECUTE. Sonunda makineyi kapatıp açın.</div>';
   }
   // "O1001", "1001", "o01001 (GOVDE)" ve "1001.NC" aynı programdır
   function cncProgramNo(p){
@@ -38076,25 +38100,25 @@ var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malze
 
   // ---------- Bağlantılar (yönetici) ----------
   function cncBaglantiHtml(v){
-    var l = state.makineler.filter(function(m){ return m.durum !== 'Pasif'; }), izlenen = cncMakineler(), girilen = izlenen.filter(function(m){ return m.cncYontem === 'io' || (m.cncYontem && m.cncIp); }).length;
-    var k = cncKopruDurumu(v), kv = { t: cncAn(), kopru: CNC.kopru, canli: CNC.canli }, bagli = izlenen.filter(function(m){ return CNC.canli[m.id]; }).length, say = function(n){ return n + ' / ' + izlenen.length + ' makine'; };
+    var l = state.makineler.filter(function(m){ return m.durum !== 'Pasif'; }), izlenen = cncMakineler(), girilen = izlenen.filter(function(m){ return m.cncYontem && m.cncIp; }).length;
+    var oner = cncIpOnerileri(), k = cncKopruDurumu(v), kv = { t: cncAn(), kopru: CNC.kopru, canli: CNC.canli }, bagli = izlenen.filter(function(m){ return CNC.canli[m.id]; }).length, say = function(n){ return n + ' / ' + izlenen.length + ' makine'; };
     var adimlar = [
-      [izlenen.length > 0 && girilen === izlenen.length, 'Makine bilgileri', say(girilen), 'Aşağıdaki tabloda her makinenin kontrol ünitesi ve IP adresi girilir. IP adresi kontrol ünitesinin ağ (Ethernet) sayfasında yazar; köprü programındaki "Makineleri bul" da gösterir.'],
-      [bagli > 0, 'Atölye ağı', '', 'Her makineden bir ağ kablosu atölyedeki dağıtıcıya (switch) gelir. Ağ girişi olmayan eski makineye küçük bir sinyal modülü takılır.'],
+      [izlenen.length > 0 && girilen === izlenen.length, 'Makine bilgileri', say(girilen), 'Aşağıdaki tabloda her makinede <b>Düzenle</b>\'ye basın. Önerilen IP adresi ve makinenin ekranına girilecek değerler orada yazar; makineye aynısını girip kaydedin.'],
+      [bagli > 0, 'Makine ağı', '', 'Her makineden bir ağ kablosu, yalnız makineler için ayrılmış dağıtıcıya (switch) gelir. Bu dağıtıcıdan modeme kablo çekilmez: makineler ofis ağına ve internete karışmaz. Ağ girişi olmayan eski makineye küçük bir sinyal modülü takılır.'],
       [CNC.kurulu === true, 'Veri tabloları', CNC.kurulu === true ? 'kuruldu' : (CNC.kurulu === false ? 'kurulmadı' : ''), 'Supabase › SQL Editor\'e bir kez yapıştırılıp çalıştırılır. Sonuçta çıkan köprü anahtarını kopyalayın, 4. adımda sorulur. <button type="button" class="btn secondary small" data-cncsql="1" data-cncodak="sql">Kurulum betiğini kopyala</button>'],
-      [k[0] === 'iyi', 'Köprü bilgisayarı', k[0] === 'iyi' ? 'çalışıyor' : (Object.keys(CNC.kopru).length ? 'sinyal yok' : 'henüz bağlanmadı'), 'Atölyede, makinelerle aynı ağda sürekli açık duran bir bilgisayar (Windows ya da Mac). Program önce bir makineyi okuyup ekrana yazar, doğruysa kurulur ve bilgisayar her açıldığında kendiliğinden çalışır. <button type="button" class="btn secondary small" data-cncindir="1" data-cncodak="indir">Köprü programını indir</button>'],
+      [k[0] === 'iyi', 'Köprü bilgisayarı', k[0] === 'iyi' ? 'çalışıyor' : (Object.keys(CNC.kopru).length ? 'sinyal yok' : 'henüz bağlanmadı'), 'Atölyede sürekli açık duran bir bilgisayar (Windows ya da Mac). Kablolu girişi makinelerin dağıtıcısına takılır (IP ' + esc(cncAg()) + '10, maske 255.255.255.0, ağ geçidi boş), internete kablosuz ağdan çıkar. Program önce bir makineyi okuyup ekrana yazar, doğruysa kurulur ve bilgisayar her açıldığında kendiliğinden çalışır. <button type="button" class="btn secondary small" data-cncindir="1" data-cncodak="indir">Köprü programını indir</button>'],
       [izlenen.length > 0 && bagli === izlenen.length, 'Makinelerden veri', say(bagli), 'Önce tek makineyle denenir, doğruluğu görülünce diğerleri eklenir.']
     ];
     var satir = function(m){
       var oneri = cncYontemOnerisi(m), y = CNC_YONTEM[m.cncYontem], x = cncSimdi(kv, m.id), id = escAttr(m.id);
       return '<tr><td><button type="button" class="cnc-ad" data-cncduzenle="' + id + '" data-cncodak="a-' + id + '">' + esc(m.ad) + '</button><br><span class="muted">' + esc([m.marka, m.model].filter(Boolean).join(' ')) + '</span></td><td>' + (m.kontrolUnitesi ? esc(m.kontrolUnitesi) : '<span class="muted">girilmedi</span>') + '</td>' +
-        '<td>' + (y ? esc(y.ad) : '<span class="muted">' + (oneri ? 'öneri: ' + esc(CNC_YONTEM[oneri].ad) : 'seçilmedi') + '</span>') + '</td><td>' + (m.cncIp ? esc(m.cncIp) + (m.cncPort || (y && y.port) ? ':' + esc(m.cncPort || y.port) : '') : '—') + '</td>' +
+        '<td>' + (y ? esc(y.ad) : '<span class="muted">' + (oneri ? 'öneri: ' + esc(CNC_YONTEM[oneri].ad) : 'seçilmedi') + '</span>') + '</td><td>' + (m.cncIp ? esc(m.cncIp) + (m.cncPort || (y && y.port) ? ':' + esc(m.cncPort || y.port) : '') : (oner[m.id] ? '' : '—')) + (oner[m.id] ? (m.cncIp ? '<br>' : '') + '<span class="muted">öneri: ' + oner[m.id] + '</span>' : '') + '</td>' +
         '<td>' + (m.cncYontem === 'yok' ? '<span class="muted">izlenmiyor</span>' : (x ? cncRozet(x.durum) : '<span class="muted">veri yok</span>')) + '</td>' +
         '<td class="num"><button type="button" class="btn secondary small" data-cncduzenle="' + id + '" data-cncodak="d-' + id + '">Düzenle</button></td></tr>';
     };
     return '<div class="block"><div class="block-head"><h3>Makineler ERP\'ye nasıl bağlanır?</h3></div><div class="block-body"><div class="cnc-akis">' +
         '<div><b>CNC makineleri</b>Durum, program, parça sayacı, çevrim süresi ve alarm makinenin kendi kontrolünden okunur.</div><span aria-hidden="true">→</span>' +
-        '<div><b>Atölye ağı</b>Makineler kabloyla kendi aralarında bağlıdır; internete açılmaz.</div><span aria-hidden="true">→</span>' +
+        '<div><b>Makine ağı</b>Makineler kabloyla yalnız kendi ağlarındadır; ofis ağına ve internete bağlı değildir.</div><span aria-hidden="true">→</span>' +
         '<div class="vurgu"><b>Köprü bilgisayarı</b>Makineleri saniyede bir okur. İnternet kesilirse biriktirir, gelince gönderir.</div><span aria-hidden="true">→</span>' +
         '<div><b>OzERP</b>Bilgisayar, tablet ve telefonda aynı anda görünür.</div></div>' +
         '<div class="helper">Bağlantı tek yönlüdür: köprü makineyi yalnız okur, makineye program, ofset ya da komut göndermez.</div></div></div>' +
@@ -38118,20 +38142,24 @@ var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malze
   function cncKopruIndir(){ if (cncDosyaVar(CNC_KOPRU)) dosyaIndir('ozerp-kopru.zip', zipDosyalar(CNC_KOPRU.map(function(y){ return [y.slice(6), CNC.dosya[y]]; })), 'application/zip'); }
   function cncBaglantiFormu(id){
     var m = makineById(id); if (!m) return;
+    var oneri = cncIpOnerileri()[id];
     openForm({ title: m.ad + ' · CNC bağlantısı', fields: [
       { key: 'kontrolUnitesi', label: 'Kontrol ünitesi', type: 'text', placeholder: 'ör. Fanuc 0i-TF, Siemens 828D', hint: 'Marka ve seri, ekranın çerçevesinde ya da kontrolün SYSTEM sayfasında yazar.' },
       { key: 'cncYontem', label: 'Bağlantı yöntemi', type: 'select', options: [{ value: '', label: 'Bilmiyorum' }].concat(Object.keys(CNC_YONTEM).map(function(k){ return { value: k, label: CNC_YONTEM[k].ad }; })) },
-      { key: 'cncIp', label: 'IP adresi', type: 'text', placeholder: 'ör. 192.168.1.101', hint: 'Kontrol ünitesinin ağ (Ethernet) ayar sayfasında yazar.' },
+      { key: 'cncIp', label: 'IP adresi', type: 'text', placeholder: 'ör. 192.168.50.101', hint: 'Makineye girilen adresin aynısı. Makineler ayrı ağda durur; boşsa sıradaki uygun adres önerilir.' },
       { key: 'cncPort', label: 'Port (boş: yöntemin kendi portu)', type: 'text', placeholder: 'ör. 8193' },
       { key: 'cncGiris', label: 'Sinyal modülündeki ilk giriş', type: 'text', placeholder: '1', hint: 'Makinenin üç sinyali art arda bağlanır: çalışıyor, alarm, parça. Modülde ikinci makine varsa onun ilk girişi 4 olur.' }
-    ], values: { kontrolUnitesi: m.kontrolUnitesi || '', cncYontem: m.cncYontem || cncYontemOnerisi(m), cncIp: m.cncIp || '', cncPort: m.cncPort || '', cncGiris: m.cncGiris || '' },
-      onOpen: function(k){ // giriş numarası yalnız sinyal modülünde sorulur
-        var y = k.querySelector('[data-ffkey="1"]'), g = k.querySelector('[data-ffkey="4"]').closest('.field'), ayarla = function(){ g.style.display = y.value === 'io' ? '' : 'none'; };
-        y.addEventListener('change', ayarla); ayarla();
+    ], values: { kontrolUnitesi: m.kontrolUnitesi || '', cncYontem: m.cncYontem || cncYontemOnerisi(m), cncIp: m.cncIp || oneri || '', cncPort: m.cncPort || '', cncGiris: m.cncGiris || '' },
+      onOpen: function(k){ // giriş numarası yalnız sinyal modülünde sorulur; makineye girilecek değerler formla birlikte değişir
+        var al = function(i){ return k.querySelector('[data-ffkey="' + i + '"]'); }, g = al(4).closest('.field'), kutu = document.createElement('div'); kutu.className = 'cnc-gir'; k.appendChild(kutu);
+        var ayarla = function(){ g.style.display = al(1).value === 'io' ? '' : 'none'; kutu.innerHTML = cncGirilecekHtml(al(1).value, al(2).value.trim(), al(3).value.trim(), oneri); };
+        [1, 2, 3].forEach(function(i){ al(i).addEventListener('input', ayarla); al(i).addEventListener('change', ayarla); }); ayarla();
       },
       kayitOncesi: function(v, devam){
         v.cncIp = v.cncIp.trim(); v.cncPort = v.cncPort.trim(); v.cncGiris = v.cncGiris.trim();
-        if (v.cncIp && !(/^\d{1,3}(\.\d{1,3}){3}$/.test(v.cncIp) && v.cncIp.split('.').every(function(x){ return Number(x) < 256; }))){ toast('IP adresi 192.168.1.101 biçiminde olmalı.', true); return; }
+        if (v.cncIp && !cncIpMi(v.cncIp)){ toast('IP adresi 192.168.50.101 biçiminde olmalı.', true); return; }
+        var ayni = v.cncIp && v.cncYontem !== 'yok' && state.makineler.find(function(x){ return x.id !== id && x.durum !== 'Pasif' && x.cncYontem !== 'yok' && x.cncIp === v.cncIp && !(x.cncYontem === 'io' && v.cncYontem === 'io'); }); // bir sinyal modülü birkaç makineye bakabilir
+        if (ayni){ toast(v.cncIp + ' adresi ' + ayni.ad + ' için yazılmış. İki makinede aynı IP olursa ikisi de okunamaz.', true); return; }
         if (v.cncPort && !(/^\d+$/.test(v.cncPort) && Number(v.cncPort) > 0 && Number(v.cncPort) < 65536)){ toast('Port 1 ile 65535 arasında bir sayı olmalı.', true); return; }
         if (v.cncYontem === 'io' && v.cncGiris && !/^[1-9]\d?$/.test(v.cncGiris)){ toast('İlk giriş 1 ile 99 arasında bir sayı olmalı.', true); return; }
         devam();

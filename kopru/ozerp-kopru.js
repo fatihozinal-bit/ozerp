@@ -2,9 +2,9 @@
 // OzERP köprüsü: atölyedeki CNC'leri okur, durumlarını OzERP'ye gönderir. Makineyi yalnız OKUR; program, ofset ya da komut göndermez.
 //
 //   node ozerp-kopru.js                               menü: makineleri bul, dene, kur, kaldır (kurulu köprüde: çalıştırır)
-//   node ozerp-kopru.js dene 192.168.1.101            bir Fanuc'u okuyup ekrana yazar, OzERP'ye bir şey göndermez
-//   node ozerp-kopru.js dene 192.168.1.50 --sinyal    sinyal modülünü okur (ikinci makinenin girişleri 4'ten başlıyorsa: --sinyal 4)
-//   node ozerp-kopru.js ara                           bu ağdaki Fanuc kontrolleri bulur
+//   node ozerp-kopru.js dene 192.168.50.101           bir Fanuc'u okuyup ekrana yazar, OzERP'ye bir şey göndermez
+//   node ozerp-kopru.js dene 192.168.50.103 --sinyal  sinyal modülünü okur (ikinci makinenin girişleri 4'ten başlıyorsa: --sinyal 4)
+//   node ozerp-kopru.js ara                           bu bilgisayarın ağlarındaki Fanuc kontrolleri bulur
 //   node ozerp-kopru.js kur                           bu bilgisayara kurar; bilgisayar her açıldığında kendiliğinden çalışır
 //   node ozerp-kopru.js kaldir                        kurulumu kaldırır
 //
@@ -12,7 +12,7 @@
 'use strict';
 const net = require('net'), fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 
-const SURUM = '1.0';
+const SURUM = '1.1';
 // OzERP'nin Supabase adresi ve herkese açık anahtarı: index.html'dekiyle aynı (test/kopru.js karşılaştırır). Köprünün kendi anahtarı ayar.json'dadır.
 const ADRES = 'https://chtssshyyaotgxcsujsh.supabase.co', ACIK_ANAHTAR = 'sb_publishable_-WUN_0Y4CARZKkliz7ihng_rHvo4HGm';
 
@@ -251,11 +251,30 @@ const hataAdi = e => { const k = e.cause && e.cause.code; return e.name === 'Tim
 // Virüs programı güvenli bağlantıların arasına giriyorsa kendi sertifikasını bilgisayara tanıtmıştır: tarayıcılar gibi bilgisayarın güvendikleri de kabul edilir (Node 22.19 ve üstü)
 function sertifikalar(){ const tls = require('tls'); if (tls.setDefaultCACertificates) try { tls.setDefaultCACertificates([...new Set([...tls.getCACertificates(), ...tls.getCACertificates('system')])]); } catch (e){} }
 
+// ---------- Bu bilgisayarın ağları ----------
+// Makineler ayrı ağdadır: bilgisayarın kablolu girişi onların, kablosuz girişi internetin ağında durur (docs/cnc-canli-izleme.md › Ağ düzeni)
+const girisler = () => Object.entries(os.networkInterfaces()).flatMap(([ad, l]) => (l || []).filter(x => x.family === 'IPv4' || x.family === 4).map(x => ({ ad, ip: x.address, maske: x.netmask, ic: x.internal })));
+const ipSayi = ip => ip.split('.').reduce((t, x) => t * 256 + Number(x), 0), agda = (ip, g) => ((ipSayi(ip) ^ ipSayi(g.ip)) & ipSayi(g.maske)) === 0;
+// İşletim sistemi, kablosu takılı olmayan girişi listelemez; IP verilmemiş girişe kendisi 169.254'lü bir adres verir
+function agSorunu(ip, l = girisler()){
+  const ad = [...new Set(l.filter(g => agda(ip, g)).map(g => g.ad))], ag = ip.replace(/\d+$/, ''), bos = l.find(g => g.ip.startsWith('169.254.'));
+  if (ad.length > 1) return 'köprü bilgisayarının "' + ad.join('" ve "') + '" girişleri aynı ağda (' + ag + 'x): kablolu giriş modeme değil makinelerin dağıtıcısına takılır; ofis ağı da ' + ag + 'x ise makine ağına başka bir sayı verilir (ör. 192.168.60.x)';
+  if (ad.length) return '';
+  return 'köprü bilgisayarı ' + ag + 'x ağında değil: ' + (bos ? '"' + bos.ad + '" girişine IP adresi verilmemiş (' : 'kablolu girişinin kablosuna, dağıtıcıya ve IP adresine bakın (') + ag + '10, maske 255.255.255.0, ağ geçidi boş)';
+}
+// İnternete çıkan giriş: UDP'de connect paket göndermez, işletim sisteminin seçtiği yolu söyler
+const internetGirisi = () => new Promise(c => { const s = require('dgram').createSocket('udp4'); s.once('error', () => c()); s.connect(443, '1.1.1.1', e => { const ip = e ? '' : s.address().address; s.close(); c(girisler().find(g => g.ip === ip)); }); });
+async function ayrimYaz(ipler){
+  const g = await internetGirisi(), sorun = ipler.map(ip => agSorunu(ip)).find(Boolean); if (!g || !ipler.length) return;
+  soyle(sorun ? '! ' + sorun + '.' : ipler.some(ip => agda(ip, g)) ? '! Makineler internete çıkan ağda ("' + g.ad + '"). Ayrı durmaları için dağıtıcıdan modeme kablo çekilmez, kablolu girişin ağ geçidi boş bırakılır.' : '✓ Makine ağı internetten ayrı (internet: "' + g.ad + '").');
+}
+
 // ---------- Köprü: makineleri okur, biriktirir, gönderir ----------
+const YOL_YOK = ['ZAMAN', 'ETIMEDOUT', 'EHOSTUNREACH', 'EHOSTDOWN', 'ENETUNREACH', 'ENETDOWN'];
 function baglantiSorunu(e, a){
-  const yer = a.ip + ':' + a.port;
+  const yer = a.ip + ':' + a.port, ag = (YOL_YOK.includes(e.code) || e.code === 'ECONNREFUSED') && agSorunu(a.ip); if (ag) return ag;
   if (e.code === 'ECONNREFUSED') return yer + (a.yontem === 'focas' ? ' makine ağda ama FOCAS kapalı (kontrolün FOCAS2 sayfasında TCP port 8193 olmalı)' : ' modül ağda ama Modbus TCP kapalı');
-  if (['ZAMAN', 'ETIMEDOUT', 'EHOSTUNREACH', 'EHOSTDOWN', 'ENETUNREACH', 'ENETDOWN'].includes(e.code)) return yer + ' yanıt yok (makine kapalı, ağ kablosu takılı değil ya da IP adresi yanlış)';
+  if (YOL_YOK.includes(e.code)) return yer + ' yanıt yok (makine kapalı, ağ kablosu takılı değil ya da IP adresi yanlış)';
   if (e.code === 'KAPANDI' || e.code === 'ECONNRESET') return yer + ' bağlantıyı hemen kapatıyor (aynı anda çok fazla program bağlı olabilir)';
   return yer + ' ' + e.message;
 }
@@ -316,9 +335,9 @@ class Kopru {
         o = await c.oku(); kacinci = ilkHata = 0; sorun = o.uyari;
       } catch (e){
         if (c) c.kapat(); c = null; kacinci++; ilkHata = ilkHata || t0;
-        // Kapanan makine sorun değildir ("Kapalı" yazar). Hiç bağlanamamış ya da ağda olup yanıt vermeyen makine bildirilir.
-        if (!this.d.makine[a.id] || (t0 - ilkHata > 120000 && !['ZAMAN', 'ETIMEDOUT', 'EHOSTUNREACH', 'EHOSTDOWN'].includes(e.code))) sorun = baglantiSorunu(e, a);
-        if (kacinci === 1) this.yaz(a.ad + ' okunamadı: ' + baglantiSorunu(e, a));
+        // Kapanan makine sorun değildir ("Kapalı" yazar). Hiç bağlanamamış ya da ağda olup yanıt vermeyen makine ve bu bilgisayarın makine ağından düşmesi bildirilir.
+        if (!this.d.makine[a.id] || (t0 - ilkHata > 120000 && !YOL_YOK.includes(e.code)) || (t0 - ilkHata > KAPALI_MS && agSorunu(a.ip))) sorun = baglantiSorunu(e, a);
+        if (kacinci === 1 && !this.durdu && !a.bitti) this.yaz(a.ad + ' okunamadı: ' + baglantiSorunu(e, a));
       }
       if (this.durdu || a.bitti) break;
       if (sorun !== (this.sorun.get(a.id) || '')){ if (sorun) this.sorun.set(a.id, sorun); else this.sorun.delete(a.id); this.sonGonderim = -1e9; this.uyandir(); }
@@ -339,7 +358,7 @@ class Kopru {
   async cagir(ad, govde){ const t0 = performance.now(), j = await cagir(this.ayar, ad, govde); this.saatAyarla(j.simdi, performance.now() - t0); return j; }
   // Sıradaki paket. 400 dönen paket hiçbir zaman kabul edilmeyecektir: dosyaya yazılıp atlanır, arkasındakiler beklemesin.
   async gonder(){
-    const olay = this.d.olay.slice(0, 500), canli = this.d.olay.length > 500 ? [] : Object.values(this.d.canli), paket = { surum: SURUM, kurulum: this.ayar.kurulum, hata: [...this.sorun].map(([id, s]) => this.calisan.get(id).ad + ': ' + s).join(' · ').slice(0, 300) };
+    const olay = this.d.olay.slice(0, 500), canli = this.d.olay.length > 500 ? [] : Object.values(this.d.canli), paket = { surum: SURUM, kurulum: this.ayar.kurulum, hata: [...new Set(this.sorun.values())].map(s => [...this.calisan.values()].filter(a => this.sorun.get(a.id) === s).map(a => a.ad).join(', ') + ': ' + s).join(' · ').slice(0, 300) };
     if (canli.length) paket.canli = canli; if (olay.length) paket.olay = olay;
     try { const j = await this.cagir('cnc_yaz', { p_paket: paket }); if (j.atlanan && j.atlanan.length) this.yaz('OzERP\'de olmayan makine: ' + j.atlanan.join(', ')); }
     catch (e){ if (e.status !== 400) throw e; this.yaz('Paket kabul edilmedi, atlanan.jsonl dosyasına yazıldı: ' + e.message); try { fs.appendFileSync(path.join(this.dizin, 'atlanan.jsonl'), JSON.stringify(paket) + '\n'); } catch (x){} }
@@ -378,7 +397,7 @@ const oku1 = o => DURUM_AD[o.durum] + (o.program ? ' · ' + o.program : '') + (o
 const okuyucu = a => a.yontem === 'io' ? new SinyalModulu(a.ip, a.port, a.giris) : new Fanuc(a.ip, a.port);
 
 async function dene(ip, giris, port){
-  if (!net.isIPv4(ip || '')){ soyle('IP adresi 192.168.1.101 biçiminde yazılmalı.'); return 1; }
+  if (!net.isIPv4(ip || '')){ soyle('IP adresi 192.168.50.101 biçiminde yazılmalı.'); return 1; }
   const a = { ip, giris, yontem: giris ? 'io' : 'focas', port: Number(port) || (giris ? 502 : 8193) }, c = okuyucu(a); let bitti = false;
   if (process.stdin.isTTY){ process.stdin.resume(); process.stdin.once('data', () => { bitti = true; }); }
   soyle('\n' + ip + ':' + a.port + ' adresine bağlanılıyor…');
@@ -402,29 +421,33 @@ async function dene(ip, giris, port){
   finally { c.kapat(); process.stdin.pause(); }
 }
 async function ara(){
-  const aglar = [...new Set(Object.values(os.networkInterfaces()).flat().filter(x => x && (x.family === 'IPv4' || x.family === 4) && !x.internal && /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(x.address)).map(x => x.address.replace(/\.\d+$/, '.')))];
+  const l = girisler().filter(g => !g.ic), bos = l.find(g => g.ip.startsWith('169.254.')), internet = await internetGirisi(), aglar = [...new Set(l.filter(g => /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(g.ip)).map(g => g.ip.replace(/\d+$/, '')))];
+  soyle('\nBu bilgisayarın ağ girişleri:' + (l.map(g => '\n  ' + g.ip.padEnd(16) + g.ad + (internet && internet.ip === g.ip ? '  (internet)' : '')).join('') || ' yok'));
+  if (bos) soyle('! "' + bos.ad + '" girişine IP adresi verilmemiş. Makineler bu girişteyse IP 192.168.50.10, maske 255.255.255.0 verin, ağ geçidi boş kalsın (BENIOKU.txt).');
+  const cift = l.filter(g => !g.ip.startsWith('169.254.')).map(g => agSorunu(g.ip, l)).find(Boolean); if (cift) soyle('! ' + cift + '.');
   if (!aglar.length){ soyle('✗ Bu bilgisayar bir yerel ağa bağlı görünmüyor.'); return 1; }
-  let bulunan = 0;
+  const bulunan = [];
   for (const ag of aglar){
     soyle('\n' + ag + '1 – ' + ag + '254 arasında Fanuc aranıyor…'); const sira = Array.from({ length: 254 }, (_, i) => ag + (i + 1));
     await Promise.all(Array.from({ length: 64 }, async () => {
       for (let ip; (ip = sira.shift());){
         if (!await new Promise(c => { const s = net.connect(8193, ip), bit = v => { s.destroy(); c(v); }; s.setTimeout(700, () => bit(false)); s.on('connect', () => bit(true)); s.on('error', () => bit(false)); })) continue;
-        const f = new Fanuc(ip); try { await f.baglan(); bulunan++; soyle('✓ ' + ip + '  FANUC ' + f.sistem.tip + ' ' + f.sistem.tur + ', yazılım ' + f.sistem.seri); } catch (e){ soyle('– ' + ip + '  Fanuc yanıtı vermedi: ' + e.message); } f.kapat();
+        const f = new Fanuc(ip); try { await f.baglan(); bulunan.push(ip); soyle('✓ ' + ip + '  FANUC ' + f.sistem.tip + ' ' + f.sistem.tur + ', yazılım ' + f.sistem.seri); } catch (e){ soyle('– ' + ip + '  Fanuc yanıtı vermedi: ' + e.message); } f.kapat();
       }
     }));
   }
-  soyle(bulunan ? bulunan + ' makine bulundu.' : 'Bulunamadı. Makineler açık mı, ağ kablosu takılı mı, kontrolün FOCAS2 sayfasında TCP port 8193 yazıyor mu?');
-  return bulunan ? 0 : 1;
+  soyle(bulunan.length ? bulunan.length + ' makine bulundu.' : 'Bulunamadı. Makineler açık mı, ağ kablosu takılı mı, kontrolün COMMON sayfasındaki IP adresi bu ağlardan birinde mi, FOCAS2 sayfasında TCP port 8193 yazıyor mu?' +
+    (internet && aglar.length === 1 && agda(aglar[0] + '1', internet) ? '\nYalnız internet ağına bakıldı. Makineler ayrı ağdaysa bu bilgisayarın kablolu girişine o ağdan bir IP verilmelidir (BENIOKU.txt).' : ''));
+  if (!cift) await ayrimYaz(bulunan); return bulunan.length ? 0 : 1;
 }
 async function menu(){
   for (;;){
-    soyle('\nOzERP köprüsü ' + SURUM + '\n\n  1  Makineleri bul       bu ağdaki Fanuc kontrolleri arar\n  2  Bir makineyi dene    okuduklarını ekrana yazar, OzERP\'ye bir şey göndermez\n  3  Sinyal modülü dene   ağ girişi olmayan makineye bağlanan modülün girişlerini gösterir\n  4  Bu bilgisayara kur   bilgisayar her açıldığında kendiliğinden çalışır\n  5  Kurulumu kaldır\n  6  Çıkış\n');
+    soyle('\nOzERP köprüsü ' + SURUM + '\n\n  1  Makineleri bul       bu bilgisayarın ağlarında Fanuc kontrolleri arar\n  2  Bir makineyi dene    okuduklarını ekrana yazar, OzERP\'ye bir şey göndermez\n  3  Sinyal modülü dene   ağ girişi olmayan makineye bağlanan modülün girişlerini gösterir\n  4  Bu bilgisayara kur   bilgisayar her açıldığında kendiliğinden çalışır\n  5  Kurulumu kaldır\n  6  Çıkış\n');
     const s = await sor('Numara yazıp Enter\'a basın: ');
     if (s === null || s === '6') return 0;
     if (s === '1') await ara();
-    else if (s === '2'){ const ip = await sor('Makinenin IP adresi (ör. 192.168.1.101): '); if (ip) await dene(ip); }
-    else if (s === '3'){ const ip = await sor('Modülün IP adresi (ör. 192.168.1.50): '); if (ip) await dene(ip, Number(await sor('Makinenin ilk girişi (boş: 1): ')) || 1); }
+    else if (s === '2'){ const ip = await sor('Makinenin IP adresi (ör. 192.168.50.101): '); if (ip) await dene(ip); }
+    else if (s === '3'){ const ip = await sor('Modülün IP adresi (ör. 192.168.50.103): '); if (ip) await dene(ip, Number(await sor('Makinenin ilk girişi (boş: 1): ')) || 1); }
     else if (s === '4') await kur({});
     else if (s === '5') await kaldir({});
   }
@@ -484,6 +507,7 @@ async function kur(s){
     try { if (a.sorun) throw new Error(a.sorun); await c.baglan(); soyle('  ✓ ' + a.ad + ': ' + oku1(await c.oku())); } catch (e){ soyle('  – ' + a.ad + ': ' + (a.sorun || baglantiSorunu(e, a))); }
     c.kapat();
   }
+  await ayrimYaz(liste.map(x => adres(x).ip).filter(ip => net.isIPv4(ip)));
   durdur(); fs.mkdirSync(YER, { recursive: true });
   const dosya = path.join(YER, 'ozerp-kopru.js'), boy = fs.existsSync(gunluk) ? fs.statSync(gunluk).size : 0; if (path.resolve(__filename) !== path.resolve(dosya)) fs.copyFileSync(__filename, dosya);
   fs.writeFileSync(ayarYeri, JSON.stringify(ayar), { mode: 0o600 });
@@ -517,7 +541,7 @@ async function calistir(ayar){
   yaz('Köprü ' + SURUM + ' başladı'); await k.calis(); return 0;
 }
 
-module.exports = { isle, canliSatir, fanucDurumu, Fanuc, SinyalModulu, Kopru, FANUC_OKU, izinle, YER, ADRES, ACIK_ANAHTAR };
+module.exports = { isle, canliSatir, fanucDurumu, Fanuc, SinyalModulu, Kopru, FANUC_OKU, agSorunu, izinle, YER, ADRES, ACIK_ANAHTAR };
 
 if (require.main === module) (async () => {
   if (Number(process.versions.node.split('.')[0]) < 18){ soyle('Node.js 18 ya da üstü gerekir (bu bilgisayarda ' + process.versions.node + '). Yenisini https://nodejs.org adresinden kurun.'); return 1; }

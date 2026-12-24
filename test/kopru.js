@@ -129,6 +129,16 @@ function rastgeleDene(tohum){
   return b.olay.length;
 }
 
+// ---------- Ağ: makineler ayrı ağdadır, bilgisayar o ağda değilse nedeni açıkça yazılır ----------
+function agDene(){
+  const g = (ad, ip, maske) => ({ ad, ip, maske: maske || '255.255.255.0' }), kablosuz = g('Wi-Fi', '192.168.1.34'), sor = (...l) => K.agSorunu('192.168.50.102', l);
+  esit(sor(g('Ethernet', '192.168.50.10'), kablosuz), '', 'makine ağındaki bilgisayar'); esit(K.agSorunu('10.1.200.7', [g('Ethernet', '10.1.4.119', '255.255.0.0')]), '', 'geniş maskeli ağ'); esit(K.agSorunu('127.0.0.1'), '', 'bilgisayarın kendisi');
+  esit(sor(kablosuz), 'köprü bilgisayarı 192.168.50.x ağında değil: kablolu girişinin kablosuna, dağıtıcıya ve IP adresine bakın (192.168.50.10, maske 255.255.255.0, ağ geçidi boş)', 'kablosu çıkmış bilgisayar');
+  esit(sor(g('Ethernet', '169.254.7.9', '255.255.0.0'), kablosuz), 'köprü bilgisayarı 192.168.50.x ağında değil: "Ethernet" girişine IP adresi verilmemiş (192.168.50.10, maske 255.255.255.0, ağ geçidi boş)', 'IP verilmemiş giriş');
+  esit(sor(g('Ethernet', '192.168.50.10'), g('Wi-Fi', '192.168.50.34')), 'köprü bilgisayarının "Ethernet" ve "Wi-Fi" girişleri aynı ağda (192.168.50.x): kablolu giriş modeme değil makinelerin dağıtıcısına takılır; ofis ağı da 192.168.50.x ise makine ağına başka bir sayı verilir (ör. 192.168.60.x)', 'iki giriş aynı ağda');
+  esit(sor(g('Ethernet', '192.168.50.10'), g('Ethernet', '192.168.50.11'), kablosuz), '', 'iki adresi olan tek giriş');
+}
+
 // ---------- 4. Köprünün kendisi: ayrı program olarak çalıştırılır ----------
 const surec = new Set();
 function baslat(dizin, arg){
@@ -139,11 +149,12 @@ let kilit = 41000 + process.pid % 5000;
 function klasor(erp, ek){ const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ozerp köprü-')); fs.copyFileSync(DOSYA, path.join(d, 'ozerp-kopru.js')); if (erp) fs.writeFileSync(path.join(d, 'ayar.json'), JSON.stringify(Object.assign({ anahtar: ANAHTAR, adres: erp.adres, kurulum: 'deneme', kilitPort: kilit++ }, ek))); return d; }
 const satir = (f, ek) => Object.assign({ id: 'm1', ad: '101', yontem: 'focas', ip: '127.0.0.1', port: String(f.port) }, ek);
 async function akisDene(){
-  const f = await sahteFanuc({ sayac: 128, hedef: 300 }), erp = await sahteErp([satir(f), { id: 'm2', ad: '102', yontem: 'focas', ip: '127.0.0.1', port: '1' }, { id: 'm3', ad: '103', yontem: 'opcua', ip: '10.0.0.1' }], ANAHTAR);
+  const f = await sahteFanuc({ sayac: 128, hedef: 300 }), erp = await sahteErp([satir(f), { id: 'm2', ad: '102', yontem: 'focas', ip: '127.0.0.1', port: '1' }, { id: 'm3', ad: '103', yontem: 'opcua', ip: '10.0.0.1' }, { id: 'm4', ad: '104', yontem: 'focas', ip: '203.0.113.7' }, { id: 'm5', ad: '105', yontem: 'io', ip: '203.0.113.8' }], ANAHTAR); // 203.0.113.x: hiçbir ağda kullanılmayan deneme adresleri
   erp.saatFarki = -7 * SAAT; // bilgisayarın saati 7 saat ileri: kayıtlar sunucu saatiyle yazılmalı
   const d = klasor(erp), p = baslat(d); bak(await bekle(() => erp.canli.m1), 'köprü makineyi okuyup gönderdi', p.yazi); const c = erp.canli.m1;
   esit([c.durum, c.program, c.sayac, c.hedef, c.adet], ['calisiyor', 'O1001', 128, 300, 0], 'gönderilen canlı satır'); bak(Math.abs(Date.parse(c.an) - (Date.now() - 7 * SAAT)) < 5000, 'saat sunucudan alınır', c.an);
   bak(await bekle(() => erp.paket.some(x => /102: 127\.0\.0\.1:1 makine ağda ama FOCAS kapalı/.test(x.hata) && /103: bu bağlantı yöntemini köprü henüz okumuyor/.test(x.hata))), 'okunamayan makineler bildirilir', erp.paket.map(x => x.hata).join(' | '));
+  bak(await bekle(() => erp.paket.some(x => /104, 105: köprü bilgisayarı 203\.0\.113\.x ağında değil/.test(x.hata)), 12000), 'aynı ağ sorunu bir kez, makinelerin adıyla bildirilir', erp.paket.map(x => x.hata).join(' | '));
   f.m.sayac = 129; const t = Date.now(); bak(await bekle(() => erp.canli.m1.sayac === 129) && erp.canli.m1.adet === 1, 'parça sayıldı'); bak(Date.now() - t < 2500, 'parça iki saniyede OzERP\'de', (Date.now() - t) + ' ms');
   const n = erp.paket.length; await uyu(2500); esit(erp.paket.length, n, 'değişiklik yokken paket gitmez');
   // İnternet kesik: birikir, gelince eksiksiz ve sırayla gider
@@ -202,7 +213,7 @@ async function kurDene(){
 (async () => {
   const s = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), al = ad => (new RegExp(ad + "\\s*=\\s*'([^']+)'").exec(s) || [])[1];
   esit([K.ADRES, K.ACIK_ANAHTAR], [al('SUPABASE_URL'), al('SUPABASE_ANON_KEY')], 'köprünün OzERP adresi programdakiyle aynı');
-  hesapDene(); let n = 0; for (let i = 1; i <= 6; i++) n += rastgeleDene(i);
+  hesapDene(); agDene(); let n = 0; for (let i = 1; i <= 6; i++) n += rastgeleDene(i);
   await Promise.all([fanucDene(), modulDene(), akisDene(), kapanmaDene(), kesintiDene(), komutDene()]);
   if (process.argv.includes('--kur')) await kurDene();
   console.log(sorun ? '✗ ' + sorun + ' sorun (' + iyi + ' kontrol tamam)' : '✓ Köprü: ' + iyi + ' kontrol tamam (rastgele denemede ' + n + ' aralık)'); process.exitCode = sorun ? 1 : 0;
