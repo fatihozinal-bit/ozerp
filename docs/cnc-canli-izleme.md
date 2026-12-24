@@ -25,7 +25,7 @@ CNC → atölye ağı → köprü bilgisayarı → Supabase (`cnc_*` tabloları)
 
 ## Kurulum sırası
 
-1. Makineler ağ kablosuyla dağıtıcıya (switch) bağlanır, her birine sabit IP verilir (Fanuc'ta girilecek değerler ve önerilen ağ düzeni aşağıda).
+1. Makineler ağ kablosuyla dağıtıcıya (switch) bağlanır, her birine sabit IP verilir (Fanuc'ta girilecek değerler ve ağ düzeni aşağıda).
 2. Köprü bilgisayarına (Windows ya da Mac) [Node.js](https://nodejs.org) LTS kurulur. OzERP › CNC Canlı İzleme › Bağlantılar'dan
    **Köprü programını indir** ile gelen zip açılır, `BENIOKU.txt`'deki gibi çalıştırılır.
 3. Menüden **Makineleri bul**, sonra **Bir makineyi dene** (ağ girişi olmayan makinede **Sinyal modülü dene**). Yazılan durum, program ve sayaç
@@ -80,11 +80,11 @@ EMBED › COMMON sayfasında MAC ADDRESS doluysa soket vardır; boşsa karar ver
 Ağ sayfası: SYSTEM tuşu › sağdaki devam tuşu › EMBED › COMMON. AVAILABLE DEVICE yalnız o an seçili aygıtı gösterir. PCMCIA yazıyorsa (OPRT) › EMB/PCM ›
 EXECUTE ile çevrilir. PCMCIA, kart yuvasına takılan ağ kartıdır; Fanuc bunu yalnız geçici bağlantı için verir, köprü için kullanılmaz.
 
-**EMBED sayfasına girilecekler** (önce eski değerlerin fotoğrafı çekilir, sonunda kontrol kapatılıp açılır):
+**EMBED sayfasına girilecekler** (önce eski değerlerin fotoğrafı çekilir; değer yazılıp INPUT'a basılır; sonunda kontrol kapatılıp açılır):
 
 | Sayfa | Alan | Değer |
 |---|---|---|
-| COMMON | IP ADDRESS | Her makineye ayrı, ör. 192.168.50.101 (aşağıdaki ağ düzenine göre) |
+| COMMON | IP ADDRESS | Her makineye ayrı, ör. 192.168.50.101 (ağ düzeni aşağıda) |
 | COMMON | SUBNET MASK | 255.255.255.0 |
 | COMMON | ROUTER IP ADDRESS | boş |
 | FOCAS2 | PORT NUMBER (TCP) | 8193 |
@@ -92,18 +92,22 @@ EXECUTE ile çevrilir. PCMCIA, kart yuvasına takılan ağ kartıdır; Fanuc bun
 
 Kaynak: [Fanuc 0i-D / 0i Mate-D bakım kılavuzu B-64305EN/03](https://www.drivesul.com.br/template/imagens/manuais/manuais-fanuc/fanuc-series-0i-model-d/B-64305EN03%20-Series%200i-Model%20D%20-Maintenance%20Manual.pdf), bölüm 7 ve sondaki 03-04 eki (sayfa 2–6).
 
-### Önerilen ağ düzeni
+### Ağ düzeni
 
-Fanuc, CNC'lerin genel ağdan ayrılmasını ister: aynı ağdaki başka cihazlar kontrolü yavaşlatabilir, yanlış girilen bir IP bütün ağı bozabilir. En kolayı:
-makineler ve köprü bilgisayarının **kablolu** girişi ayrı, küçük bir dağıtıcıya (switch) bağlanır; bilgisayar internete **kablosuz** ağdan çıkar.
+**Makinelerden biri zaten atölye ağına ayarlıysa** (COMMON sayfasında IP ADDRESS dolu, AVAILABLE DEVICE: EMBEDDED) onun değerleri değiştirilmez, öteki
+makinelere aynı ağdan boş birer adres verilir. Bu adresler modemin kendiliğinden dağıttığı aralığın dışında olmalıdır; yoksa aynı adres bir telefona da
+verilebilir ve makine ağdan düşer.
+
+**Sıfırdan kuruluyorsa** ayrı ağ daha iyidir. Fanuc, CNC'lerin genel ağdan ayrılmasını ister: aynı ağdaki başka cihazlar kontrolü yavaşlatabilir, yanlış
+girilen bir IP bütün ağı bozabilir. Makineler ve köprü bilgisayarının **kablolu** girişi küçük bir dağıtıcıya (switch) bağlanır; bilgisayar internete
+**kablosuz** ağdan çıkar.
 
 | | IP | Maske | Ağ geçidi |
 |---|---|---|---|
 | Köprü bilgisayarı, kablolu giriş | 192.168.50.10 | 255.255.255.0 | boş |
 | Makineler, sinyal modülü | 192.168.50.101, .102, .103 … | 255.255.255.0 | boş |
 
-Bilgisayarın kablosuz ağı da 192.168.50 ile başlıyorsa başka bir sayı seçilir (ör. 192.168.60). Hepsi tek ağda olacaksa makinelere modemin dağıttığı
-aralığın dışından adres verilir; modemin kendi adresi (çoğunlukla 192.168.1.1) verilmez.
+Bilgisayarın kablosuz ağı da 192.168.50 ile başlıyorsa başka bir sayı seçilir (ör. 192.168.60).
 
 ### Ağ kablosu (elektrikçi için)
 
@@ -121,7 +125,10 @@ Kaynak: [Fanuc 0i-D / 0i Mate-D bağlantı kılavuzu B-64303EN/03](https://www.d
 
 ### Kablo döşemeden ilk deneme
 
-Bir dizüstü bilgisayar düz bir ağ kablosuyla doğrudan makineye takılır (arada dağıtıcı gerekmez). Bilgisayarın kablolu girişine elle 192.168.50.10 /
+**Makinede IP zaten girilmişse** hiçbir değer değiştirilmez: aynı modeme bağlı bir bilgisayarda köprü açılır, **Makineleri bul** seçilir. Makine çıkarsa
+kablosu takılı demektir, **Bir makineyi dene** ile okunur.
+
+**IP boşsa** bir dizüstü bilgisayar düz bir ağ kablosuyla doğrudan makineye takılır (arada dağıtıcı gerekmez). Bilgisayarın kablolu girişine elle 192.168.50.10 /
 255.255.255.0 verilir, makineye yukarıdaki değerler girilir, köprüde **Bir makineyi dene** seçilir. Okunanlar makinenin ekranıyla aynıysa kalıcı kablo çekilir.
 
 ### Sinyal modülü bağlantısı (elektrikçi için)
