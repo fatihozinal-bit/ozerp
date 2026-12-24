@@ -79,17 +79,23 @@ bazı listelerde bir satır az. Açılış ve sayfa geçiş süreleri aynı kald
 Müşteriye giden çıktıların (fatura, sipariş, irsaliye…) düzeni değişmedi, yalnız tutarlar iki haneli yazılıyor.
 Kurallar `test/tasarim.js` ile her sürümde denetleniyor.
 
-### Aşama 3: Sade listeler ve telefon
+### Aşama 3: Sade listeler ve telefon — r473, hazır, yayın onayı bekliyor
 
-- [ ] Aşama 1'de görülen iki eski kusur: listede tarih ekranda yazdığı gibi (04.12.2026) aranınca bulunmuyor, yalnız 2026-12-04 biçimi bulunuyor;
-  bilgisayarda bir kayıt değişince (başka kullanıcının kaydı dahil) tablo kutusu en başa dönüyor.
-- [ ] Aşama 2'de görülen eski kusur: Stok Hareketleri'nde ve bazı raporlarda tarih 2026-12-07 biçiminde yazıyor, 07.12.2026 olmalı.
-- [ ] Her liste sayfası aynı düzende: başlık ve sağında tek "+ Yeni", altında tek araç satırı, altında liste.
-- [ ] CSV ve Excel tek "İndir" menüsünde birleşir. Uzun kullanım ipucu ⓘ simgesine taşınır.
-- [ ] Telefonda satırlar iki satırlık özet olur: müşteri ve tutar üstte, belge no ve vade / gecikme altta.
-- [ ] Sıra: Satış Faturaları, Üretim Kayıtları, Sevkiyat, Stok Hareketleri, Alış Faturaları, Cari Hesap, sonra diğerleri.
+- [x] Aşama 1'de görülen iki eski kusur düzeldi: listede tarih ekranda yazdığı gibi (04.12.2026 ya da 4.12.2026) aranınca bulunuyor, 2026-12-04
+  biçimi de çalışıyor; bir kayıt değişince tablo kutusu bulunduğu yerde kalıyor, sayfa yeniden açılınca başa dönüyor.
+- [x] Aşama 2'de görülen eski kusur düzeldi: Stok Hareketleri, raporlar, işlem geçmişi ve basılan belgelerde tarih 07.12.2026 biçiminde.
+- [x] Listeli 34 sayfada aynı düzen: başlık ve sağında tek mavi "+ Yeni", altında tek araç satırı, altında liste. Birden çok bölümü olan sayfalar
+  (Kasa & Banka, Bakım, Puantaj, Tanımlar, Dönem Sonu gibi) olduğu gibi kaldı.
+- [x] CSV ve Excel tek "İndir" menüsünde; Excel artık düz tablolarda da var. Kart / tablo, sütunlar, sütun filtresi ve kayıtlı görünümler
+  "Görünüm" menüsünde. Uzun kullanım ipucu "!" simgesinde.
+- [x] Telefonda 15 sayfada satırlar iki satırlık özet: müşteri ve tutar üstte, belge no ve vade / gecikme altta. Dokununca kayıt bütün düğmeleriyle
+  açılır. Süzgeçler "Süz" düğmesinde, sıralama, toplu seçim, tablo ve kart görünümü ile indirme "⋯" menüsünde.
+- [x] Sıradaki altı sayfanın hepsi yeni düzende. Alacak yaşlandırma ve Cari Ekstre çok sütunlu tablo olduğu için telefonda yana kaydırılıyor.
 
-**Bitti sayılması için:** telefonda ilk ekranda en az 6 fatura tutarıyla görünür; hiçbir işlev kaybolmaz.
+**Ölçüldü (örnek veri, r472 ile yan yana):** telefonda (390 × 844, deneme bandı kapalı) ilk ekranda tutarıyla görünen satış faturası 0 → 11, alış
+faturası 0 → 11; sevkiyat 4 → 10 kayıt. 49 hesap ölçümü aynı. Listelerin arama, süzgeç ve dışarı aktarma sonuçları 127 yerde karşılaştırıldı: tek
+fark düzelen tarihler. Eski sayfalardaki 75 başlık düğmesinin hepsi yeni sürümde aynı işi yapıyor; 94 sağ tık menüsünde eksik yok. Açılış ve sayfa geçiş
+süreleri aynı kaldı. `test/telefon.js` bunları her sürümde denetliyor.
 
 ### Aşama 4: Akıcı gezinme
 

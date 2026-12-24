@@ -15,6 +15,7 @@ const OLCUMLER = require('./olcumler');
 const cam = require('./cam');
 const { cncDene } = require('./cnc');
 const { listeDene } = require('./liste');
+const { telefonDene } = require('./telefon');
 const { tasarimDene } = require('./tasarim');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
@@ -322,6 +323,12 @@ async function sagTikTara(p, sekmeler){
     const ts = await tasarimDene(p, sekmeler), l9 = ts.l.concat(hatalar.splice(0));
     console.log((l9.length ? '✗' : '✓') + ' görünüm: ' + ts.n + ' stil kuralı, ' + sekmeler.length + ' sayfa' + (l9.length ? ', ' + l9.length + ' hata:\n  ' + l9.join('\n  ') : '; ölçü ve renkler tek yerden, sayfada tek ana düğme, tutarlar iki haneli'));
     if (l9.length) sonuc = 1;
+    // 10) r473: sade liste sayfaları ve telefon düzeni
+    const tl = await telefonDene(p, sekmeler), l10 = tl.l.concat(hatalar.splice(0));
+    const kayit10 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit10.length) l10.push('ekrandaki hata kaydı: ' + kayit10.join(' | '));
+    console.log((l10.length ? '✗' : '✓') + ' sade listeler ve telefon: ' + tl.ozetli + ' sayfada iki satırlık özet' + (l10.length ? ', ' + l10.length + ' hata:\n  ' + l10.join('\n  ') : '; tarihle arama, menüler, indirme ve seçim çalışıyor'));
+    if (l10.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

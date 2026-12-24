@@ -38,6 +38,10 @@ Test dokuz şeye bakar:
 9. **Görünüm tek dilde mi?** (`tasarim.js`, r472) Yazı boyutu, köşe, gölge ve renkler yalnız `index.html`'in başındaki `:root` değişkenlerinden
    gelmeli (kâğıda basılan çıktılar hariç). Bir sayfada en çok bir mavi (ana) düğme olmalı; düğmelerde emoji değil çizgi simge kullanılmalı;
    para işaretli tutar tam sayı ya da iki haneli yazılmalı. Yalnız stil kuralları için: `node test/tasarim.js`.
+10. **Listeler sade ve telefonda okunur mu?** (`telefon.js`, r473) Tarihin ekranda yazdığı gibi arandığı, liste yeniden çizilince kaydırma yerinin
+   korunduğu, "Görünüm" ve "İndir" menülerinin çalıştığı, satırın sağ tık menüsünde sayfa düğmelerinin bulunduğu denenir. 390 × 844 telefon
+   ekranında ilk bakışta en az 6 fatura tutarıyla görünmeli, seçim çubuğu ekranda kalmalı, hiçbir liste sağdan taşmamalı. Hiçbir sayfada
+   2026-12-07 biçiminde tarih kalmamalı: ekrana yazılan tarih `kvTarihTR` ile çevrilir.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve
