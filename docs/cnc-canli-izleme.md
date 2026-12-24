@@ -109,7 +109,7 @@ aralığın dışından adres verilir; modemin kendi adresi (çoğunlukla 192.16
 
 1. Makinenin ana şalteri kapatılır, enerjinin kesildiğine bakılır. Elektrik panosuna girmek gerekmez; servo sürücüde enerji kesildikten sonra da bir süre
    yüksek gerilim kalır.
-2. Ekranın arkasındaki kapak açılır, kablo yalnız CD38A'ya takılır. Sağ alttaki pile ve öteki kablolara dokunulmaz: pil çıkarsa program, ofset ve parametreler silinebilir.
+2. Ekranın arkasına ulaşılır (kumanda paneli menteşeliyse kapı gibi açılır, değilse arka kapağı sökülür), kablo yalnız CD38A'ya takılır. Sağ alttaki pile ve öteki kablolara dokunulmaz: pil çıkarsa program, ofset ve parametreler silinebilir.
 3. Kablo zırhlı (STP) ve düzdür, Cat5e ya da üstü, dağıtıcıya kadar en çok 100 m. Panel hareketliyse o bölümde hareketli kullanıma uygun kablo seçilir
    (en çok 50 m).
 4. Motor ve güç kablolarından ayrı yoldan geçirilir.
@@ -118,6 +118,11 @@ aralığın dışından adres verilir; modemin kendi adresi (çoğunlukla 192.16
 7. Makine açılınca EMBED › COM STS sayfasında BAUDRATE'e bakılır: hız yazıyorsa kablo tamamdır, `--------` yazıyorsa dağıtıcıya bağlı değildir.
 
 Kaynak: [Fanuc 0i-D / 0i Mate-D bağlantı kılavuzu B-64303EN/03](https://www.drivesul.com.br/template/imagens/manuais/manuais-fanuc/fanuc-series-0i-model-d/B-64303EN03%20-%20Series%200i%20_%200i%20Mate%20Model%20D%20-%20Connection%20Manual%28Hardware%29.pdf), bölüm 5.4 ve 9.4; bakım kılavuzu, bölüm 2.8 ve 7.6.
+
+### Kablo döşemeden ilk deneme
+
+Bir dizüstü bilgisayar düz bir ağ kablosuyla doğrudan makineye takılır (arada dağıtıcı gerekmez). Bilgisayarın kablolu girişine elle 192.168.50.10 /
+255.255.255.0 verilir, makineye yukarıdaki değerler girilir, köprüde **Bir makineyi dene** seçilir. Okunanlar makinenin ekranıyla aynıysa kalıcı kablo çekilir.
 
 ### Sinyal modülü bağlantısı (elektrikçi için)
 
