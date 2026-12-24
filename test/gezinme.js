@@ -1,4 +1,4 @@
-// r475: akıcı gezinme — Geri / İleri ile dönülen sayfa kaldığı yerden açılır; masaüstünde üst çubuk kaydırınca sabit kalır.
+// r476: akıcı gezinme — Geri / İleri ile dönülen sayfa kaldığı yerden açılır; masaüstünde üst çubuk kaydırınca sabit kalır.
 'use strict';
 
 async function gezinmeDene(p, sekmeler){

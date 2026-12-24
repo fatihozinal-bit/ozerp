@@ -330,7 +330,7 @@ async function sagTikTara(p, sekmeler){
     if (kayit10.length) l10.push('ekrandaki hata kaydı: ' + kayit10.join(' | '));
     console.log((l10.length ? '✗' : '✓') + ' sade listeler ve telefon: ' + tl.ozetli + ' sayfada iki satırlık özet' + (l10.length ? ', ' + l10.length + ' hata:\n  ' + l10.join('\n  ') : '; tarihle arama, menüler, indirme ve seçim çalışıyor'));
     if (l10.length) sonuc = 1;
-    // 11) r475: akıcı gezinme (kaldığı yerden açılma, sabit üst çubuk)
+    // 11) r476: akıcı gezinme (kaldığı yerden açılma, sabit üst çubuk)
     const gz = await gezinmeDene(p, sekmeler), l11 = gz.l.concat(hatalar.splice(0));
     const kayit11 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit11.length) l11.push('ekrandaki hata kaydı: ' + kayit11.join(' | '));
