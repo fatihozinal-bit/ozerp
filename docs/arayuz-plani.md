@@ -62,7 +62,7 @@ Bilinen iki küçük fark: tarayıcının kendi araması (Ctrl+F) henüz çizilm
 
 Kayda gitme (arama, bağlantı) tablo görünümünde kaydın satırına kaydırır ve satırı vurgular; r470'te liste başta kalıyordu.
 
-### Aşama 2: Görünüm (tek tasarım dili) — r472, 24.12.2026'da yayınlandı
+### Aşama 2: Görünüm (tek tasarım dili) — r472, 24.12.2026'da yayınlandı, giriş doğrulandı
 
 - [x] Ölçüler tek yerde: 6 yazı boyutu (atölye ekranında bir de 28 px), 3 köşe, 2 gölge. Renkler yalnız değişkenden gelir; tanımsız olan
   kalmadı. Boşluk ölçeği ana bileşenlerde (blok, kart, araç satırı) kullanılıyor, küçük iç boşluklarda henüz değil.
@@ -83,6 +83,7 @@ Kurallar `test/tasarim.js` ile her sürümde denetleniyor.
 
 - [ ] Aşama 1'de görülen iki eski kusur: listede tarih ekranda yazdığı gibi (04.12.2026) aranınca bulunmuyor, yalnız 2026-12-04 biçimi bulunuyor;
   bilgisayarda bir kayıt değişince (başka kullanıcının kaydı dahil) tablo kutusu en başa dönüyor.
+- [ ] Aşama 2'de görülen eski kusur: Stok Hareketleri'nde ve bazı raporlarda tarih 2026-12-07 biçiminde yazıyor, 07.12.2026 olmalı.
 - [ ] Her liste sayfası aynı düzende: başlık ve sağında tek "+ Yeni", altında tek araç satırı, altında liste.
 - [ ] CSV ve Excel tek "İndir" menüsünde birleşir. Uzun kullanım ipucu ⓘ simgesine taşınır.
 - [ ] Telefonda satırlar iki satırlık özet olur: müşteri ve tutar üstte, belge no ve vade / gecikme altta.
