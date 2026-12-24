@@ -62,7 +62,7 @@ Bilinen iki küçük fark: tarayıcının kendi araması (Ctrl+F) henüz çizilm
 
 Kayda gitme (arama, bağlantı) tablo görünümünde kaydın satırına kaydırır ve satırı vurgular; r470'te liste başta kalıyordu.
 
-### Aşama 2: Görünüm (tek tasarım dili) — r472, hazır, yayın onayı bekliyor
+### Aşama 2: Görünüm (tek tasarım dili) — r472, 24.12.2026'da yayınlandı
 
 - [x] Ölçüler tek yerde: 6 yazı boyutu (atölye ekranında bir de 28 px), 3 köşe, 2 gölge. Renkler yalnız değişkenden gelir; tanımsız olan
   kalmadı. Boşluk ölçeği ana bileşenlerde (blok, kart, araç satırı) kullanılıyor, küçük iç boşluklarda henüz değil.
@@ -74,7 +74,8 @@ Kayda gitme (arama, bağlantı) tablo görünümünde kaydın satırına kaydır
   sağdan taşıyordu; pencere boyutu değişince menü başlıkları büyük harfe dönüyordu.
 
 **Ölçüldü (örnek veri, r471 ile yan yana):** 49 hesap ölçümü aynı. 88 görünümün bütün metni, yazım farkları dışında aynı. 65 sayfa masaüstü ve
-telefonda, 77 yeni kayıt formu açılıp bakıldı; hata yok. Ekrana sığan kayıt sayısı masaüstünde aynı. Açılış ve sayfa geçiş süreleri aynı kaldı.
+telefonda, 77 yeni kayıt formu açılıp bakıldı; hata yok. Ekrana sığan kayıt sayısı masaüstünde aynı (Mizan'da bir satır az), telefonda
+bazı listelerde bir satır az. Açılış ve sayfa geçiş süreleri aynı kaldı; yalnız Sevkiyat yaklaşık 4 ms daha ağır.
 Müşteriye giden çıktıların (fatura, sipariş, irsaliye…) düzeni değişmedi, yalnız tutarlar iki haneli yazılıyor.
 Kurallar `test/tasarim.js` ile her sürümde denetleniyor.
 
