@@ -101,7 +101,7 @@ süreleri aynı kaldı. `test/telefon.js` bunları her sürümde denetliyor.
 
 r462'de yazılıp geri alınan özellikler iki küçük parça halinde döner (kod `2f73343` sürümünde duruyor):
 
-- [x] Önce: dönülen sayfanın kaldığı yerden açılması, sabit üst çubuk. **r476, hazır, yayın onayı bekliyor.**
+- [x] Önce: dönülen sayfanın kaldığı yerden açılması, sabit üst çubuk. **r476, yayınlandı (24.12.2026), giriş onayı bekleniyor.**
   - Geri / İleri ile dönülen sayfa aynı satırdan açılır; arama, süzgeç, açık kayıt ve sayfa içi sekme de aynı kalır. Menüden açılan sayfa baştan
     başlar. Yer yalnız açık sekmenin belleğinde durur, sayfa yenilenince silinir.
   - Bilgisayarda üst çubuk (Geri, arama, kur, QR, uyarılar) menünün altında sabit. Telefonda değişiklik yok: menü ve arama zaten alttaki çubukta.
