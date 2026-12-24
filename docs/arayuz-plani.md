@@ -35,7 +35,7 @@ Tarih: 23.12.2026 · Başlangıç sürümü: r470 · Amaç: daha hızlı, daha t
 
 Her aşama ayrı bir sürümdür. Bir aşama yayında sorunsuz çalışmadan sonraki yayınlanmaz.
 
-### Aşama 1: Hız (görünüm değişmez) — r471'de yapıldı, yayın bekliyor
+### Aşama 1: Hız (görünüm değişmez) — r471, 24.12.2026'da yayınlandı
 
 - [x] Tablo tek seferde çizilir; ölçü almak için sayfayı bekleten `tgAcikGenislik` düzeltildi.
 - [x] Satış Faturaları'nda gizli kart yalnız satır açılınca, işlem menüsünde, toplu silmede ya da kart görünümünde üretilir (`tembelKartlar`).
