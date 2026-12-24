@@ -1,0 +1,26 @@
+# Köprünün (kopru/) Windows ve Mac denemesi: yalnız köprü dosyaları değişince çalışır.
+# Köprünün Linux denemesi her push'ta test.yml'de. Elle çalıştırmak için: Actions › Köprü (Windows, Mac) › Run workflow.
+# Mac satırı "Cancelled" ise GitHub 15 dakikada boş Mac bulamamıştır, köprüde hata yoktur: "Re-run failed jobs" yeter.
+name: Köprü (Windows, Mac)
+on:
+  push:
+    paths: ['kopru/**', 'test/kopru.js', 'test/kopru-taklit.js', '.github/workflows/kopru.yml']
+  pull_request:
+    paths: ['kopru/**', 'test/kopru.js', 'test/kopru-taklit.js', '.github/workflows/kopru.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kopru:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node test/kopru.js --kur
