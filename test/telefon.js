@@ -1,4 +1,4 @@
-// r473: sade liste sayfaları ve telefon düzeni — araç satırındaki menüler, tarihle arama, kaydırma yeri, telefondaki iki satırlık özet.
+// r474: sade liste sayfaları ve telefon düzeni — araç satırındaki menüler, tarihle arama, kaydırma yeri, telefondaki iki satırlık özet.
 'use strict';
 
 async function telefonDene(p, sekmeler){

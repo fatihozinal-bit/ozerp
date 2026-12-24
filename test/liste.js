@@ -48,7 +48,7 @@ async function listeDene(p){
   tut('faturalar, kayda gitme', await ekranda('#panel-faturalar tr.tg-satir[data-rid="' + fid + '"]'), true);
   tut('faturalar, kart düğmeleri', await E('islemDugmeleri(tgKartEl(byId("faturaListesi"), ' + JSON.stringify(fid) + ')).some(function(b){ return b.matches("[data-yazdirftr]"); })'), true);
   // kart görünümüne geçince bütün kartlar dolu
-  const mod = ad => p.evaluate(ad => { document.querySelector('#panel-faturalar .la-gor').click(); Array.from(document.querySelectorAll('.islem-menu button')).find(b => b.textContent === ad).click(); }, ad); // r473: Görünüm ▾ menüsü
+  const mod = ad => p.evaluate(ad => { document.querySelector('#panel-faturalar .la-gor').click(); Array.from(document.querySelectorAll('.islem-menu button')).find(b => b.textContent === ad).click(); }, ad); // r474: Görünüm ▾ menüsü
   await mod('Kart'); await bekle(80);
   tut('faturalar, kart görünümü', await p.evaluate(() => Array.from(document.querySelectorAll('#faturaListesi > .recordrow')).filter(k => k.offsetParent && k.querySelector('.rtitle') && k.querySelector('[data-ftronizle]')).length), f);
   await mod('Tablo'); await bekle(80);
