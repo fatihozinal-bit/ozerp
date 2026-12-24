@@ -79,7 +79,7 @@ bazı listelerde bir satır az. Açılış ve sayfa geçiş süreleri aynı kald
 Müşteriye giden çıktıların (fatura, sipariş, irsaliye…) düzeni değişmedi, yalnız tutarlar iki haneli yazılıyor.
 Kurallar `test/tasarim.js` ile her sürümde denetleniyor.
 
-### Aşama 3: Sade listeler ve telefon — r474, 24.12.2026'da yayınlandı, giriş doğrulaması bekleniyor
+### Aşama 3: Sade listeler ve telefon — r474, 24.12.2026'da yayınlandı, giriş doğrulandı
 
 - [x] Aşama 1'de görülen iki eski kusur düzeldi: listede tarih ekranda yazdığı gibi (04.12.2026 ya da 4.12.2026) aranınca bulunuyor, 2026-12-04
   biçimi de çalışıyor; bir kayıt değişince tablo kutusu bulunduğu yerde kalıyor, sayfa yeniden açılınca başa dönüyor.
