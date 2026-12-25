@@ -151,6 +151,15 @@ async function kopyaDene(tarayici, saat){
       tut('arada gelen kayıt korunur', await C.p.evaluate(() => { const t = document.getElementById('panel-musteriler').textContent; return ['Tam O Sırada', 'Kapalıyken'].map(x => t.includes(x)); }), [true, true]);
       await C.kapat();
     },
+    async function yeniSurumBildirimi(){
+      // r480: yeni sürüm önce cihaza iner, sonra haber verilir
+      const C = await cihaz(), B = C.B, bak = () => C.p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }), yazi = () => C.p.evaluate(() => document.getElementById('toast').textContent.includes('Yeni sürüm yayınlandı'));
+      await C.sayfa(); await C.bekle(() => document.querySelector('#userGateOverlay.open')); let ac; const kapi = new Promise(r => { ac = r; }); let istek = 0;
+      B.dosya['surum.json'] = r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"surum":9999}' });
+      B.dosya['index.html'] = async r => { istek++; await kapi; await r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<div id="surumYazi" title="x">sürüm: 2026-12-25-r9999</div>' }).catch(() => {}); };
+      await bak(); await C.p.waitForTimeout(600); tut('program inerken haber verilmez', [istek, await yazi()], [1, false]);
+      ac(); await C.bekle(() => document.getElementById('toast').textContent.includes('Yeni sürüm yayınlandı (r9999')); tut('inince haber verilir', await yazi(), true); await C.kapat();
+    },
     async function tutulmayanCihazlar(){
       let C = await cihaz(); await C.sayfa(); await C.giris('k1', '1111', false); await C.p.waitForTimeout(3800); tut('hatırla işaretli değilse tutulmaz', (await C.kopya()).n, 0); await C.kapat();
       C = await yonetici(); await C.git('operator'); await C.p.waitForTimeout(150); await C.p.evaluate(() => document.getElementById('atolyeAcBtn').click()); await C.kopyaYok(); tut('atölye modunda tutulmaz', (await C.kopya()).n, 0); await C.kapat();

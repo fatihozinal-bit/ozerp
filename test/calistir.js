@@ -20,6 +20,7 @@ const { gezinmeDene } = require('./gezinme');
 const { seritDene } = require('./serit');
 const { yanyanaDene } = require('./yanyana');
 const { kopyaDene } = require('./kopya');
+const { programDene } = require('./program');
 const { tasarimDene } = require('./tasarim');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
@@ -355,6 +356,10 @@ async function sagTikTara(p, sekmeler){
     const kp = await kopyaDene(tarayici, SAAT);
     console.log((kp.l.length ? '✗' : '✓') + ' cihazdaki kopyayla açılış: ' + kp.n + ' denetim' + (kp.l.length ? ', ' + kp.l.length + ' hata:\n  ' + kp.l.join('\n  ') : '; yalnız yöneticide durur, eski veriyle kayıt yapılmaz'));
     if (kp.l.length) sonuc = 1;
+    // 15) r480: yavaş internette program dosyasının cihazdan açılması (sw.js; taklit programla, yerel sunucuda)
+    const pr = await programDene(tarayici);
+    console.log((pr.l.length ? '✗' : '✓') + ' program dosyası: ' + pr.n + ' denetim' + (pr.l.length ? ', ' + pr.l.length + ' hata:\n  ' + pr.l.join('\n  ') : '; internet 1,5 saniyede vermezse cihazdaki son sürüm açılır'));
+    if (pr.l.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

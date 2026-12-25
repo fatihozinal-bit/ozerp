@@ -42,9 +42,9 @@ const KUTUPHANE = '(' + function(){
   } };
 } + ')();';
 
-// veri: { 'col/id': data }. Dönen nesne: docs, yazma (gelen yazma istekleri), durum anahtarları (kapali, dursun, oturum)
+// veri: { 'col/id': data }. Dönen nesne: docs, yazma (gelen yazma istekleri), durum anahtarları (kapali, oturum), dosya (ada göre özel yanıt)
 function sahteBulut(veri){
-  const B = { docs: Object.assign({}, veri), yazma: [], kapali: false, oturum: true, okuma: 0, bekle: null };
+  const B = { docs: Object.assign({}, veri), yazma: [], kapali: false, oturum: true, dosya: {}, okuma: 0, bekle: null };
   B.durdur = () => { let ac; const s = new Promise(r => { ac = r; }); B.bekle = s; return () => { B.bekle = null; ac(); }; };
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
   const yanit = (r, kod, v, ek) => r.fulfill({ status: kod, headers: Object.assign({ 'content-type': 'application/json' }, cors, ek), body: v === undefined ? '' : JSON.stringify(v) });
@@ -54,6 +54,7 @@ function sahteBulut(veri){
     await ctx.route(u => u.hostname !== '127.0.0.1', r => r.fulfill({ status: 200, body: '' }));
     await ctx.route(ADRES + '**', r => {
       const ad = new URL(r.request().url()).pathname.replace(/^\/ozerp\//, '') || 'index.html', d = path.join(KOK, ad);
+      if (B.dosya[ad]) return B.dosya[ad](r); // teste özel yanıt
       if (!d.startsWith(KOK) || !fs.existsSync(d)) return r.fulfill({ status: 404, body: '' });
       r.fulfill({ path: d, contentType: TUR[path.extname(d)] || 'application/octet-stream' });
     });

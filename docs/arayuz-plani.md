@@ -127,8 +127,8 @@ r462'de yazılıp geri alınan özellikler küçük parçalar halinde döner (ko
 
 ### Aşama 5: Açılış hızı
 
-- [x] Son veriler cihazda saklanır; program onlarla hemen açılır, güncel veri arkadan gelir. Güncelleme bitene kadar üstte "güncelleniyor" yazar. (r479, 25.12.2026'da yayınlandı; yönetici ve yönetici olmayan girişi doğrulanacak)
-- [ ] Program dosyası için internet 1,5 saniye beklenir, gelmezse cihazdaki son sürüm açılır.
+- [x] Son veriler cihazda saklanır; program onlarla hemen açılır, güncel veri arkadan gelir. Güncelleme bitene kadar üstte "güncelleniyor" yazar. (r479, 25.12.2026'da yayınlandı, girişi doğrulandı)
+- [x] Program dosyası için internet 1,5 saniye beklenir, gelmezse cihazdaki son sürüm açılır. (r480, yayın onayı bekliyor)
 
 **Karar (25.12.2026):** şirket verisinin kopyası yalnız "Bu cihazda beni hatırla" ile giren **yöneticilerin** cihazında durur.
 
@@ -144,6 +144,16 @@ r479, cihazdaki kopya:
     işlemci belirliyor). Güncel verinin gelme süresi değişmedi.
   - `test/kopya.js` denetliyor; bulut veritabanı `test/bulut.js` ile taklit edilir.
   - Geri dönülürse: r478 kopyayı bilmediğinden silmez. Geri dönüş sürümüne `ozerp-kopya` veritabanını silen satır eklenmelidir.
+
+r480, program dosyası (`sw.js`):
+
+  - Program açılırken önce sunucuya sorulur. Sürüm aynıysa cihazdaki dosya açılır; yenisi 1,5 saniyede inerse yenisi açılır. Yanıt ya da dosya
+    gecikirse, sunucu hata verirse ya da internet yoksa cihazdaki son sürüm açılır, yenisi arkada iner ve sonraki açılışta gelir. Bütün rollerde geçerli.
+  - "Yeni sürüm yayınlandı" bildirimi, yeni program cihaza indikten sonra çıkar; "Yenile" yavaş internette de hemen yeni sürümü açar.
+  - Yarım inen dosya eskisinin yerine geçmez. Kur, TÜFE ve sürüm dosyaları artık saklanmaz (her gün yeni bir kur dosyası birikiyordu).
+  - Ölçüldü (bağlantı benzetimi, kayıtlı veriyle açılan yönetici): sunucu 2,5 saniyede yanıt verirken 2,9 → 1,8 sn; 1,2 Mbit/sn internette yeni sürüm
+    yayınlandığında 8,5 → 1,9 sn. Hızlı internette değişmedi (0,4 sn).
+  - `test/program.js` denetliyor. Geri dönüşte ek işlem gerekmez: eski `sw.js` aynı önbelleği kullanır.
 
 ## 3. Yayın kuralları
 

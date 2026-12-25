@@ -2855,7 +2855,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-25-r479</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-25-r480</div>
     </div>
   </nav>
   <main>
@@ -35755,8 +35755,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var al = function(yol, oku){ return fetch(yol, { cache: 'no-store', credentials: 'same-origin' }).then(function(r){ return r.ok ? r.text() : ''; }).then(oku); };
     return al('surum.json', function(t){ try { return Number(JSON.parse(t).surum) || 0; } catch(e){ return 0; } }).then(function(n){ return n || al(location.pathname, surumNo); }).then(function(yeni){
       if (yeni > simdi && yeni !== _surumBildirilen){
-        _surumBildirilen = yeni;
-        toast('Yeni sürüm yayınlandı (r' + yeni + '; bu ekranda r' + simdi + ' açık). Kaydedilmemiş işiniz yoksa yenileyin.', false, { eylem: 'Yenile', fn: function(){ location.reload(); }, sure: 864e5 });
+        // r480: önce yeni program cihaza iner, sonra haber verilir: "Yenile" yavaş internette de hemen yeni sürümü açar (inmezse sonraki bakışta)
+        return fetch(location.pathname, { cache: 'no-cache', credentials: 'same-origin' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+          if (surumNo(t) < yeni || _surumBildirilen === yeni) return 0; // yeni dosya bu adrese henüz ulaşmamış
+          _surumBildirilen = yeni;
+          toast('Yeni sürüm yayınlandı (r' + yeni + '; bu ekranda r' + simdi + ' açık). Kaydedilmemiş işiniz yoksa yenileyin.', false, { eylem: 'Yenile', fn: function(){ location.reload(); }, sure: 864e5 });
+          return yeni;
+        });
       }
       return yeni;
     }).catch(function(){ return 0; });

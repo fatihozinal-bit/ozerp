@@ -57,6 +57,9 @@ Test dokuz şeye bakar:
    Kopya yalnız "beni hatırla" ile giren yöneticide durmalı. Çıkışta, rol, parola ya da hesap değişince, kullanıcı silinince ve atölye modunda silinmeli.
    Program önce cihazdaki veriyle, sonra güncel veriyle çizilmeli. Güncel veri gelene kadar 60'tan fazla sayfa gezilirken hiçbir yazma isteği gitmemeli,
    kayıt formu açılmamalı. Kendiliğinden çalışan işler (kur gibi) güncel veriden sonra çalışmalı. Bağlantı yokken son veriler saatiyle görünmeli.
+15. **Yavaş internette program açılıyor mu?** (`program.js`, r480) `sw.js`, küçük bir taklit programla ve yavaşlatılabilen yerel bir sunucuyla denenir:
+    yanıt ya da dosya 1,5 saniyede gelmezse, sunucu hata verirse ya da internet yoksa cihazdaki son sürüm açılmalı, yenisi arkada inip sonraki
+    açılışta gelmeli, yarım inen dosya saklanmamalı.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve
