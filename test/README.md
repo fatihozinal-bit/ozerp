@@ -51,7 +51,7 @@ Test dokuz şeye bakar:
    İzinli olmayan sayfa şeritte görünmemeli, başka kullanıcı girince şerit boş başlamalı. Üst çubukta arama yapmak sayfayı kaydırmamalı.
 13. **Geniş ekranda kayıt listenin sağında açılıyor mu?** (`yanyana.js`, r478) Satıra tıklanınca kayıt sağda açılmalı, liste yerinden oynamamalı. Başka satır, ‹ ›,
    ↑ ↓ kaydı değiştirmeli; ×, Esc ve aynı satır kapatmalı. Daralan listede gizlenen sütunların değeri kaydın altında yazmalı. Çift tık düzenlemeyi açmalı.
-   Canlı veri gelince, Geri'ye basınca ve kayda gidince doğru kayıt açık olmalı. Dar pencerede kayıt eskisi gibi satırın altında açılmalı. Bütün tablo listelerinde denenir.
+   Canlı veri gelince, Geri'ye basınca ve kayda gidince doğru kayıt açık olmalı; canlı veriden sonra oklar çalışmaya devam etmeli. Dar pencerede kayıt eskisi gibi satırın altında açılmalı. Bütün tablo listelerinde denenir.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

@@ -121,7 +121,8 @@ r462'de yazılıp geri alınan özellikler küçük parçalar halinde döner (ko
   - Liste 1100 pikselden darsa (küçük pencere, telefon) kayıt eskisi gibi satırın altında açılır. Görünüm › "Kaydı sağda aç" ile listeye özel kapatılır.
   - Satış ve alış faturaları ile ortaklar hareketleri tabloyla açıldığı için hemen böyle çalışır. Sipariş, cari, stok gibi kartla açılan listelerde önce
     Görünüm › Tablo seçilir.
-  - Ölçüldü (r477 ile yan yana): faturadan faturaya geçiş 55 → 12 ms, çünkü liste yeniden çizilmiyor. Hesaplar, listeler, düğmeler ve sağ tık menüleri
+  - Yolda düzelen eski kusur: başka bir kullanıcı kayıt yapınca liste yeniden çiziliyor, klavye satırı kaybediyordu; artık ↑ ↓ çalışmaya devam eder.
+  - Ölçüldü (r477 ile yan yana): faturadan faturaya geçiş 40–55 → 10–12 ms, çünkü liste yeniden çizilmiyor. Hesaplar, listeler, düğmeler ve sağ tık menüleri
     aynı. `test/yanyana.js` denetliyor.
 
 ### Aşama 5: Açılış hızı

@@ -44,6 +44,8 @@ async function yanyanaDene(p, sekmeler){
     await p.evaluate(() => { document.querySelector('.tg-yan').scrollTop = 40; }); await bekle(40); const o = await d(), ys = await p.evaluate(() => [document.querySelector('.tg-yan').scrollTop, document.querySelector('#panel-faturalar .tg-kutu').scrollTop]);
     await E('renderAllNow(), 0'); await bekle(120); x = await d();
     tut('yeniden çizimde kayıt ve yer durur', [x.kart, x.kolon, await p.evaluate(() => [document.querySelector('.tg-yan').scrollTop, document.querySelector('#panel-faturalar .tg-kutu').scrollTop])], [o.kart, o.kolon, ys]);
+    tut('yeniden çizimde klavye aynı satırda', x.odak, o.kart[0]); await p.keyboard.press('ArrowDown'); await bekle(60);
+    tut('yeniden çizimden sonra ↓ çalışır', (await d()).sira, '44 / ' + top); await p.keyboard.press('ArrowUp'); await bekle(60);
     // başka sayfaya gidip Geri: kayıt açık; menüden açınca liste tam genişlikte
     await git('islemgecmisi'); await p.evaluate(() => history.back()); await bekle(480); x = await d(); tut('Geri: seçili kayıt sağda', [x.yan, x.kart, x.kolon], [true, o.kart, o.kolon]);
     await git('islemgecmisi'); await git('faturalar'); x = await d(); tut('menüden açınca liste tam genişlikte', [x.yan, x.kolon], [false, bas.kolon]);
