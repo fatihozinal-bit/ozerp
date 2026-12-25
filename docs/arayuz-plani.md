@@ -114,7 +114,7 @@ r462'de yazılıp geri alınan özellikler küçük parçalar halinde döner (ko
   - Kısayollar: Alt+1…9 (açık sayfalar), Alt+W (kapat), Alt+N (yeni kayıt), / (listede ara), ? (kısayol listesi). Yazı kutusundayken çalışmaz.
   - r462'den alınmayanlar: sekmeleri sürükleyerek sıralama, konum yolu, Görünüm penceresi, "Başa dön" düğmesi.
   - r476'daki bir kusur düzeldi: sayfa aşağıdayken Ctrl+K ile arama yapınca sayfa yukarı kayıyordu.
-- [x] Yeni: geniş ekranda liste solda, seçilen kayıt sağda. Faturalara art arda bakarken listeye dönmek gerekmez. **r478, yayın onayı bekliyor.**
+- [x] Yeni: geniş ekranda liste solda, seçilen kayıt sağda. Faturalara art arda bakarken listeye dönmek gerekmez. **r478, yayınlandı (25.12.2026), giriş onayı bekleniyor.**
   - Tablo görünümündeki listede satıra tıklanınca kayıt sağda açılır, liste yerinden oynamaz. Başka satır, ‹ › ya da ↑ ↓ kaydı değiştirir; ×, Esc ya da
     aynı satır kapatır. Çift tık eskisi gibi düzenlemeyi açar.
   - Liste daralınca sığmayan sütunlar gizlenir (sıralanan ve süzülen kalır); gizlenen değerler kaydın altında yazar. Excel ve CSV'de bütün sütunlar durur.
