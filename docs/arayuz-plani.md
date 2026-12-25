@@ -101,14 +101,19 @@ süreleri aynı kaldı. `test/telefon.js` bunları her sürümde denetliyor.
 
 r462'de yazılıp geri alınan özellikler iki küçük parça halinde döner (kod `2f73343` sürümünde duruyor):
 
-- [x] Önce: dönülen sayfanın kaldığı yerden açılması, sabit üst çubuk. **r476, yayınlandı (24.12.2026), giriş onayı bekleniyor.**
+- [x] Önce: dönülen sayfanın kaldığı yerden açılması, sabit üst çubuk. **r476, yayınlandı (24.12.2026), giriş doğrulandı.**
   - Geri / İleri ile dönülen sayfa aynı satırdan açılır; arama, süzgeç, açık kayıt ve sayfa içi sekme de aynı kalır. Menüden açılan sayfa baştan
     başlar. Yer yalnız açık sekmenin belleğinde durur, sayfa yenilenince silinir.
   - Bilgisayarda üst çubuk (Geri, arama, kur, QR, uyarılar) menünün altında sabit. Telefonda değişiklik yok: menü ve arama zaten alttaki çubukta.
   - Yolda düzelen eski kusur: Tanımlar'daki "Değişiklikleri kaydet" çubuğu kaydırınca ekrandan çıkıyordu, artık görünür kalıyor.
-  - Ölçüldü (r474 ile yan yana): r474'te denenen 7 sayfanın hepsi Geri'de baştan açılıyordu, r476'te hepsi kaldığı yerden (bilgisayar, telefon ve
+  - Ölçüldü (r474 ile yan yana): r474'te denenen 7 sayfanın hepsi Geri'de baştan açılıyordu, r476'da hepsi kaldığı yerden (bilgisayar, telefon ve
     6 kat yavaşlatılmış bilgisayar). Listeler, düğmeler ve sağ tık menüleri aynı; sayfa geçişine 1–2 ms eklendi. `test/gezinme.js` denetliyor.
-- [ ] Sonra: açık sayfalar şeridi, klavye kısayolları.
+- [x] Sonra: açık sayfalar şeridi, klavye kısayolları. **r477, hazır, yayın onayı bekliyor.**
+  - Şerit: açılan sayfalar üst çubukta sekme olur (en çok 9). Tıklanınca sayfa bırakıldığı yerden açılır; ×, orta tık, Alt+W ya da sağ tık kapatır.
+    Yenileyince kalır, tarayıcı sekmesi kapanınca silinir. 1000 pikselden dar ekranda ve telefonda yoktur.
+  - Kısayollar: Alt+1…9 (açık sayfalar), Alt+W (kapat), Alt+N (yeni kayıt), / (listede ara), ? (kısayol listesi). Yazı kutusundayken çalışmaz.
+  - r462'den alınmayanlar: sekmeleri sürükleyerek sıralama, konum yolu, Görünüm penceresi, "Başa dön" düğmesi.
+  - r476'daki bir kusur düzeldi: sayfa aşağıdayken Ctrl+K ile arama yapınca sayfa yukarı kayıyordu.
 - [ ] Yeni: geniş ekranda liste solda, seçilen kayıt sağda. Faturalara art arda bakarken listeye dönmek gerekmez.
 
 ### Aşama 5: Açılış hızı

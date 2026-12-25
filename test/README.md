@@ -46,6 +46,9 @@ Test dokuz şeye bakar:
 11. **Geri dönünce kaldığı yer duruyor mu?** (`gezinme.js`, r476) Bilgisayarda ve telefonda sayfa kaydırılır, başka sayfaya geçilir ve Geri'ye basılır:
    kaydırma, tablo kutusunun yeri, arama, süzgeç ve açık kayıt aynı olmalı. Menüden açılan sayfa baştan başlamalı. Açık form varken Geri yalnız formu
    kapatır. Bilgisayarda üst çubuk her sayfada menünün hemen altında kalmalı, gidilen kayıt çubuğun altında kalmamalı.
+12. **Açık sayfalar şeridi ve kısayollar çalışıyor mu?** (`serit.js`, r477) Şeritten dönülen sayfa bırakıldığı gibi açılmalı; ×, orta tık, Alt+W ve sağ tık
+   kapatmalı; onuncu sayfada en uzun süredir bakılmayan düşmeli. Alt+1…9, Alt+N, / ve ? denenir; yazı yazarken ve pencere açıkken çalışmamalı.
+   İzinli olmayan sayfa şeritte görünmemeli, başka kullanıcı girince şerit boş başlamalı. Üst çubukta arama yapmak sayfayı kaydırmamalı.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

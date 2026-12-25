@@ -1,6 +1,18 @@
 // r476: akıcı gezinme — Geri / İleri ile dönülen sayfa kaldığı yerden açılır; masaüstünde üst çubuk kaydırınca sabit kalır.
 'use strict';
 
+// Geçmiş, giriş yapılınca başlar; burada giriş ekranı kaldırılıp adres düzeni elle başlatılır. Dönen fonksiyon eski hâline getirir.
+async function gecmisAc(p){
+  const E = x => p.evaluate(x => window.__ozerp.hesapla(x), x), eski = p.viewportSize();
+  const kapi = await p.evaluate(() => { const g = document.getElementById('userGateOverlay'), a = g.classList.contains('open'); g.classList.remove('open'); return a; });
+  await E('(_adres.aktif = true, history.scrollRestoration = "manual", gitSekme("ozet"), adresYaz("ozet", "", true), geriBtnGuncelle(), 0)');
+  return async () => {
+    await p.setViewportSize(eski);
+    await E('(_adres.aktif = false, 0)');
+    if (kapi) await p.evaluate(() => document.getElementById('userGateOverlay').classList.add('open'));
+  };
+}
+
 async function gezinmeDene(p, sekmeler){
   const l = [], bekle = ms => p.waitForTimeout(ms), E = x => p.evaluate(x => window.__ozerp.hesapla(x), x);
   const tut = (ad, bulunan, beklenen) => { if (JSON.stringify(bulunan) !== JSON.stringify(beklenen)) l.push(ad + ': beklenen ' + JSON.stringify(beklenen) + ', bulunan ' + JSON.stringify(bulunan)); };
@@ -12,10 +24,7 @@ async function gezinmeDene(p, sekmeler){
     return { sayfa: P.id.slice(6), adres: location.hash, y: Math.round(window.scrollY), kutu: k ? Math.round(k.scrollTop) : 0, ara: a ? a.querySelector('input[type=search]').value : '',
       sayac: a ? (a.querySelector('.sayac').textContent.match(/^\d+( \/ \d+)? kayıt/) || [''])[0] : '', acik: P.querySelectorAll('tr.tg-ac .recordrow').length, sekme: Array.from(P.querySelectorAll('.sekme-bar button.aktif')).filter(g).map(b => b.textContent.trim()).join('|') };
   });
-  // Geçmiş, giriş yapılınca başlar; burada giriş ekranı kaldırılıp adres düzeni elle başlatılır (sonunda eski hâline döner)
-  const kapi = await p.evaluate(() => { const g = document.getElementById('userGateOverlay'), a = g.classList.contains('open'); g.classList.remove('open'); return a; });
-  await E('(_adres.aktif = true, history.scrollRestoration = "manual", gitSekme("ozet"), adresYaz("ozet", "", true), geriBtnGuncelle(), 0)');
-  const eski = p.viewportSize(); let n = 0;
+  const birak = await gecmisAc(p); let n = 0;
   try {
     for (const [ad, w, h] of [['bilgisayar', 1366, 800], ['telefon', 390, 844]]){
       await p.setViewportSize({ width: w, height: h }); await bekle(150);
@@ -59,11 +68,7 @@ async function gezinmeDene(p, sekmeler){
     for (const i of [0, 3, 400]){ const id = await E('byId("kayitTablo") && state.uretim.slice().sort(function(a, b){ return String(b.tarih).localeCompare(String(a.tarih)); })[' + i + '].id'); await E('gitKayit("kayitlar", ' + JSON.stringify(id) + '), 0'); await bekle(350); tut('gidilen kayıt üst çubuğun altında kalmıyor (' + i + ')', await gorunur('#kayitTablo tr[data-rid="' + id + '"]'), true); }
     await git('tanimlar'); await kaydir(400);
     tut('Tanımlar: kaydet çubuğu üst çubuğun altında', await p.evaluate(() => { const b = document.getElementById('tanimKaydetBar'); if (!b || !b.offsetParent) return true; return b.getBoundingClientRect().top >= document.querySelector('main > .topbar').getBoundingClientRect().bottom - 1; }), true);
-  } finally {
-    await p.setViewportSize(eski);
-    await E('(_adres.aktif = false, 0)');
-    if (kapi) await p.evaluate(() => document.getElementById('userGateOverlay').classList.add('open'));
-  }
+  } finally { await birak(); }
   return { l, n };
 }
-module.exports = { gezinmeDene };
+module.exports = { gezinmeDene, gecmisAc };

@@ -17,6 +17,7 @@ const { cncDene } = require('./cnc');
 const { listeDene } = require('./liste');
 const { telefonDene } = require('./telefon');
 const { gezinmeDene } = require('./gezinme');
+const { seritDene } = require('./serit');
 const { tasarimDene } = require('./tasarim');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
@@ -336,6 +337,12 @@ async function sagTikTara(p, sekmeler){
     if (kayit11.length) l11.push('ekrandaki hata kaydı: ' + kayit11.join(' | '));
     console.log((l11.length ? '✗' : '✓') + ' akıcı gezinme: ' + gz.n + ' geri dönüş' + (l11.length ? ', ' + l11.length + ' hata:\n  ' + l11.join('\n  ') : ' kaldığı yerden; üst çubuk sabit'));
     if (l11.length) sonuc = 1;
+    // 12) r477: açık sayfalar şeridi ve klavye kısayolları
+    const sr = await seritDene(p), l12 = sr.l.concat(hatalar.splice(0));
+    const kayit12 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit12.length) l12.push('ekrandaki hata kaydı: ' + kayit12.join(' | '));
+    console.log((l12.length ? '✗' : '✓') + ' açık sayfalar şeridi ve kısayollar: ' + sr.n + ' denetim' + (l12.length ? ', ' + l12.length + ' hata:\n  ' + l12.join('\n  ') : ', hata yok'));
+    if (l12.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

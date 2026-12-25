@@ -67,6 +67,8 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   html { scroll-padding-top: calc(var(--yapiskan-ust, 0px) + env(safe-area-inset-top, 0px)); } /* --yapiskan-ust: r476, sabit üst çubuğun altı */
+  /* r477: üst çubuktaki aramaya yazarken (Ctrl+K) ya da menüde Tab ile gezerken tarayıcı "çubuğun altında kaldı" sanıp sayfayı yukarı kaydırıyordu */
+  html:has(:is(.sidebar, main > .topbar) :focus-visible) { scroll-padding-top: 0; }
   * { box-sizing: border-box; }
   html, body {
     height: 100%;
@@ -2110,6 +2112,34 @@
       #kbgBlok, #hhBlok, #takvimIcerik, #ozetSevkFatura, .block.by-kart, .ut-bolum { scroll-margin-top: 0; }
     }
   }
+  /* r477: Açık sayfalar şeridi — üst çubukta, arama ile kur kutusu arasında. İki sayfa açılınca görünür; 1000 px'ten dar ekranda yer kalmadığından yok. */
+  .serit { display: none; }
+  @media screen and (min-width: 1000px) {
+    .serit.cok { display: flex; flex: 1 1 0; min-width: 0; gap: var(--b1); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    .serit::-webkit-scrollbar { display: none; }
+    /* sığmayan sekmeler kenarda silikleşir (fare tekerleğiyle kayar) */
+    .serit { --sol: 0px; --sag: 0px; -webkit-mask-image: linear-gradient(to right, transparent, black var(--sol), black calc(100% - var(--sag)), transparent); mask-image: linear-gradient(to right, transparent, black var(--sol), black calc(100% - var(--sag)), transparent); }
+    .serit.sol { --sol: 28px; } .serit.sag { --sag: 28px; }
+    .as { position: relative; flex: 0 0 auto; max-width: 170px; display: flex; border: 1px solid var(--border); border-radius: var(--k2); background: var(--surface); }
+    .as:hover { border-color: var(--kenar); }
+    .as button { border: 0; background: none; font: inherit; font-size: var(--y2); color: var(--ink-soft); cursor: pointer; }
+    .as button:hover, .as.acik button { color: var(--ink); }
+    .as button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--k2); }
+    .as .as-ad { flex: 1 1 auto; min-width: 0; padding: 4px 24px 4px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .as.acik { background: var(--accent-soft); border-color: var(--accent); }
+    .as.acik .as-ad { font-weight: 600; }
+    .as .as-x { position: absolute; right: 2px; top: 2px; bottom: 2px; width: 20px; padding: 0; background: var(--surface); border-radius: var(--k2); font-size: var(--y4); line-height: 1; opacity: 0; }
+    .as.acik .as-x { background: var(--accent-soft); }
+    .as:hover .as-x, .as.acik .as-x, .as .as-x:focus-visible { opacity: 1; }
+    .as .as-x:hover { background: var(--bad-soft); color: var(--bad); }
+    .as .as-no { display: none; position: absolute; right: 2px; top: 2px; bottom: 2px; width: 20px; align-items: center; justify-content: center; border-radius: var(--k2); background: var(--ink); color: var(--ters); font-size: var(--y2); font-weight: 600; pointer-events: none; }
+    body.alt-basili .as .as-no { display: flex; } /* Alt basılı tutulunca Alt+1…9 numaraları */
+  }
+  .ks-tablo th { text-align: left; padding: var(--b3) 0 var(--b1); }
+  .ks-tablo tr:first-child th { padding-top: 0; }
+  .ks-tablo td { padding: 5px 0; }
+  .ks-tablo td:first-child { width: 38%; white-space: nowrap; padding-right: var(--b4); }
+  .ks-tablo kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px solid var(--kenar); border-radius: var(--k1); background: var(--bg); font: inherit; font-size: var(--y2); text-align: center; }
   /* r338: Üst menü (861 px ve üstü): sol menü üstte yatay çubuk. Alanlar aşağı açılır, alt başlıklar yana pencere açar. Telefon / dar tablet değişmez. */
   .side-alt { margin-top:auto; display:flex; flex-direction:column; }
   .side-alt .status:first-of-type { margin-top:0; }
@@ -2791,13 +2821,14 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-24-r476</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-25-r477</div>
     </div>
   </nav>
   <main>
     <div class="topbar">
       <button class="btn secondary small" id="geriBtn" type="button" disabled title="Önceki sayfaya / sekmeye dön (klavyede Alt + ←)" aria-label="Geri">← Geri</button>
-      <div class="arama-wrap"><input type="search" id="globalArama" autocomplete="off" placeholder="Ara… (Ctrl+K)" title="Ara: sayfa, işlem (yeni fatura…), belge no, müşteri, lot… QR / barkod okuyucu da buraya yazar"><div id="aramaSonuc" class="arama-sonuc"></div></div>
+      <div class="arama-wrap"><input type="search" id="globalArama" autocomplete="off" placeholder="Ara… (Ctrl+K)" title="Ara: sayfa, işlem (yeni fatura…), belge no, müşteri, lot… QR / barkod okuyucu da buraya yazar · Klavye kısayolları: ?"><div id="aramaSonuc" class="arama-sonuc"></div></div>
+      <nav class="serit" id="acikSayfalar" aria-label="Açık sayfalar"></nav>
       <div class="kur-grup"><div class="kur-box" title="1 € kaç ₺: € tutarların ₺ karşılığını göstermek için kullanılır. Her gün ilk açılışta TCMB döviz satış kuru otomatik alınır; elle de değiştirilebilir (yazınca Kaydet çıkar, Enter da kaydeder)."><span class="kur-ad">€</span><input type="text" inputmode="decimal" autocomplete="off" id="gKur" placeholder="55,00" aria-label="1 Euro kaç TL"><span class="kur-tarih" id="gKurBilgi"></span><button class="kur-btn" id="gKurKaydet">Kaydet</button></div></div>
       <button class="btn secondary small" id="qrKameraBtn" title="Kamera ile QR okut"><svg class="ik"><use href="#ik-qr"/></svg>QR</button>
       <button class="btn secondary small" id="uyariBtn" title="Uyarı merkezi"><svg class="ik"><use href="#ik-zil"/></svg><span id="uyariSayi">0</span></button>
@@ -4127,6 +4158,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     og.push(favoriOgesi(tab));
     og.push({ etiket: 'Sayfanın bağlantısını kopyala', fn: function(){ panoyaYaz(location.href.split('#')[0] + adresMetni(tab, ''), 'Bağlantı kopyalandı'); } });
     var bilgi = panel && panel.querySelector('.pagehead .ph-bilgi'); if (bilgi && bilgi.offsetParent !== null) og.push({ etiket: 'ⓘ Bu sayfa ne işe yarar?', fn: function(){ bilgi.click(); } });
+    if (ustMenuMu()) og.push({ etiket: 'Klavye kısayolları', kisa: '?', fn: kisayollariAc }); // r477
     if (window.scrollY > 300) og.push({ etiket: '⤒ Sayfanın başına çık', fn: function(){ window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     var h1 = panel && panel.querySelector('.pagehead h1');
     return { ad: h1 ? sagTikMetin(h1) : sayfaAdi(tab), ogeler: og };
@@ -4149,7 +4181,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (rd && rd <= 8){ duzTr = r; break; } // daha çok düğme: ızgara (puantaj günleri), kayıt satırı değil
     }
     if (duzTr) kart = null;
-    var git = t.closest('[data-git]'), nav = t.closest('.navbtn[data-tab], [data-favtab]');
+    var git = t.closest('[data-git]'), nav = t.closest('.navbtn[data-tab], [data-favtab], [data-serit]');
     var tik = git || nav ? null : sagTikTiklanir(t);
     var blok = t.closest('.block');
     var bolumler = [], ozel = [], bas = '', kayitVar = !!(tgTr || kart || duzTr);
@@ -4160,10 +4192,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       ozel = [{ etiket: gm, fn: function(){ gitKayit(p[0], p[1]); } },
         p[0] !== 'virgo' && sekmeVar(p[0]) ? { etiket: 'Yeni sekmede aç', fn: function(){ yeniSekmedeAc(p[0], p[1]); } } : null];
     } else if (nav){
-      var ntab = nav.dataset.tab || nav.dataset.favtab;
+      var ntab = nav.dataset.tab || nav.dataset.favtab || nav.dataset.serit;
       if (ntab && sekmeIzinli(ntab)){
         bas = sayfaAdi(ntab);
         ozel = [{ etiket: '↗ Aç', fn: function(){ gitSekme(ntab); } }, sekmeVar(ntab) ? { etiket: 'Yeni sekmede aç', fn: function(){ yeniSekmedeAc(ntab, ''); } } : null, favoriOgesi(ntab)];
+        if (nav.dataset.serit) ozel = [ozel[0] && { etiket: ozel[0].etiket, ipucu: 'Bırakıldığı yerden', fn: function(){ seritGit(ntab); } }, { etiket: 'Kapat', kisa: ntab === aktifSekme() ? 'Alt+W' : '', ipucu: 'Yalnız şeritten kalkar; veriler değişmez', fn: function(){ seritKapat(ntab); } },
+          { etiket: 'Diğerlerini kapat', fn: function(){ seritDigerleriniKapat(ntab); } }].concat(ozel.slice(1)); // r477: açık sayfalar şeridi
       }
     } else if (tik && !(tik.matches('button') && kayitVar)){
       ozel = [tiklanirOgesi(tik)];
@@ -12367,7 +12401,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // r352: geçmiş satırı { ozerp, n: uygulama içindeki sıra (0 = ilk açılan), alt: sayfa içi sekme } — Geri düğmesi n > 0 iken çalışır
   function gecmisN(){ var s = history.state; return (s && s.ozerp && s.n) || 0; }
   function gecmisDurum(yeni, alt){ var o = { ozerp: 1, n: gecmisN() + (yeni ? 1 : 0) }; if (alt) o.alt = alt; return o; }
-  function geriBtnGuncelle(){ var b = byId('geriBtn'); if (b) b.disabled = !(gecmisN() > 0); _yer.n = gecmisN(); }
+  function geriBtnGuncelle(){ var b = byId('geriBtn'); if (b) b.disabled = !(gecmisN() > 0); _yer.n = gecmisN(); try { seritGuncelle(); } catch(e){ renderHatasi('acikSayfalar', e); } }
   // degistir: geçmişe yeni satır açmadan bulunulan satırı günceller
   function adresYaz(tab, id, degistir){
     if (adresSessiz() || !tab) return;
@@ -12407,7 +12441,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var kutu = el._tg && el._tg.querySelector('.tg-kutu');
       l[el.id] = { ara: LISTE_FILTRE[el.id] || '', lf: JSON.stringify(lfAyar(el)), n: el._parca ? el._parca.n : 0, limit: el._tg ? tgDurum(el.id).limit : 0, kay: kutu ? { ust: kutu.scrollTop, sol: kutu.scrollLeft } : null };
     });
-    _yer.satir[_yer.n] = { adres: _adres.son, y: window.scrollY, l: l };
+    _yer.satir[_yer.n] = _serit.yer[tab] = { adres: _adres.son, y: window.scrollY, l: l }; // r477: şeritten dönüşte de kullanılır
   }
   function yerBul(){ var y = _yer.satir[gecmisN()]; return y && y.adres === location.hash ? y : null; }
   // Listeler çizilmeden önce: arama ve süzgeçler ayrılırkenki hâline döner, aynı sayıda satır çizilir (listeleriBasaAl çağırır)
@@ -12435,6 +12469,117 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   if (window.ResizeObserver) (function(){ var g = new ResizeObserver(ustOlc); document.querySelectorAll('.sidebar, main > .topbar').forEach(function(x){ g.observe(x); }); })();
   window.addEventListener('scroll', function(){ document.body.classList.toggle('kaydi', window.scrollY > 4); }, { passive: true });
+
+  // ---------- r477: Açık sayfalar şeridi ve klavye kısayolları ----------
+  // Açılan her sayfa üst çubukta bir sekme olur (en çok 9; dolunca en uzun süredir bakılmayan düşer). Tıklanınca sayfa bırakıldığı yerden açılır.
+  // Yalnız gezinme satırı yazılırken güncellenir (geriBtnGuncelle), yani giriş tamamlanıp adres düzeni başladıktan sonra çalışır.
+  // Sekmelerin listesi bu tarayıcı sekmesinde tutulur: sayfa yenilenince kalır, kapatılınca silinir; başka kullanıcı girince boş başlar.
+  var SERIT_KEY = 'ozerp_serit_v1', SERIT_EN_COK = 9, MAC_MI = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  var _serit = { kul: null, l: [], yer: {}, son: {}, sira: 0 };
+  function seritListe(){
+    var kul = aktifKullaniciId(), l = [];
+    if (_serit.kul !== kul){
+      try { var o = JSON.parse(sessionStorage.getItem(SERIT_KEY) || 'null'); if (o && o.k === kul && Array.isArray(o.l)) l = o.l.filter(function(t, i){ return typeof t === 'string' && o.l.indexOf(t) === i; }).slice(0, SERIT_EN_COK); } catch(e){}
+      _serit = { kul: kul, l: l, yer: {}, son: {}, sira: 0 };
+    }
+    return _serit.l.filter(function(t){ return sekmeVar(t) && sekmeIzinli(t); });
+  }
+  function seritYaz(l){ _serit.l = l; try { sessionStorage.setItem(SERIT_KEY, JSON.stringify({ k: _serit.kul, l: l })); } catch(e){} }
+  function seritGuncelle(){
+    if (!_adres.aktif) return;
+    var tab = aktifSekme(), l = seritListe();
+    _serit.son[tab] = ++_serit.sira;
+    if (l.indexOf(tab) < 0){
+      if (l.length >= SERIT_EN_COK) l.splice(l.reduce(function(e, t, i){ return (_serit.son[t] || 0) < (_serit.son[l[e]] || 0) ? i : e; }, 0), 1);
+      seritYaz(l.concat(tab));
+    }
+    seritCiz();
+  }
+  function seritCiz(){
+    var kap = byId('acikSayfalar'), l = seritListe(), tab = aktifSekme(); if (!kap) return;
+    kap.classList.toggle('cok', l.length > 1);
+    var h = l.length < 2 ? '' : l.map(function(t, i){
+      var ad = sayfaAdi(t), a = t === tab;
+      return '<span class="as' + (a ? ' acik' : '') + '" data-serit="' + t + '"><button type="button" class="as-ad"' + (a ? ' aria-current="page"' : '') + ' title="' + escAttr(ad + ' · ' + (MAC_MI ? '⌥' : 'Alt+') + (i + 1)) + '">' + esc(ad) + '</button>' +
+        '<button type="button" class="as-x" aria-label="' + escAttr(ad + ' sekmesini kapat') + '" title="Şeritten kapat (orta tık)">×</button><span class="as-no" aria-hidden="true">' + (i + 1) + '</span></span>';
+    }).join('');
+    if (_serit.h !== h){ kap.innerHTML = h; _serit.h = h; }
+    var a = kap.querySelector('.as.acik'), k = kap.getBoundingClientRect(), r = a && a.getBoundingClientRect(); // bulunulan sayfa şeritte görünsün
+    if (r && r.left < k.left + 30) kap.scrollLeft += r.left - k.left - 30; else if (r && r.right > k.right - 30) kap.scrollLeft += r.right - k.right + 30;
+    seritKenar();
+  }
+  function seritKenar(){ var k = byId('acikSayfalar'); k.classList.toggle('sol', k.scrollLeft > 1); k.classList.toggle('sag', k.scrollLeft + k.clientWidth < k.scrollWidth - 1); }
+  function seritVar(){ var k = byId('acikSayfalar'); return !!(k && k.offsetParent); }
+  // Sekmeye geç: sayfa bırakıldığı yerden açılır (menüden açılan sayfa baştan açılır)
+  function seritGit(tab){
+    if (!tab || tab === aktifSekme()) return;
+    _yer.don = _serit.yer[tab] || null;
+    try { gitSekme(tab); } finally { _yer.don = null; }
+  }
+  function seritKapat(tab){
+    var l = seritListe(), i = l.indexOf(tab); if (i < 0 || l.length < 2) return;
+    l.splice(i, 1); seritYaz(l);
+    if (tab === aktifSekme()) seritGit(l[Math.min(i, l.length - 1)]);
+    delete _serit.yer[tab]; seritCiz();
+  }
+  function seritDigerleriniKapat(tab){ seritYaz([tab]); seritGit(tab); _serit.yer = {}; seritCiz(); }
+  (function(){
+    var kap = byId('acikSayfalar'); if (!kap) return;
+    var bul = function(e){ var s = e.target.closest('[data-serit]'); return s && s.dataset.serit; };
+    kap.addEventListener('mousedown', function(e){ if (e.button !== 2) e.preventDefault(); }); // arama kutusu daralıp sekme fareden kaçmasın; orta tık kaydırma açmasın
+    kap.addEventListener('click', function(e){
+      var t = bul(e); if (!t) return;
+      var o = document.activeElement; if (o && o.id === 'globalArama') o.blur();
+      if (e.target.closest('.as-x')) seritKapat(t); else seritGit(t);
+    });
+    kap.addEventListener('auxclick', function(e){ var t = bul(e); if (e.button === 1 && t){ e.preventDefault(); seritKapat(t); } });
+    kap.addEventListener('scroll', seritKenar, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(seritKenar).observe(kap);
+    kap.addEventListener('wheel', function(e){ if (!e.deltaX && e.deltaY && kap.scrollWidth > kap.clientWidth){ e.preventDefault(); kap.scrollLeft += e.deltaY; } }, { passive: false });
+  })();
+  // Bu sayfada yeni kayıt: başlıktaki ana düğme, kapalı "Yeni …" formu, sayfadaki "+ Yeni …" ya da arama kutusundaki "Yeni …" işlemi
+  function yeniKayitAc(){
+    var b = yeniKayitDugmesi(), x = !b && izinVar('ekle') && KOMUT_ISLEMLERI.find(function(k){ return k.tab === aktifSekme(); });
+    if (b) b.click(); else if (x) komutIslemCalistir(x); else toast('Bu sayfada yeni kayıt açılamıyor.');
+  }
+  function yeniKayitDugmesi(){
+    var p = document.querySelector('main section.panel.active'); if (!p || !izinVar('ekle')) return null;
+    var bul = function(sec, re){ return Array.prototype.find.call(p.querySelectorAll(sec), function(b){ return b.offsetParent && !b.disabled && re.test((b.textContent || '').trim()); }); };
+    return bul('.ph-isler .ph-ana', /^\+/) || bul('.block.kapanir > .block-head [data-formac]', /^\+/) || bul('button', /^\+\s*Yeni/i) || null;
+  }
+  function kisayollariAc(){
+    var alt = MAC_MI ? '⌥' : 'Alt', ctrl = MAC_MI ? '⌘' : 'Ctrl', tus = function(){ return Array.prototype.map.call(arguments, function(x){ return '<kbd>' + esc(x) + '</kbd>'; }).join(' + '); };
+    var bolum = function(ad, l){ return '<tr><th colspan="2">' + ad + '</th></tr>' + l.map(function(x){ return '<tr><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>'; }).join(''); };
+    modalAc({ title: 'Klavye kısayolları', kaydetYok: true, html: '<table class="ks-tablo">' +
+      bolum('Sayfalar', [[tus(alt, '1') + ' … ' + tus(alt, '9'), 'Üstteki açık sayfalardan 1.–9. (' + alt + ' basılı tutulunca numaralar görünür)'], [tus(alt, 'W'), 'Bu sayfayı şeritten kapat'],
+        [MAC_MI ? tus('⌘', '[') + ' / ' + tus('⌘', ']') : tus('Alt', '←') + ' / ' + tus('Alt', '→'), 'Geri / İleri; sayfa kaldığı yerden açılır']]) +
+      bolum('Arama ve kayıt', [[tus(ctrl, 'K'), 'Bütün programda ara: sayfa, işlem, belge no, müşteri, lot'], [tus('/'), 'Bu sayfadaki listede ara'], [tus(alt, 'N'), 'Bu sayfada yeni kayıt']]) +
+      bolum('Pencereler', [[tus(ctrl, 'Enter'), 'Formu kaydet'], [tus('Esc'), 'Açık pencereyi ya da menüyü kapat'], [tus('?'), 'Bu liste']]) +
+      '</table><p class="helper">Yazı kutusundayken ' + tus('/') + ', ' + tus('?') + ' ve ' + alt + ' kısayolları çalışmaz.</p>' });
+  }
+  (function(){
+    var zaman = null, birak = function(){ clearTimeout(zaman); zaman = null; document.body.classList.remove('alt-basili'); };
+    var yaziyor = function(t){ return !!(t && t.closest && t.closest('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable]')); };
+    var mesgul = function(){ return !!document.querySelector('#formOverlay.open, #confirmOverlay.open, #onizOverlay.open, #userGateOverlay.open, #girisOverlay.open, .islem-menu, .tg-pop') || telPanelAcik() || document.body.classList.contains('atolye'); };
+    document.addEventListener('keydown', function(e){
+      if (!_adres.aktif) return;
+      if (e.key === 'Alt'){ if (!zaman && seritVar() && !mesgul()) zaman = setTimeout(function(){ document.body.classList.add('alt-basili'); }, 400); return; }
+      birak();
+      if (e.defaultPrevented || e.isComposing || e.repeat || e.ctrlKey || e.metaKey || yaziyor(e.target) || mesgul()) return; // Ctrl+Alt = AltGr: yazı yazılıyor
+      if (e.altKey){
+        // harf: klavye düzenine göre (Türkçe F); Mac'te ⌥ ile harf yerine işaret geldiğinden tuşun yerine bakılır
+        var no = /^Digit([1-9])$/.exec(e.code || ''), harf = /^[a-zçğıöşü]$/i.test(e.key) ? e.key.toLowerCase() : ((/^Key([A-Z])$/.exec(e.code || '') || [])[1] || '').toLowerCase();
+        if (no && seritVar()){ e.preventDefault(); seritGit(seritListe()[no[1] - 1]); }
+        else if (harf === 'w' && seritVar()){ e.preventDefault(); seritKapat(aktifSekme()); }
+        else if (harf === 'n'){ e.preventDefault(); yeniKayitAc(); }
+      } else if (e.key === '?'){ e.preventDefault(); kisayollariAc(); }
+      else if (e.key === '/'){
+        var ara = Array.prototype.find.call(document.querySelectorAll('main section.panel.active .liste-arac input[type=search], main section.panel.active input[type=search]'), function(x){ return x.offsetParent && !x.disabled; }) || byId('globalArama');
+        if (ara){ e.preventDefault(); ara.focus(); ara.select(); }
+      }
+    });
+    document.addEventListener('keyup', birak); window.addEventListener('blur', birak);
+  })();
 
   // Adresteki sayfayı / kaydı açar (ilk açılış, yenileme, Geri / İleri). Geçersiz adres Özet'e, yetkisiz sayfa izinli ilk sayfaya düşer.
   function adresUygula(ilk){
