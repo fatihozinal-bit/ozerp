@@ -22,7 +22,7 @@ async function gezinmeDene(p, sekmeler){
   const yer = () => p.evaluate(() => {
     const P = document.querySelector('section.panel.active'), g = e => e.offsetParent, k = Array.from(P.querySelectorAll('.tg-kutu')).find(g), a = Array.from(P.querySelectorAll('.liste-arac')).find(g);
     return { sayfa: P.id.slice(6), adres: location.hash, y: Math.round(window.scrollY), kutu: k ? Math.round(k.scrollTop) : 0, ara: a ? a.querySelector('input[type=search]').value : '',
-      sayac: a ? (a.querySelector('.sayac').textContent.match(/^\d+( \/ \d+)? kayıt/) || [''])[0] : '', acik: P.querySelectorAll('tr.tg-ac .recordrow').length, sekme: Array.from(P.querySelectorAll('.sekme-bar button.aktif')).filter(g).map(b => b.textContent.trim()).join('|') };
+      sayac: a ? (a.querySelector('.sayac').textContent.match(/^\d+( \/ \d+)? kayıt/) || [''])[0] : '', acik: P.querySelectorAll(':is(tr.tg-ac, .tg-yan) .recordrow').length, sekme: Array.from(P.querySelectorAll('.sekme-bar button.aktif')).filter(g).map(b => b.textContent.trim()).join('|') };
   });
   const birak = await gecmisAc(p); let n = 0;
   try {

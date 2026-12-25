@@ -99,7 +99,7 @@ süreleri aynı kaldı. `test/telefon.js` bunları her sürümde denetliyor.
 
 ### Aşama 4: Akıcı gezinme
 
-r462'de yazılıp geri alınan özellikler iki küçük parça halinde döner (kod `2f73343` sürümünde duruyor):
+r462'de yazılıp geri alınan özellikler küçük parçalar halinde döner (kod `2f73343` sürümünde duruyor):
 
 - [x] Önce: dönülen sayfanın kaldığı yerden açılması, sabit üst çubuk. **r476, yayınlandı (24.12.2026), giriş doğrulandı.**
   - Geri / İleri ile dönülen sayfa aynı satırdan açılır; arama, süzgeç, açık kayıt ve sayfa içi sekme de aynı kalır. Menüden açılan sayfa baştan
@@ -108,13 +108,21 @@ r462'de yazılıp geri alınan özellikler iki küçük parça halinde döner (k
   - Yolda düzelen eski kusur: Tanımlar'daki "Değişiklikleri kaydet" çubuğu kaydırınca ekrandan çıkıyordu, artık görünür kalıyor.
   - Ölçüldü (r474 ile yan yana): r474'te denenen 7 sayfanın hepsi Geri'de baştan açılıyordu, r476'da hepsi kaldığı yerden (bilgisayar, telefon ve
     6 kat yavaşlatılmış bilgisayar). Listeler, düğmeler ve sağ tık menüleri aynı; sayfa geçişine 1–2 ms eklendi. `test/gezinme.js` denetliyor.
-- [x] Sonra: açık sayfalar şeridi, klavye kısayolları. **r477, yayınlandı (25.12.2026), giriş onayı bekleniyor.**
+- [x] Sonra: açık sayfalar şeridi, klavye kısayolları. **r477, yayınlandı (25.12.2026), giriş doğrulandı.**
   - Şerit: açılan sayfalar üst çubukta sekme olur (en çok 9). Tıklanınca sayfa bırakıldığı yerden açılır; ×, orta tık, Alt+W ya da sağ tık kapatır.
     Yenileyince kalır, tarayıcı sekmesi kapanınca silinir. 1000 pikselden dar ekranda ve telefonda yoktur.
   - Kısayollar: Alt+1…9 (açık sayfalar), Alt+W (kapat), Alt+N (yeni kayıt), / (listede ara), ? (kısayol listesi). Yazı kutusundayken çalışmaz.
   - r462'den alınmayanlar: sekmeleri sürükleyerek sıralama, konum yolu, Görünüm penceresi, "Başa dön" düğmesi.
   - r476'daki bir kusur düzeldi: sayfa aşağıdayken Ctrl+K ile arama yapınca sayfa yukarı kayıyordu.
-- [ ] Yeni: geniş ekranda liste solda, seçilen kayıt sağda. Faturalara art arda bakarken listeye dönmek gerekmez.
+- [x] Yeni: geniş ekranda liste solda, seçilen kayıt sağda. Faturalara art arda bakarken listeye dönmek gerekmez. **r478, yayın onayı bekliyor.**
+  - Tablo görünümündeki listede satıra tıklanınca kayıt sağda açılır, liste yerinden oynamaz. Başka satır, ‹ › ya da ↑ ↓ kaydı değiştirir; ×, Esc ya da
+    aynı satır kapatır. Çift tık eskisi gibi düzenlemeyi açar.
+  - Liste daralınca sığmayan sütunlar gizlenir (sıralanan ve süzülen kalır); gizlenen değerler kaydın altında yazar. Excel ve CSV'de bütün sütunlar durur.
+  - Liste 1100 pikselden darsa (küçük pencere, telefon) kayıt eskisi gibi satırın altında açılır. Görünüm › "Kaydı sağda aç" ile listeye özel kapatılır.
+  - Satış ve alış faturaları ile ortaklar hareketleri tabloyla açıldığı için hemen böyle çalışır. Sipariş, cari, stok gibi kartla açılan listelerde önce
+    Görünüm › Tablo seçilir.
+  - Ölçüldü (r477 ile yan yana): faturadan faturaya geçiş 55 → 12 ms, çünkü liste yeniden çizilmiyor. Hesaplar, listeler, düğmeler ve sağ tık menüleri
+    aynı. `test/yanyana.js` denetliyor.
 
 ### Aşama 5: Açılış hızı
 

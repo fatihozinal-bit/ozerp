@@ -15,7 +15,7 @@ async function seritDene(p){
   const tus = async t => { await p.keyboard.press(t); await bekle(200); };
   const sayfa = () => p.evaluate(() => document.querySelector('section.panel.active').id.slice(6));
   const pencere = () => p.evaluate(() => document.getElementById('formOverlay').classList.contains('open') ? document.getElementById('formTitle').textContent : '');
-  const yer = () => p.evaluate(() => { const P = document.querySelector('section.panel.active'), k = Array.from(P.querySelectorAll('.tg-kutu')).find(e => e.offsetParent), a = P.querySelector('.liste-arac input[type=search]'); return [P.id.slice(6), Math.round(scrollY), k ? Math.round(k.scrollTop) : 0, a ? a.value : '', P.querySelectorAll('tr.tg-ac .recordrow').length]; });
+  const yer = () => p.evaluate(() => { const P = document.querySelector('section.panel.active'), k = Array.from(P.querySelectorAll('.tg-kutu')).find(e => e.offsetParent), a = P.querySelector('.liste-arac input[type=search]'); return [P.id.slice(6), Math.round(scrollY), k ? Math.round(k.scrollTop) : 0, a ? a.value : '', P.querySelectorAll(':is(tr.tg-ac, .tg-yan) .recordrow').length]; });
   const birak = await gecmisAc(p);
   try {
     await p.setViewportSize({ width: 1366, height: 800 }); await E('(_serit.kul = null, sessionStorage.removeItem(SERIT_KEY), seritGuncelle(), 0)');

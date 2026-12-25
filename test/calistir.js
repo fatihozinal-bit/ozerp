@@ -18,6 +18,7 @@ const { listeDene } = require('./liste');
 const { telefonDene } = require('./telefon');
 const { gezinmeDene } = require('./gezinme');
 const { seritDene } = require('./serit');
+const { yanyanaDene } = require('./yanyana');
 const { tasarimDene } = require('./tasarim');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
@@ -343,6 +344,12 @@ async function sagTikTara(p, sekmeler){
     if (kayit12.length) l12.push('ekrandaki hata kaydı: ' + kayit12.join(' | '));
     console.log((l12.length ? '✗' : '✓') + ' açık sayfalar şeridi ve kısayollar: ' + sr.n + ' denetim' + (l12.length ? ', ' + l12.length + ' hata:\n  ' + l12.join('\n  ') : ', hata yok'));
     if (l12.length) sonuc = 1;
+    // 13) r478: geniş ekranda liste solda, seçilen kayıt sağda
+    const yy = await yanyanaDene(p, sekmeler), l13 = yy.l.concat(hatalar.splice(0));
+    const kayit13 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit13.length) l13.push('ekrandaki hata kaydı: ' + kayit13.join(' | '));
+    console.log((l13.length ? '✗' : '✓') + ' liste solda, kayıt sağda: ' + yy.n + ' denetim' + (l13.length ? ', ' + l13.length + ' hata:\n  ' + l13.join('\n  ') : ', hata yok'));
+    if (l13.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;
