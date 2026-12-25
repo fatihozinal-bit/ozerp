@@ -54,7 +54,8 @@ Test dokuz şeye bakar:
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve
 süreler, saniye saniye tutulan ayrı bir hesapla karşılaştırılır. `node test/kopru-taklit.js` tek başına taklit bir Fanuc açar.
 GitHub'da aynı test `--kur` ile çalışır: köprü hizmet olarak kurulur, kapatılınca yeniden başladığına bakılır, kaldırılır. Linux'ta her push'ta (`test.yml`),
-Windows ve Mac'te yalnız köprü dosyaları değişince (`kopru.yml`). Mac satırında "Cancelled" yazıyorsa GitHub boş Mac bulamamıştır; testte hata yoktur.
+Windows ve Mac'te yalnız köprü dosyaları değişince (`kopru.yml`). GitHub boş Mac bulamazsa çalışma başarısız sayılmaz, "Mac denemesi yapılamadı" uyarısı yazar
+(`kopru-mac.sh`); köprüyü yayınlamadan önce bu uyarıya bakın. Mac'te test gerçekten başarısız olursa çalışma da başarısız olur.
 `--kur`'u kendi bilgisayarınızda çalıştırmayın; kurulu köprüyü kaldırır.
 
 GitHub'da her push'ta ve pull request'te kendiliğinden çalışır (Actions › Test). Başarısız olursa her sekmenin ekran görüntüsü indirilebilir.
