@@ -108,7 +108,7 @@ r462'de yazılıp geri alınan özellikler iki küçük parça halinde döner (k
   - Yolda düzelen eski kusur: Tanımlar'daki "Değişiklikleri kaydet" çubuğu kaydırınca ekrandan çıkıyordu, artık görünür kalıyor.
   - Ölçüldü (r474 ile yan yana): r474'te denenen 7 sayfanın hepsi Geri'de baştan açılıyordu, r476'da hepsi kaldığı yerden (bilgisayar, telefon ve
     6 kat yavaşlatılmış bilgisayar). Listeler, düğmeler ve sağ tık menüleri aynı; sayfa geçişine 1–2 ms eklendi. `test/gezinme.js` denetliyor.
-- [x] Sonra: açık sayfalar şeridi, klavye kısayolları. **r477, hazır, yayın onayı bekliyor.**
+- [x] Sonra: açık sayfalar şeridi, klavye kısayolları. **r477, yayınlandı (25.12.2026), giriş onayı bekleniyor.**
   - Şerit: açılan sayfalar üst çubukta sekme olur (en çok 9). Tıklanınca sayfa bırakıldığı yerden açılır; ×, orta tık, Alt+W ya da sağ tık kapatır.
     Yenileyince kalır, tarayıcı sekmesi kapanınca silinir. 1000 pikselden dar ekranda ve telefonda yoktur.
   - Kısayollar: Alt+1…9 (açık sayfalar), Alt+W (kapat), Alt+N (yeni kayıt), / (listede ara), ? (kısayol listesi). Yazı kutusundayken çalışmaz.
