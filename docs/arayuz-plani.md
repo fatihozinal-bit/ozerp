@@ -128,7 +128,7 @@ r462'de yazılıp geri alınan özellikler küçük parçalar halinde döner (ko
 ### Aşama 5: Açılış hızı
 
 - [x] Son veriler cihazda saklanır; program onlarla hemen açılır, güncel veri arkadan gelir. Güncelleme bitene kadar üstte "güncelleniyor" yazar. (r479, 25.12.2026'da yayınlandı, girişi doğrulandı)
-- [x] Program dosyası için internet 1,5 saniye beklenir, gelmezse cihazdaki son sürüm açılır. (r480, yayın onayı bekliyor)
+- [x] Program dosyası için internet 1,5 saniye beklenir, gelmezse cihazdaki son sürüm açılır. (r480, 25.12.2026'da yayınlandı; girişi doğrulanacak)
 
 **Karar (25.12.2026):** şirket verisinin kopyası yalnız "Bu cihazda beni hatırla" ile giren **yöneticilerin** cihazında durur.
 
