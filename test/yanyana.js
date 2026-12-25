@@ -90,6 +90,9 @@ async function yanyanaDene(p, sekmeler){
             'var a = Array.prototype.map.call(Y.querySelectorAll(".tg-yan-alan dd"), function(x){ return x.textContent; }), t = T.querySelector("tr.tg-acik"), y = Array.prototype.filter.call(T.querySelectorAll(".tg-tablo > thead > tr:first-child > th[data-k]"), function(h){ var c = t.cells[h.cellIndex]; return !h.offsetWidth && c.textContent.trim() && a.indexOf(c.textContent) < 0; }); return y.length ? "görünmeyen sütun: " + y.map(function(h){ return h.dataset.k; }).join(", ") : ""; })()');
           tut(id + ', ' + w + ' px', r, '');
         }
+        // başka yazı tiplerinde de (her bilgisayarda aynı değil) liste taşmamalı
+        await boy(1366); tut(id + ', başka yazı tipleri', await E('(function(){ var el = byId(' + JSON.stringify(id) + '), st = document.createElement("style"), o = []; document.head.appendChild(st); ["Arial", "\'DejaVu Sans\'", "monospace"].forEach(function(f){ [0, 0.15, 0.3].forEach(function(h){' +
+          'st.textContent = "body, body * { font-family:" + f + " !important; letter-spacing:" + h + "px !important }"; tgGovde(el); var k = el._tg.querySelector(".tg-kutu"); if (!el._tg.classList.contains("yan") || k.scrollWidth - k.clientWidth > 1) o.push(f + " " + h); }); }); st.remove(); tgGovde(el); return o; })()'), []);
         denenen.push(id); await boy(1440);
       }
       await E('(function(){ var el = byId(' + JSON.stringify(id) + '); tgDurum(el.id).acik = {}; tgAyarYaz(el.id, ' + eski + '); if (el._tgArac) laModSec(el, el._tgArac, tgMod(el)); tgAyarYaz(el.id, ' + eski + '); })()');

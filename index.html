@@ -33569,6 +33569,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     tgAcikKartlar(el, daha.parentElement);
     if (el._tgCizilen < l.length) daha.outerHTML = tgDahaHtml(gor.length + 2, l.length - el._tgCizilen); else daha.remove();
     tgDevamIzle(el);
+    var kutu = el._tg.querySelector('.tg-kutu'); if (el._tg.classList.contains('yan') && kutu.scrollWidth > kutu.clientWidth) tgYanCiz(el); // r478: eklenen satırda daha uzun bir değer olabilir
   }
   // Kaydın tablodaki satırı; daha çizilmediyse oraya kadar çizilir (süzgece uymuyorsa null)
   function tgSatirGetir(el, rid){
@@ -33868,12 +33869,16 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var en = Array.prototype.map.call(th, function(x){ return x.offsetWidth; }), once = (TG_YAN_ONCE[el.id] || '').split(' ');
     var a = tgAyar(el.id), etkin = function(k){ return (a.sira && a.sira.k === k) || (a.filtre || {})[k] || (a.secim || {})[k]; }; // sıralanan / süzülen sütun gizlenmez
     var sira = kol.map(function(k, i){ var o = etkin(k.k) ? -1 : once.indexOf(k.k); if (o < 0 && !etkin(k.k)) o = 100 + i; return { i: i, o: o }; }).sort(function(a, b){ return b.o - a.o; });
-    while (fazla > 0 && sira.length > 2){ var s = sira.shift(); gizli.push(s.i); fazla -= en[s.i + 1]; }
     if (!stil){ stil = document.createElement('style'); stil.className = 'tg-yanstil'; tg.appendChild(stil); }
-    stil.textContent = '@media screen{' + gizli.map(function(i){ return '.tg.yan[data-tgid="' + el.id + '"] .tg-tablo > * > tr > :nth-child(' + (i + 2) + ')'; }).join(',') + '{display:none}}';
-    // "Toplam (n)" yazan ilk sütun gizlendiyse yazı ilk görünen boş hücrede dursun
     var alt = tg.querySelectorAll('.tg-tablo > tfoot > tr > td');
-    if (gizli.indexOf(0) > -1 && alt.length === kol.length + 2) for (var j = 1; j < kol.length; j++) if (gizli.indexOf(j) < 0){ if (!alt[j + 1].textContent.trim()) alt[j + 1].setAttribute('data-etiket', alt[1].textContent.trim()); break; }
+    while (fazla > 0 && sira.length > 2){
+      do { var s = sira.shift(); gizli.push(s.i); fazla -= en[s.i + 1]; } while (fazla > 0 && sira.length > 2);
+      stil.textContent = '@media screen{' + gizli.map(function(i){ return '.tg.yan[data-tgid="' + el.id + '"] .tg-tablo > * > tr > :nth-child(' + (i + 2) + ')'; }).join(',') + '{display:none}}';
+      // "Toplam (n)" yazan ilk sütun gizlendiyse yazı ilk görünen boş hücrede dursun
+      Array.prototype.forEach.call(alt, function(td){ td.removeAttribute('data-etiket'); });
+      if (gizli.indexOf(0) > -1 && alt.length === kol.length + 2) for (var j = 1; j < kol.length; j++) if (gizli.indexOf(j) < 0){ if (!alt[j + 1].textContent.trim()) alt[j + 1].setAttribute('data-etiket', alt[1].textContent.trim()); break; }
+      fazla = kutu.scrollWidth - kutu.clientWidth; // kalan sütunlar yeniden genişleyebilir: sığana kadar ölç
+    }
     return gizli.sort(function(a, b){ return a - b; }).map(function(i){ return kol[i]; });
   }
   // Çift tıklamada ilk tıkın değiştirdiği sağ taraf eski hâline döner (r446'daki kural)
