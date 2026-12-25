@@ -53,6 +53,10 @@ Test dokuz şeye bakar:
    ↑ ↓ kaydı değiştirmeli; ×, Esc ve aynı satır kapatmalı. Daralan listede gizlenen sütunların değeri kaydın altında yazmalı. Çift tık düzenlemeyi açmalı.
    Canlı veri gelince, Geri'ye basınca ve kayda gidince doğru kayıt açık olmalı; canlı veriden sonra oklar çalışmaya devam etmeli. Dar pencerede kayıt eskisi gibi satırın altında açılmalı. Bütün tablo listelerinde,
    farklı yazı tipleriyle de denenir: liste sağa taşmamalı.
+14. **Program cihazdaki son verilerle açılıyor mu?** (`kopya.js`, r479) Yayındaki adres ve bulut veritabanı taklit edilir (`bulut.js`; istekler dışarı çıkmaz).
+   Kopya yalnız "beni hatırla" ile giren yöneticide durmalı. Çıkışta, rol, parola ya da hesap değişince, kullanıcı silinince ve atölye modunda silinmeli.
+   Program önce cihazdaki veriyle, sonra güncel veriyle çizilmeli. Güncel veri gelene kadar 60'tan fazla sayfa gezilirken hiçbir yazma isteği gitmemeli,
+   kayıt formu açılmamalı. Kendiliğinden çalışan işler (kur gibi) güncel veriden sonra çalışmalı. Bağlantı yokken son veriler saatiyle görünmeli.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

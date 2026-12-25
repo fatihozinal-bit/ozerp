@@ -19,6 +19,7 @@ const { telefonDene } = require('./telefon');
 const { gezinmeDene } = require('./gezinme');
 const { seritDene } = require('./serit');
 const { yanyanaDene } = require('./yanyana');
+const { kopyaDene } = require('./kopya');
 const { tasarimDene } = require('./tasarim');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
@@ -350,6 +351,10 @@ async function sagTikTara(p, sekmeler){
     if (kayit13.length) l13.push('ekrandaki hata kaydı: ' + kayit13.join(' | '));
     console.log((l13.length ? '✗' : '✓') + ' liste solda, kayıt sağda: ' + yy.n + ' denetim' + (l13.length ? ', ' + l13.length + ' hata:\n  ' + l13.join('\n  ') : ', hata yok'));
     if (l13.length) sonuc = 1;
+    // 14) r479: cihazdaki veri kopyasıyla hızlı açılış (kendi tarayıcı profillerinde, taklit bulut veritabanıyla)
+    const kp = await kopyaDene(tarayici, SAAT);
+    console.log((kp.l.length ? '✗' : '✓') + ' cihazdaki kopyayla açılış: ' + kp.n + ' denetim' + (kp.l.length ? ', ' + kp.l.length + ' hata:\n  ' + kp.l.join('\n  ') : '; yalnız yöneticide durur, eski veriyle kayıt yapılmaz'));
+    if (kp.l.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

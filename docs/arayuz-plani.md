@@ -127,11 +127,23 @@ r462'de yazılıp geri alınan özellikler küçük parçalar halinde döner (ko
 
 ### Aşama 5: Açılış hızı
 
-- [ ] Son veriler cihazda saklanır; program onlarla hemen açılır, güncel veri arkadan gelir. Güncelleme bitene kadar üstte "güncelleniyor" yazar.
+- [x] Son veriler cihazda saklanır; program onlarla hemen açılır, güncel veri arkadan gelir. Güncelleme bitene kadar üstte "güncelleniyor" yazar. (r479)
 - [ ] Program dosyası için internet 1,5 saniye beklenir, gelmezse cihazdaki son sürüm açılır.
 
-**Önce karar gerekir:** bu aşamada şirket verisinin bir kopyası her cihazda durur. Çıkışta ve yetki değişince silinmesi tasarıma dahildir;
-ortak kullanılan cihazlarda (atölye tableti) kapalı tutulabilir.
+**Karar (25.12.2026):** şirket verisinin kopyası yalnız "Bu cihazda beni hatırla" ile giren **yöneticilerin** cihazında durur.
+
+r479, cihazdaki kopya:
+
+  - Kopya çıkışta, rol, parola ya da e-posta hesabı değişince, kullanıcı silinince ve atölye modu açılınca silinir. 7 gün açılmayan cihazdaki kopya
+    kullanılmaz. Diğer kullanıcıların parola izleri kopyaya yazılmaz.
+  - Kapalı ya da internetsiz bir cihaz yetki değişikliğini ancak yeniden bağlanınca öğrenir; kopya o anda silinir.
+  - Kopya ekrandayken hiçbir şey yazılmaz, kayıt formu açılmaz, kendiliğinden çalışan işler (kur, TÜFE, düzeltmeler) bekler. Nedeni: sayaç, stok ve aylık
+    kayıt paketleri belgenin bütününden hesaplanıyor, eski veriyle yazılırsa başkasının yeni kaydını ezerdi.
+  - İnternet yoksa yönetici son verilere saatiyle birlikte yalnız bakabilir. Bağlantı gelince program kendiliğinden güncellenir.
+  - Ölçüldü (bağlantı benzetimi, örnek veri): ilk ekran 1,2 → 0,5 sn; 8 kat büyük veride 3,1 → 1,7 sn; telefon benzetiminde 2,8 → 2,3 sn (orada süreyi
+    işlemci belirliyor). Güncel verinin gelme süresi değişmedi.
+  - `test/kopya.js` denetliyor; bulut veritabanı `test/bulut.js` ile taklit edilir.
+  - Geri dönülürse: r478 kopyayı bilmediğinden silmez. Geri dönüş sürümüne `ozerp-kopya` veritabanını silen satır eklenmelidir.
 
 ## 3. Yayın kuralları
 

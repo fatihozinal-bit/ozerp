@@ -2136,6 +2136,16 @@
       #kbgBlok, #hhBlok, #takvimIcerik, #ozetSevkFatura, .block.by-kart, .ut-bolum { scroll-margin-top: 0; }
     }
   }
+  /* r479: üst çubukta "güncelleniyor" (cihazdaki son verilerle açıldı, güncel veri iniyor) ya da "Bağlantı yok" */
+  .guncel-not { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-left: auto; font-size: var(--y2); color: var(--ink-soft); white-space: nowrap; }
+  .guncel-not[hidden] { display: none; }
+  .guncel-not:not([hidden]) ~ .kur-grup { margin-left: 0; }
+  .guncel-not i { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: acilisDon .9s linear infinite; }
+  .guncel-not.kopuk { padding: 0 0 0 10px; border-radius: var(--k2); background: var(--warn-soft); color: var(--ink); }
+  @media (max-width: 860px) { /* telefonda üst satır dolu: kısa süren bilgi üst kenarda yüzer (satır kaymaz), bağlantı yoksa kendi satırında durur */
+    .guncel-not:not(.kopuk) { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 2px); left: 50%; transform: translateX(-50%); z-index: 80; padding: 2px 10px; border: 1px solid var(--border); border-radius: var(--k3); background: var(--surface); box-shadow: var(--g1); font-size: var(--y1); pointer-events: none; }
+    .guncel-not.kopuk { flex: 1 1 100%; order: 3; justify-content: space-between; }
+  }
   /* r477: Açık sayfalar şeridi — üst çubukta, arama ile kur kutusu arasında. İki sayfa açılınca görünür; 1000 px'ten dar ekranda yer kalmadığından yok. */
   .serit { display: none; }
   @media screen and (min-width: 1000px) {
@@ -2845,7 +2855,7 @@
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-25-r478</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-25-r479</div>
     </div>
   </nav>
   <main>
@@ -2853,6 +2863,7 @@
       <button class="btn secondary small" id="geriBtn" type="button" disabled title="Önceki sayfaya / sekmeye dön (klavyede Alt + ←)" aria-label="Geri">← Geri</button>
       <div class="arama-wrap"><input type="search" id="globalArama" autocomplete="off" placeholder="Ara… (Ctrl+K)" title="Ara: sayfa, işlem (yeni fatura…), belge no, müşteri, lot… QR / barkod okuyucu da buraya yazar · Klavye kısayolları: ?"><div id="aramaSonuc" class="arama-sonuc"></div></div>
       <nav class="serit" id="acikSayfalar" aria-label="Açık sayfalar"></nav>
+      <div class="guncel-not" id="guncelNot" role="status" hidden></div>
       <div class="kur-grup"><div class="kur-box" title="1 € kaç ₺: € tutarların ₺ karşılığını göstermek için kullanılır. Her gün ilk açılışta TCMB döviz satış kuru otomatik alınır; elle de değiştirilebilir (yazınca Kaydet çıkar, Enter da kaydeder)."><span class="kur-ad">€</span><input type="text" inputmode="decimal" autocomplete="off" id="gKur" placeholder="55,00" aria-label="1 Euro kaç TL"><span class="kur-tarih" id="gKurBilgi"></span><button class="kur-btn" id="gKurKaydet">Kaydet</button></div></div>
       <button class="btn secondary small" id="qrKameraBtn" title="Kamera ile QR okut"><svg class="ik"><use href="#ik-qr"/></svg>QR</button>
       <button class="btn secondary small" id="uyariBtn" title="Uyarı merkezi"><svg class="ik"><use href="#ik-zil"/></svg><span id="uyariSayi">0</span></button>
@@ -4968,8 +4979,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
 
   // Tüm belgeler tek tabloda: docs(col, id, data). Arayüz createLocalDb ile aynıdır.
-  function createSupabaseDb(sb){
-    var cache = {}; // 'koleksiyon/id' -> data
+  // ilkVeri: cihazdaki kopya (r479); verilmezse boş başlar, hazirla doldurur
+  function createSupabaseDb(sb, ilkVeri){
+    var cache = ilkVeri || {}; // 'koleksiyon/id' -> data
     var listeners = [];
     function snapOf(id, exists, value){
       return { id: id, exists: exists, data: function(){ return value; }, metadata: { fromCache:false, hasPendingWrites:false } };
@@ -4997,6 +5009,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     // Aynı turdaki değişiklikleri tek bildirimde topla; yalnızca etkilenen dinleyicileri çağır.
     var degisenler = null;
     function degisti(path){
+      kopyaKirlet(path);
       if (!degisenler){
         degisenler = {};
         setTimeout(function(){
@@ -5029,17 +5042,20 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           return function(){ listeners = listeners.filter(function(x){ return x!==l; }); };
         },
         set: function(value){
+          if (veriEski()) return Promise.reject(eskiVeriHatasi());
           cache[path] = value; degisti(path);
           return sb.from('docs').upsert({ col: p.col, id: p.id, data: value }).then(sonuc)
             .catch(function(e){ sunucudanTazele(path); throw hata(e); });
         },
         update: function(payload){
+          if (veriEski()) return Promise.reject(eskiVeriHatasi());
           if (!(path in cache)) return Promise.reject({code:'invalid_argument', message:'belge yok'});
           cache[path] = Object.assign({}, cache[path], payload); degisti(path);
           return sb.rpc('doc_merge', { p_col: p.col, p_id: p.id, p_patch: payload }).then(sonuc)
             .catch(function(e){ sunucudanTazele(path); throw hata(e); });
         },
         delete: function(){
+          if (veriEski()) return Promise.reject(eskiVeriHatasi());
           delete cache[path]; degisti(path);
           return sb.from('docs').delete().eq('col', p.col).eq('id', p.id).then(sonuc)
             .catch(function(e){ sunucudanTazele(path); throw hata(e); });
@@ -5066,12 +5082,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
     // r442: ilk sayfa kayıt sayısını da getirir; kalan sayfalar aynı anda (6'şar) istenir. Önceden sayfalar sırayla
     // isteniyordu: büyük veride açılış saniyelerce sürüyor, bu sırada boş ekran görünüyordu. ilerle(yüklenen, toplam): açılış ekranı için
-    async function hepsiniYukle(ilerle){
-      var boyut = 1000, yuklenen = 0;
+    async function hepsiniYukle(ilerle, hedef){
+      var boyut = 1000, yuklenen = 0; hedef = hedef || cache;
       function sayfa(bas, say){
         return sb.from('docs').select('col,id,data', say ? { count: 'exact' } : undefined).order('col').order('id').range(bas, bas+boyut-1).then(function(r){
           if (r.error) throw hata(r.error);
-          r.data.forEach(function(row){ cache[row.col+'/'+row.id] = row.data; });
+          r.data.forEach(function(row){ hedef[row.col+'/'+row.id] = row.data; });
           yuklenen += r.data.length;
           return r;
         });
@@ -5100,17 +5116,39 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         if (r.data.length < boyut) break;
       }
     }
+    var dinleniyor = false, arada = null; // arada: tazeleme sürerken canlı gelen değişiklikler (indirilenden yenidir, ezilmez)
     function canliDinle(){
+      if (dinleniyor) return; dinleniyor = true;
       sb.channel('ozerp-docs').on('postgres_changes', { event:'*', schema:'public', table:'docs' }, function(p){
         var row = p.eventType === 'DELETE' ? p.old : p.new;
         if (!row || !row.col) return;
         var path = row.col+'/'+row.id;
         if (p.eventType === 'DELETE') delete cache[path]; else cache[path] = row.data;
+        if (arada) arada[path] = 1;
         degisti(path);
       }).subscribe();
     }
+    // r479: cihazdaki kopyayla açıldıysa bütün veri yeniden indirilir, farkı olan belgeler tek seferde değişir (yarım tazelenmiş ekran görünmez).
+    // Dönen: değişen belge sayısı. İndirme yarıda kalırsa ekrandaki veri olduğu gibi kalır.
+    async function tazele(){
+      var yeni = {}; arada = {}; canliDinle();
+      try {
+        await hepsiniYukle(null, yeni);
+        if (!yeni['config/genel'] || !Object.keys(yeni).some(function(k){ return k.indexOf('kullanicilar/') === 0; })) throw { code: 'bos', message: 'veri okunamadı' };
+        var fark = [], yollar = Object.keys(yeni);
+        for (var i = 0; i < yollar.length; i++){
+          var y = yollar[i]; if (!(y in cache) || JSON.stringify(cache[y]) !== JSON.stringify(yeni[y])) fark.push(y);
+          if (i % 500 === 499) await new Promise(function(r){ setTimeout(r, 0); }); // telefonda ekran takılmasın
+        }
+        Object.keys(cache).forEach(function(y){ if (!(y in yeni)) fark.push(y); });
+        fark = fark.filter(function(y){ return !arada[y]; });
+        fark.forEach(function(y){ if (y in yeni) cache[y] = yeni[y]; else delete cache[y]; degisti(y); });
+        return fark.length + Object.keys(arada).length;
+      } finally { arada = null; }
+    }
     // Taşıma için: çok sayıda belgeyi 500'lük paketlerle tek seferde yazar.
     async function topluYaz(belgeler){
+      if (veriEski()) throw eskiVeriHatasi();
       for (var i = 0; i < belgeler.length; i += 500){
         var paket = belgeler.slice(i, i+500);
         var r = await sb.from('docs').upsert(paket.map(function(b){ return { col: b.col, id: b.id, data: b.data }; }));
@@ -5118,8 +5156,124 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         paket.forEach(function(b){ var path = b.col+'/'+b.id; cache[path] = b.data; degisti(path); });
       }
     }
-    return { doc: docRef, collection: collectionRef, topluYaz: topluYaz, hazirla: async function(ilerle){ await hepsiniYukle(ilerle); canliDinle(); } };
+    return { doc: docRef, collection: collectionRef, topluYaz: topluYaz, hazirla: async function(ilerle){ await hepsiniYukle(ilerle); canliDinle(); },
+      bagla: function(yeniSb){ sb = yeniSb; }, tazele: tazele, tumu: function(){ return cache; } };
   }
+
+  // ---------- r479: cihazdaki veri kopyası (hızlı açılış) ----------
+  // Yönetici "Bu cihazda beni hatırla" ile girdiyse son veriler o cihazda (IndexedDB) durur; program onlarla hemen açılır, güncel veri arkadan gelir.
+  // Başka rolde, hatırlanmayan girişte ve atölye modunda kopya tutulmaz. Çıkışta, rol ya da parola değişince, kullanıcı silinince silinir; 7 gün
+  // açılmayan cihazdaki kopya kullanılmaz. Diğer kullanıcıların parola izleri kopyaya yazılmaz.
+  // Eski veri ekrandayken hiçbir şey yazılmaz (kova, sayaç, stok miktarı gibi değerler belgenin bütününden hesaplanıyor: yeni kaydı ezerdi);
+  // kendiliğinden çalışan işler de veriEski() bitene kadar bekler.
+  var KOPYA_KEY = 'ozerp_kopya_v1', KOPYA_GUN = 7, KOPYA_YOK = 'kopyada yok'; // işaret: 'var' = kullanılabilir, 'yarim' = yazılıyor, 'sil' = silinecek
+  var _kopyaAsama = '';     // '' = güncel · 'geliyor' = kopya ekranda, güncel veri iniyor · 'kopuk' = inemedi, yalnız görüntüleme
+  var _kopyaDb = null;      // güncel veri bağlanınca dolar; kopya yalnız ondan yazılır
+  var _kopyaKirli = {}, _kopyaTam = '', _kopyaNesil = 0, _kopyaZaman = 0, _kopyaYaziyor = false, _kopyaVt = null, _kopyaBilgi = null;
+  function veriEski(){ return !!_kopyaAsama; }
+  function eskiVeriHatasi(){ return { code: 'bekle', message: _kopyaAsama === 'kopuk' ? 'bağlantı yok, son veriler yalnız görüntüleniyor' : 'güncel veriler geliyor, birkaç saniye sonra yeniden deneyin' }; }
+  function kopyaIsareti(v){ try { if (v === undefined) return localStorage.getItem(KOPYA_KEY) || ''; if (v) localStorage.setItem(KOPYA_KEY, v); else localStorage.removeItem(KOPYA_KEY); } catch(e){} return ''; }
+  // Bu tarayıcıda açık e-posta hesabının kimliği (kütüphane yüklenmeden, kütüphanenin sakladığı oturumdan)
+  function supaHesap(){ try { var o = JSON.parse(localStorage.getItem('sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token') || 'null'); return (o && o.refresh_token && o.user && o.user.id) || ''; } catch(e){ return ''; } }
+  function kopyaHakki(){
+    var k = kaliciOturum(), h = supaHesap(); if (!supabaseModu || !k || !k.iz || !h || atolyeAcikMi() || oturumId() !== k.id) return null;
+    var u = (state.kullanicilar || []).find(function(x){ return x.id === k.id; });
+    return u && kulRol(u) === 'Yönetici' && u.parolaHash === k.iz ? { kul: k.id, hesap: h } : null;
+  }
+  function kopyaVt(){
+    if (!_kopyaVt) _kopyaVt = new Promise(function(coz, red){
+      var r = indexedDB.open('ozerp-kopya', 1);
+      r.onupgradeneeded = function(){ r.result.createObjectStore('docs'); r.result.createObjectStore('bilgi'); };
+      r.onsuccess = function(){ r.result.onclose = function(){ _kopyaVt = null; }; coz(r.result); };
+      r.onerror = r.onblocked = function(){ red(r.error || new Error('kopya açılamadı')); };
+    });
+    return _kopyaVt;
+  }
+  // is(docs, bilgi, islem) istekleri kurar, dönen fonksiyon işlem bitince sonucu verir
+  function kopyaIslem(kip, is){
+    return kopyaVt().then(function(vt){ return new Promise(function(coz, red){
+      var t = vt.transaction(['docs', 'bilgi'], kip), sonuc;
+      t.oncomplete = function(){ coz(sonuc ? sonuc() : null); };
+      t.onerror = t.onabort = function(){ red(t.error || new Error('kopya işlemi yarıda kaldı')); };
+      sonuc = is(t.objectStore('docs'), t.objectStore('bilgi'), t);
+    }); }).catch(function(e){ _kopyaVt = null; throw e; });
+  }
+  function kopyaSil(){
+    var vardi = kopyaIsareti() || _kopyaYaziyor; _kopyaNesil++; clearTimeout(_kopyaZaman); _kopyaZaman = 0; _kopyaTam = '';
+    if (!vardi) return Promise.resolve();
+    kopyaIsareti('sil'); // silme yarıda kalsa da kopya bir daha açılmaz; sonraki açılışta yeniden silinir
+    return kopyaIslem('readwrite', function(d, b){ b.clear(); d.clear(); }).then(function(){ if (kopyaIsareti() === 'sil') kopyaIsareti(''); }, function(){});
+  }
+  // Açılışta: kullanılabilir kopya varsa { veri, bilgi }, yoksa null (program eskisi gibi veriyi bekleyerek açılır)
+  function kopyaOku(){
+    var isaret = kopyaIsareti(); if (!isaret) return Promise.resolve(null);
+    if (_ilkAdresParcasi.tur || _ilkAdresParcasi.at) return Promise.resolve(null); // e-postadaki davet / şifre bağlantısı
+    var k = kaliciOturum(), h = supaHesap(), acik = ''; try { acik = sessionStorage.getItem(OTURUM_KEY) || ''; } catch(e){}
+    if (isaret !== 'var' || !window.indexedDB || !k || !k.iz || !h || (acik && acik !== k.id) || atolyeAcikMi()){ kopyaSil(); return Promise.resolve(null); }
+    var oku = kopyaIslem('readonly', function(d, b){
+      var bi = b.get('bilgi'), a = d.getAllKeys(), v = d.getAll();
+      return function(){ return { bilgi: bi.result, a: a.result, v: v.result }; };
+    }).then(function(r){
+      var b = r.bilgi, veri = {}; r.a.forEach(function(col, i){ var o = JSON.parse(r.v[i]); Object.keys(o).forEach(function(id){ veri[col + '/' + id] = o[id]; }); });
+      var u = veri['kullanicilar/' + k.id], yas = b ? Date.now() - Date.parse(b.zaman) : NaN;
+      if (!b || b.kul !== k.id || b.hesap !== h || !(yas > -864e5 && yas < KOPYA_GUN * 864e5) || !veri['config/genel'] || !u || kulRol(u) !== 'Yönetici' || u.parolaHash !== k.iz){ kopyaSil(); return null; }
+      return { veri: veri, bilgi: b };
+    }).catch(function(){ return null; });
+    return Promise.race([oku, new Promise(function(r){ setTimeout(function(){ r(null); }, 2500); })]);
+  }
+  function kopyaBelge(yol, v, kul){
+    if (yol.indexOf('kullanicilar/') !== 0) return v;
+    var o = Object.assign({}, v, { parolaTuz: '', pin: '' }); if (yol !== 'kullanicilar/' + kul && (v.parolaHash || v.pin)) o.parolaHash = KOPYA_YOK; return o;
+  }
+  // İstenen koleksiyonların paketleri: { koleksiyon: 'JSON' }; boşalan koleksiyon ''. Belge belge saklamak okumayı 10 kat yavaşlatıyordu.
+  function kopyaPaketle(veri, koller, kul){
+    var o = {}; koller.forEach(function(c){ o[c] = null; });
+    Object.keys(veri).forEach(function(y){ var i = y.lastIndexOf('/'), c = y.slice(0, i); if (c in o) (o[c] = o[c] || {})[y.slice(i + 1)] = kopyaBelge(y, veri[y], kul); });
+    koller.forEach(function(c){ o[c] = o[c] ? JSON.stringify(o[c]) : ''; }); return o;
+  }
+  function kopyaPaketYaz(d, paket){ Object.keys(paket).forEach(function(c){ if (paket[c]) d.put(paket[c], c); else d.delete(c); }); }
+  function kopyaKirlet(yol){ _kopyaKirli[yol.slice(0, yol.lastIndexOf('/'))] = 1; if (_kopyaDb && _kopyaTam) kopyaPlanla(4000); }
+  function kopyaPlanla(ms){ if (!_kopyaZaman) _kopyaZaman = setTimeout(function(){ _kopyaZaman = 0; kopyaYaz(); }, ms); }
+  // Giriş / çıkış, kullanıcı listesi ya da atölye modu değişince: hak varsa kopya başlatılır, yoksa silinir
+  function kopyaDenetle(){
+    if (!_kopyaDb || veriEski()) return;
+    if (!kopyaHakki()){ kopyaSil(); return; }
+    if (!_kopyaTam) kopyaPlanla(3000);
+  }
+  async function kopyaYaz(){
+    if (!_kopyaDb || veriEski() || !window.indexedDB) return;
+    if (_kopyaYaziyor){ kopyaPlanla(2000); return; }
+    var hak = kopyaHakki(); if (!hak){ kopyaSil(); return; }
+    var nesil = _kopyaNesil, veri = _kopyaDb.tumu(), gecerli = function(){ return nesil === _kopyaNesil; };
+    _kopyaYaziyor = true;
+    try {
+      if (_kopyaTam !== hak.kul){ // ilk yazma: koleksiyon koleksiyon, boş anlarda (ekran takılmasın)
+        kopyaIsareti('yarim'); _kopyaKirli = {};
+        await kopyaIslem('readwrite', function(d, b){ b.clear(); d.clear(); });
+        var koller = {}; Object.keys(veri).forEach(function(y){ koller[y.slice(0, y.lastIndexOf('/'))] = 1; });
+        for (var c of Object.keys(koller)){
+          await new Promise(function(r){ if (window.requestIdleCallback) requestIdleCallback(r, { timeout: 1500 }); else setTimeout(r, 40); });
+          if (!gecerli()) return; if (!kopyaHakki()){ _kopyaYaziyor = false; kopyaSil(); return; }
+          var parca = kopyaPaketle(veri, [c], hak.kul); await kopyaIslem('readwrite', function(d){ kopyaPaketYaz(d, parca); });
+        }
+        if (!gecerli()) return;
+      }
+      var paket = kopyaPaketle(veri, Object.keys(_kopyaKirli), hak.kul); _kopyaKirli = {};
+      var tamam = await kopyaIslem('readwrite', function(d, b){
+        var oldu = false, eski = b.get('bilgi');
+        eski.onsuccess = function(){
+          if (!gecerli() || (_kopyaTam && !(eski.result && eski.result.kul === hak.kul))) return; // bu arada silinmiş (başka sekmede çıkış yapılmış olabilir)
+          kopyaPaketYaz(d, paket); b.put(_kopyaBilgi = { kul: hak.kul, hesap: hak.hesap, zaman: nowISO() }, 'bilgi'); oldu = true;
+        };
+        return function(){ return oldu; };
+      });
+      if (!gecerli()) return;
+      if (tamam){ _kopyaTam = hak.kul; kopyaIsareti('var'); } else { _kopyaTam = ''; kopyaPlanla(3000); }
+    } catch(e){ // yer yok, tarayıcı izin vermiyor…: kopyasız devam
+      if (gecerli()){ _kopyaYaziyor = false; kopyaSil(); _kopyaDb = null; }
+    } finally { _kopyaYaziyor = false; }
+  }
+  document.addEventListener('visibilitychange', function(){ if (document.hidden && _kopyaTam && !_kopyaYaziyor) kopyaYaz(); }); // kapanırken son hâli kalsın
 
   // Oturum yoksa giriş ekranını gösterir, giriş yapılınca çözülür.
   // Davet / şifre yenileme bağlantısıyla gelinirse (adreste type=invite / recovery) kişi önce kendi şifresini belirler.
@@ -5169,6 +5323,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (r.data && r.data.session && (tur === 'invite' || tur === 'recovery')) return supabaseSifreBelirle(sb, r.data.session, tur === 'recovery');
       if (tur) history.replaceState(null, '', location.pathname + location.search);
       if (r.data && r.data.session) return r.data.session;
+      if (!supaHesap()) kopyaSil();
       return new Promise(function(resolve){
         var overlay = document.getElementById('girisOverlay');
         var msg = document.getElementById('girisMsg');
@@ -5241,9 +5396,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (hatirla){ var kul = (state.kullanicilar || []).find(function(x){ return x.id === id; }); localStorage.setItem(OTURUM_KALICI_KEY, JSON.stringify({ id: id, iz: (kul && kul.parolaHash) || '' })); }
       else localStorage.removeItem(OTURUM_KALICI_KEY);
     } catch(e){}
-    setAktifKullanici(id); hideUserGate(); renderAll();
+    setAktifKullanici(id); hideUserGate(); renderAll(); kopyaDenetle();
   }
-  function oturumKapat(){ try { sessionStorage.removeItem(OTURUM_KEY); localStorage.removeItem(OTURUM_KALICI_KEY); } catch(e){} showUserGate(); }
+  function oturumKapat(){
+    try { sessionStorage.removeItem(OTURUM_KEY); localStorage.removeItem(OTURUM_KALICI_KEY); } catch(e){}
+    if (veriEski()) kopyasizYenile(); // eski veriyle giriş ekranı açılmaz
+    else { kopyaSil(); showUserGate(); }
+  }
   // SHA-256 (senkron, UTF-8) — parolalar düz metin saklanmasın diye
   function sha256(s){
     s = unescape(encodeURIComponent(s));
@@ -5421,6 +5580,74 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     y.innerHTML = 'Bağlantı yavaş görünüyor, beklemeye devam ediliyor. <button type="button" class="btn secondary small" id="acilisYenile" style="margin-top:8px">Sayfayı yenile</button>';
     byId('acilisYenile').addEventListener('click', function(){ location.reload(); });
   }, 20000);
+  // ---------- r479: cihazdaki kopyayla açılış ----------
+  function bagliYaz(sb, oturum){
+    byId('statusBox').innerHTML = '<span class="live">● bağlı</span> — veriler eşzamanlı<br><span class="muted">'+esc(oturum.user.email||'')+'</span> <button class="btn secondary small" id="cikisBtn">çıkış</button>';
+    byId('cikisBtn').addEventListener('click', function(){ kopyaSil().then(function(){ return sb.auth.signOut(); }).then(function(){ location.reload(); }); });
+    sb.auth.onAuthStateChange(function(olay){ if (olay === 'SIGNED_OUT') kopyaSil(); }); // hesap kapatıldı ya da başka sekmede çıkış yapıldı
+  }
+  // Üst çubuktaki bilgi: güncelleniyor / bağlantı yok (yanında verinin saati)
+  function guncelNotCiz(yavas){
+    var e = byId('guncelNot'), z = _kopyaBilgi && _kopyaBilgi.zaman, kopuk = _kopyaAsama === 'kopuk'; if (!e) return;
+    var ne = z ? new Date(z).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace('/', '.') : '';
+    e.hidden = !_kopyaAsama; e.classList.toggle('kopuk', kopuk || !!yavas);
+    e.title = !_kopyaAsama ? '' : 'Ekrandaki veriler: ' + ne + (kopuk ? '. Bağlantı gelince güncellenir; o zamana kadar kayıt yapılamaz.' : '. Güncel veriler geliyor; kayıt birkaç saniye sonra yapılabilir.');
+    e.innerHTML = !_kopyaAsama ? '' : kopuk || yavas ? '<span class="gn-yazi">' + (kopuk ? 'Bağlantı yok' : 'Bağlantı yavaş') + ' · ' + esc(ne) + '</span><button type="button" class="btn secondary small" id="guncelDene">Yeniden dene</button>'
+      : '<i aria-hidden="true"></i><span class="gn-yazi">güncelleniyor</span>';
+    if (byId('guncelDene')) byId('guncelDene').addEventListener('click', function(){ if (kopuk) _kopyaDene(); else location.reload(); });
+  }
+  var _kopyaDene = function(){};
+  function tanimDegisikligiBirak(){ var k = tanimKirliMi(); Object.keys(TANIM_KIRLI).forEach(function(x){ TANIM_KIRLI[x] = false; }); return k; }
+  // Kopya ekrandayken oturum bitti: kopya silinir, program giriş ekranından açılır ("sayfadan çıkılsın mı?" sorulmaz; eski veri ekranda kalmasın)
+  function kopyasizYenile(){ tanimDegisikligiBirak(); kopyaSil().then(function(){ location.reload(); }); }
+  function kopyadanAc(kopya){
+    var sdb = createSupabaseDb(null, kopya.veri), sb = null, suruyor = false, zaman = 0;
+    _kopyaBilgi = kopya.bilgi; _kopyaTam = kopya.bilgi.kul; _kopyaAsama = 'geliyor';
+    supabaseModu = true; db = denetimliDb(sdb);
+    byId('statusBox').innerHTML = '<span class="muted">güncelleniyor…</span>'; guncelNotCiz();
+    subscribeAll();
+    async function dene(){
+      if (suruyor || !veriEski()) return; suruyor = true; clearTimeout(zaman);
+      _kopyaAsama = 'geliyor'; guncelNotCiz();
+      var yavas = setTimeout(function(){ if (_kopyaAsama === 'geliyor') guncelNotCiz(true); }, 8000);
+      try {
+        if (navigator.onLine === false) throw { message: 'internet yok' };
+        if (!sb) sb = (await supabaseKutuphanesi()).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+        var r = await sb.auth.getSession(), oturum = r.data && r.data.session;
+        if (!oturum && r.error && supaHesap()) throw r.error; // oturum duruyor, yalnız yenilenemedi (internet)
+        if (!oturum || oturum.user.id !== kopya.bilgi.hesap) throw { code: 'oturum' };
+        sdb.bagla(sb);
+        var n = await sdb.tazele();
+        _kopyaAsama = ''; _kopyaDb = sdb; supaIstemci = cncSb = sb;
+        guncelNotCiz(); bagliYaz(sb, oturum); eskiVeriBitti(n);
+      } catch(e){
+        // hesaptan çıkılmış ya da verileri görme izni kalkmış: kopya silinir, program giriş ekranından açılır
+        if (e && (e.code === 'oturum' || e.code === 'bos')){ kopyasizYenile(); return; }
+        _kopyaAsama = 'kopuk'; guncelNotCiz(); byId('statusBox').innerHTML = '<span style="color:var(--warn-strong)">● bağlantı yok</span><br><span class="muted">son veriler görüntüleniyor</span>';
+        zaman = setTimeout(dene, 20000);
+      } finally { suruyor = false; clearTimeout(yavas); }
+    }
+    _kopyaDene = dene; window.addEventListener('online', dene);
+    dene();
+  }
+  // Güncel veri geldi: eski veriyle açılmış onay sorusu ve kaydedilmemiş tanım değişikliği bırakılır (yeni veriyi ezmesin), bekleyen işler başlar
+  function eskiVeriBitti(degisen){
+    if (degisen){
+      if (byId('confirmOverlay').classList.contains('open')){ byId('confirmVazgec').click(); toast('Veriler güncellendi; işlemi yeniden başlatın.'); }
+      if (tanimDegisikligiBirak()){ var ek = byId('tanimEkBloklar'); if (ek && ek.__kaydedildi) ek.__kaydedildi(); tanimDurumCiz(); toast('Tanımlar güncellendi; değişikliğinizi yeniden girin.', true); }
+    }
+    kopyaDenetle(); kopyaPlanla(4000);
+    renderAll(); if (CNC.acik) cncOku();
+  }
+  // Eski veri ekrandayken kayıt formu açılmaz (numara, miktar, fiyat eski kalırdı); yalnız bakılan pencereler açılır
+  (function(){
+    var ov = byId('formOverlay'); if (!ov || !window.MutationObserver) return;
+    new MutationObserver(function(){
+      if (!veriEski() || !ov.classList.contains('open') || byId('formKaydet').style.display === 'none') return;
+      byId('formIptal').click(); eskiVeriUyar();
+    }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+  })();
+  function eskiVeriUyar(){ var m = eskiVeriHatasi().message; toast(m.charAt(0).toLocaleUpperCase('tr-TR') + m.slice(1) + '.', true); }
   async function init(){
     var statusBox = document.getElementById('statusBox');
     if (window.claude && window.claude.use){
@@ -5428,6 +5655,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
     var baglantiHatasi = '';
     if (!db && supabaseKullan()){
+      var kopya = await kopyaOku();
+      if (kopya){ kopyadanAc(kopya); return; }
       try {
         // r371: e-posta girişi bu cihazda kalıcı (yenilenen anahtarla); çıkış yapılmadıkça yeniden sorulmaz
         var sb = (await supabaseKutuphanesi()).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
@@ -5439,8 +5668,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         await sdb.hazirla(function(n, top){ acilisYaz('Veriler yükleniyor… ' + fmt(n) + (top ? ' / ' + fmt(top) : '') + ' kayıt', top ? n / top : null); });
         acilisYaz('Ekran hazırlanıyor…', 1);
         db = sdb; supabaseModu = true; cncSb = sb;
-        statusBox.innerHTML = '<span class="live">● bağlı</span> — veriler eşzamanlı<br><span class="muted">'+esc(oturum.user.email||'')+'</span> <button class="btn secondary small" id="cikisBtn">çıkış</button>';
-        document.getElementById('cikisBtn').addEventListener('click', function(){ sb.auth.signOut().then(function(){ location.reload(); }); });
+        bagliYaz(sb, oturum); _kopyaDb = sdb;
         db = denetimliDb(db);
         subscribeAll();
         return;
@@ -5576,7 +5804,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
 
     unsubs.push(db.collection('kullanicilar').orderBy('ad').onSnapshot(function(snap){
       state.kullanicilar = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
-      checkUserGate();
+      checkUserGate(); kopyaDenetle();
       renderAll();
     }, function(){}));
 
@@ -8034,7 +8262,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   // Açılışta günde bir kez (bu tarayıcıda), son açıklanmış ay (geçen ay) henüz yoksa (EK_HER_ZAMAN'a TCMB kurunun yanında eklenir)
   function tufeOtomatik(){
-    if (_tufeDenendi || !db || !state.config || !tufeKaynak()) return;
+    if (_tufeDenendi || !db || veriEski() || !state.config || !tufeKaynak()) return;
     _tufeDenendi = true;
     var b = state.config.tufeResmiBilgi || {}, gun = todayISO(), A = {};
     if ((b.son || '') >= KV_MODEL.ayEkle(thisMonthKey(), -1)) return;
@@ -8471,7 +8699,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   // Ayarı açık kullanıcıya günün ilk Özet açılışında (veri geldikten, başka pencere açık değilken) bir kez
   function sabahOtomatik(){
-    var A = sabahAyar(); if (!A.oto || A.son === todayISO() || !state.config) return;
+    var A = sabahAyar(); if (veriEski() || !A.oto || A.son === todayISO() || !state.config) return;
     var p = byId('panel-ozet'), ov = byId('formOverlay'); if (!p || !p.classList.contains('active') || (ov && ov.classList.contains('open'))) return;
     sabahAyarYaz({ son: todayISO() }); setTimeout(function(){ try { sabahOzetiAc(); } catch(e){ renderHatasi('Sabah özeti', e); } }, 300);
   }
@@ -9037,7 +9265,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // r316: kullanıcı isteğiyle tek seferlik: 10.11.2026 öncesi firesi düşülmemiş kayıtlar, ilk açan Yönetici'nin oturumunda kendiliğinden düzeltilir (config.fireOtoR316 bir kez çalışmasını sağlar; sonrası kutudaki düğmeyle)
   var fireOtoDenendi = false;
   function fireOtoDuzelt(){
-    if (fireOtoDenendi || !db || !aktifKullanici() || aktifRol() !== 'Yönetici' || !state.config || !kovaDocs.stokHareketleri || !(state.uretim || []).length || !(state.stok || []).length) return;
+    if (fireOtoDenendi || !db || veriEski() || !aktifKullanici() || aktifRol() !== 'Yönetici' || !state.config || !kovaDocs.stokHareketleri || !(state.uretim || []).length || !(state.stok || []).length) return;
     fireOtoDenendi = true; if (state.config.fireOtoR316) return;
     setTimeout(function(){
       if ((state.config || {}).fireOtoR316) return;
@@ -9051,7 +9279,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // tahmini girmesin) ve kira 23.10.2026'da başladı (Aylık Kapasite'deki kira kalemine bas: '2026-10-23'). config.girisKiraR358 bir kez çalışmasını sağlar.
   var girisKiraDenendi = false;
   function girisKiraDuzelt(){
-    if (girisKiraDenendi || !db || !aktifKullanici() || aktifRol() !== 'Yönetici' || !state.config || !(state.personel || []).length) return;
+    if (girisKiraDenendi || !db || veriEski() || !aktifKullanici() || aktifRol() !== 'Yönetici' || !state.config || !(state.personel || []).length) return;
     girisKiraDenendi = true; if (state.config.girisKiraR358) return;
     setTimeout(function(){
       if ((state.config || {}).girisKiraR358) return;
@@ -9070,7 +9298,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // r358'in kira yazısından sonra çalışsın diye 6 sn bekler; başlangıç tarihi burada da yazılır.
   var kiraFaturaDenendi = false;
   function kiraFaturaDuzelt(){
-    if (kiraFaturaDenendi || !db || !aktifKullanici() || aktifRol() !== 'Yönetici' || !state.config) return;
+    if (kiraFaturaDenendi || !db || veriEski() || !aktifKullanici() || aktifRol() !== 'Yönetici' || !state.config) return;
     kiraFaturaDenendi = true; if (state.config.kiraFaturaR359) return;
     setTimeout(function(){
       if ((state.config || {}).kiraFaturaR359) return;
@@ -12311,6 +12539,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return soz.p;
   }
   function kovaEkle(col, veri, tarih){
+    if (veriEski()) return Promise.reject(eskiVeriHatasi());
     if (KOVA_DENETIM[col] && aktifRol() !== 'Yönetici' && !izinVar('ekle')) return Promise.reject({ message: izinYokMesaji('ekle') });
     var id = 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
     var d = kovaSec(col, ayAnahtari(tarih || todayISO()));
@@ -12320,6 +12549,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   // Çok satır tek seferde: her satırda tüm kovaları düzleyip sıralamak (kovaPlanla) binlerce satırda saniyeler sürüyordu
   function kovaTopluEkle(col, veriler){
+    if (veriEski()) return Promise.reject(eskiVeriHatasi());
     var dokunulan = {}, ay = ayAnahtari(todayISO());
     veriler.forEach(function(veri){
       var id = 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,7), d = kovaSec(col, ay);
@@ -12331,6 +12561,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   function kovaBul(col, id){ var docs = kovaDocs[col] || {}; for (var k in docs){ if (docs[k].kayitlar && docs[k].kayitlar[id]) return docs[k]; } return null; }
   function kovaGuncelle(col, id, veri){
+    if (veriEski()) return Promise.reject(eskiVeriHatasi());
     var d = kovaBul(col, id); if (!d) return Promise.reject({ message: 'kayıt bulunamadı' });
     var v = temizle(veri); delete v.id; delete v._kova;
     var eski = Object.assign({}, d.kayitlar[id]);
@@ -12338,6 +12569,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return kovaPlanla(col, d.id).then(function(r){ if (KOVA_DENETIM[col]) denetimYaz(col, id, 'Güncelleme', v, eski); return r; });
   }
   function kovaSil(col, id){
+    if (veriEski()) return Promise.reject(eskiVeriHatasi());
     var d = kovaBul(col, id); if (!d) return Promise.resolve();
     if (KOVA_DENETIM[col] && !izinVar('sil')) return Promise.reject({ message: izinYokMesaji('sil') });
     if (KOVA_DENETIM[col] && baglantiliListe(id).length) return Promise.reject({ message: 'bu kayda bağlı kayıtlar var, önce onları silin' });
@@ -12390,7 +12622,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // finansman ve geri ödeme bir kez silinir (plan şirket için; zamanı gelince yeniden girilir). Önceki değerler gece yedeğinde durur.
   var _virgoTemizlikDenendi = false;
   function virgoAyrimTemizle(cfg){
-    if (_virgoTemizlikDenendi || !db || !state.config || cfg.virgoAyrimi) return;
+    if (_virgoTemizlikDenendi || !db || veriEski() || !state.config || cfg.virgoAyrimi) return;
     _virgoTemizlikDenendi = true;
     var kay = {};
     if (typeof cfg.karlilikPlanJson === 'string' && cfg.karlilikPlanJson){ try { kay = JSON.parse(cfg.karlilikPlanJson) || {}; } catch(e){ return; } }
@@ -13263,7 +13495,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     args[i] = function(){ VERI_ABONE[key] = true; return fn.apply(this, arguments); };
     return args;
   }
-  function tumVeriGeldi(){ var k = Object.keys(VERI_ABONE); return k.length > 10 && k.every(function(x){ return VERI_ABONE[x]; }); }
+  function tumVeriGeldi(){ if (veriEski()) return false; var k = Object.keys(VERI_ABONE); return k.length > 10 && k.every(function(x){ return VERI_ABONE[x]; }); }
   var AYAR_ADLARI = { mesaiZam:'mesai zam oranları', eurTryKuru:'€ kuru', kuruTarihi:'kur tarihi', karlilikPlanJson:'Kârlılık planı', karlilikPlan:'Kârlılık planı', kapasiteGunler:'kapasite günleri', ekTatiller:'kapalı günler (tatil)',
     kiraAylik:'aylık kira', digerGiderAylik:'diğer aylık gider', aylikMakineSaati:'aylık makine saati', paraBirimi:'para birimi', firmaAdi:'firma adı' };
   function kvAlanAdi(k){
@@ -14561,6 +14793,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // Adres düzeni giriş tamamlanıp veriler yüklenince başlar: adresteki sayfa / kayıt açılır (yenileme, paylaşılan bağlantı)
   function adresBaslat(){
     if (!_adres || _adres.aktif || !db) return;
+    if (veriEski()){ var ak = adresOku().id; if (ak && !Object.keys(state).some(function(c){ return Array.isArray(state[c]) && state[c].some(function(x){ return x && x.id === ak; }); })) return; } // bağlantıdaki kayıt kopyada yok: güncel veri beklenir
     var id = oturumId(); if (!id || !state.kullanicilar.some(function(k){ return k.id === id; })) return;
     var acik = function(x){ var el = byId(x); return !!(el && el.classList.contains('open')); };
     if (acik('userGateOverlay') || acik('girisOverlay')) return;
@@ -15878,6 +16111,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var b = e.target.closest && e.target.closest('#atolyeAcBtn, #atolyeKapatBtn'); if (!b) return;
     var ac = b.id === 'atolyeAcBtn';
     try { localStorage.setItem(ATOLYE_KEY, ac ? '1' : ''); } catch(err){}
+    kopyaDenetle();
     try { if (ac && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function(){}); else if (!ac && document.fullscreenElement) document.exitFullscreen(); } catch(err){}
     atolyeUygula(); window.scrollTo(0, 0);
   });
@@ -18049,7 +18283,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   var _kasaEksiImza = null;
   EK_HER_ZAMAN.push(function(){
-    if (!state.tanimKayitlari) return;
+    if (!state.tanimKayitlari || veriEski()) return;
     var l = hesaplar().filter(function(h){ return kasaEksiGunu(h); }), imza = l.map(function(h){ return h.id + kasaEksiGunu(h).tarih; }).join('|');
     if (_kasaEksiImza !== null && imza && imza !== _kasaEksiImza) toast('⚠ '+l.map(function(h){ return h.ad; }).join(', ')+': kasa '+kvTarihTR(kasaEksiGunu(l[0]).tarih)+' günü eksiye düşüyor. Kasa & Banka\'ya bakın.', true);
     _kasaEksiImza = imza;
@@ -20286,7 +20520,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     return virgoHamUretim().filter(function(u){ return Math.abs((Number(u.adet) || 0) - (net[u.id] || 0)) > 1e-6; }).map(function(u){ return { u: u, anahtar: u.id + '|' + u.adet + '|' + (net[u.id] || 0) }; });
   }
   function virgoStokEksikleriAktar(){
-    if (!db || !kovaDocs.stokHareketleri) return;
+    if (!db || veriEski() || !kovaDocs.stokHareketleri) return;
     var l = virgoStokEksikleri().filter(function(x){ return !virgoStokDenendi[x.anahtar]; }); if (!l.length) return;
     l.forEach(function(x){ virgoStokDenendi[x.anahtar] = 1; virgoStokEsitle(x.u, null); });
     virgoStokSira.then(function(){ toast('✓ ' + l.length + ' Virgo üretim girişi stoğa işlendi (Stok Hareketleri: ' + VIRGO_STOK_TUR + ')'); });
@@ -26299,6 +26533,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     });
   }
   async function tasimaIndir(){
+    if (veriEski()){ eskiVeriUyar(); return; }
     var kaynak = hamDb || db; if (!kaynak){ toast('Veri bağlantısı yok.', true); return; }
     var belgeler = [];
     for (var col of tasimaKoleksiyonlari()) belgeler = belgeler.concat(await koleksiyonuOku(kaynak, col));
@@ -26323,6 +26558,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     });
   }
   function yedekIndir(){
+    if (veriEski()){ eskiVeriUyar(); return; }
     dosyaIndir('ozerp-yedek-'+todayISO()+'.json', JSON.stringify(tumVeri(), null, 1), 'application/json').then(function(){ try { localStorage.setItem(YEDEK_KEY, todayISO()); } catch(e){} if (supabaseModu) configWrite({ sonYedekTarihi: todayISO(), sonYedekAlan: aktifKullaniciAdi() || '' }).catch(function(){}); });
   }
   var ICE_AKTARMA = {
@@ -26549,7 +26785,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   var _eskiGecmisTemizlendi = false;
   function eskiIslemGecmisiniTemizle(){
-    if (_eskiGecmisTemizlendi || !kovaDocs.islemGecmisi || !Object.keys(kovaDocs.islemGecmisi).length) return;
+    if (_eskiGecmisTemizlendi || veriEski() || !kovaDocs.islemGecmisi || !Object.keys(kovaDocs.islemGecmisi).length) return;
     _eskiGecmisTemizlendi = true;
     var sinir = tarihEkle(todayISO(), -92).slice(0,7);
     Object.keys(kovaDocs.islemGecmisi).forEach(function(id){ var d = kovaDocs.islemGecmisi[id]; if (d.ay < sinir && hamDb) hamDb.doc('islemGecmisi/'+id).delete().catch(function(){}); });
@@ -32352,7 +32588,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   EK_HER_ZAMAN.push(function(){
     var b = byId('gTcmbBtn'); if (b) b.style.display = tcmbKaynak() ? '' : 'none';
     // Günde bir kez, o gün kur girilmemişse otomatik al
-    if (_tcmbDenendi || !tcmbKaynak() || !db || !state.config) return;
+    if (_tcmbDenendi || !tcmbKaynak() || !db || veriEski() || !state.config) return;
     _tcmbDenendi = true;
     if (state.config.kuruTarihi !== todayISO()) tcmbKurAl(true);
   });
@@ -32850,6 +33086,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function sirketCiz(){
     var hostlar = SIRKET_ALANLAR.map(function(g){ return byId(g[3]); }), host = hostlar[0];
     if (!host || TANIM_KIRLI.sirket || hostlar.some(function(h){ return h && h.contains(document.activeElement); })) return;
+    if (veriEski() && !(state.config || {}).sirket) return; // r479: öneriler güncel veriyle gelir
     var c = state.config || {}, imza = JSON.stringify([c.sirket || null, sirketKur()]); if (host.dataset.imza === imza) return; host.dataset.imza = imza;
     var bos = !c.sirket;
     var oneri = (bos ? '<div class="helper" style="margin:0 0 10px;color:var(--warn-strong)">Değerler yasal varsayılanlardan öneri olarak getirildi. Kontrol edip üstteki "Değişiklikleri kaydet"e basın.</div>' : '') +
