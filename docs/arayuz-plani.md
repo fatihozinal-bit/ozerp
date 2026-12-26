@@ -125,10 +125,10 @@ r462'de yazılıp geri alınan özellikler küçük parçalar halinde döner (ko
   - Ölçüldü (r477 ile yan yana): faturadan faturaya geçiş 40–55 → 10–12 ms, çünkü liste yeniden çizilmiyor. Hesaplar, listeler, düğmeler ve sağ tık menüleri
     aynı. `test/yanyana.js` denetliyor.
 
-### Aşama 5: Açılış hızı
+### Aşama 5: Açılış hızı — r479 ve r480, 25.12.2026'da yayınlandı, girişleri doğrulandı
 
 - [x] Son veriler cihazda saklanır; program onlarla hemen açılır, güncel veri arkadan gelir. Güncelleme bitene kadar üstte "güncelleniyor" yazar. (r479, 25.12.2026'da yayınlandı, girişi doğrulandı)
-- [x] Program dosyası için internet 1,5 saniye beklenir, gelmezse cihazdaki son sürüm açılır. (r480, 25.12.2026'da yayınlandı; girişi doğrulanacak)
+- [x] Program dosyası için internet 1,5 saniye beklenir, gelmezse cihazdaki son sürüm açılır. (r480, 25.12.2026'da yayınlandı, girişi doğrulandı)
 
 **Karar (25.12.2026):** şirket verisinin kopyası yalnız "Bu cihazda beni hatırla" ile giren **yöneticilerin** cihazında durur.
 
