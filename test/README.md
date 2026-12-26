@@ -1,7 +1,7 @@
 # OzERP otomatik testleri
 
 Program, gerçek veriye hiç dokunmadan örnek bir fason atölyenin 13 aylık kayıtlarıyla açılır. Saat 08.12.2026 10:00'da (İstanbul) sabittir.
-Test dokuz şeye bakar:
+Test şunlara bakar:
 
 1. **Hesaplar değişti mi?** `olcumler.js`'deki her ölçüm (Özet kartları, dönem şeridi ve çalışma günü, ay sonu tahmini, kaç günlük iş olduğu, kasa, KDV, vergi borçları, gelir tablosu,
    açık alacaklar, stok, kredi…) program içinde hesaplanır ve `beklenen.json` ile karşılaştırılır.
@@ -60,6 +60,8 @@ Test dokuz şeye bakar:
 15. **Yavaş internette program açılıyor mu?** (`program.js`, r480) `sw.js`, küçük bir taklit programla ve yavaşlatılabilen yerel bir sunucuyla denenir:
     yanıt ya da dosya 1,5 saniyede gelmezse, sunucu hata verirse ya da internet yoksa cihazdaki son sürüm açılmalı, yenisi arkada inip sonraki
     açılışta gelmeli, yarım inen dosya saklanmamalı.
+16. **Gece modu okunuyor mu?** (`gece.js`, r483) Üst çubuktaki düğme koyu renklere geçirir. Menüdeki her sayfada yazının zeminiyle karşıtlığı
+    ölçülür; 4,5'in altında kalan yazı hatadır (pasif düğme ve bilerek soluk yazılanlar hariç). Önizleme kâğıdı ve yazıcı çıktısı beyaz kalmalı.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

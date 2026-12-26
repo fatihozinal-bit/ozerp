@@ -169,4 +169,13 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 ## 4. Kapsam dışı
 
 - Programı React gibi bir altyapıyla baştan yazmak. Yavaşlığın nedeni altyapı değil, yukarıdaki noktalar.
-- Koyu tema. Aşama 2'de renkler tek yere toplanınca kolaylaşır, istenirse sonra eklenir.
+
+## 5. Gece modu — r483, 26.12.2026'da yayınlandı
+
+- Üst çubuktaki ay / güneş düğmesi (telefonda Menü'de, atölye modunda üst satırda) koyu renklere geçirir. Seçim cihazda saklanır (`ozerp_tema`);
+  seçmeyen kullanıcıda görünüm değişmez.
+- Renkler `index.html`'in başında iki takımdır: gündüz (`:root, .oniz-kagit`) ve gece (`:root[data-tema="koyu"]`, yalnız ekranda). Yeni renk iki takıma
+  da yazılır. Üstüne beyaz yazı gelen zeminde `--accent-dolgu` gibi dolgu renkleri kullanılır.
+- Yazdırma, önizleme kâğıdı ve PDF gece modunda da beyazdır.
+- Ölçüldü (r481 ile yan yana, 65 sayfa): gündüz görünümü telefonda birebir aynı, masaüstünde yalnız yeni düğme ile kalite grafiğinin üç çizgi / nokta
+  renginde küçük ton farkı var. `test/gece.js` denetliyor.

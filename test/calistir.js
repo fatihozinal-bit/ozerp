@@ -22,6 +22,7 @@ const { yanyanaDene } = require('./yanyana');
 const { kopyaDene } = require('./kopya');
 const { programDene } = require('./program');
 const { tasarimDene } = require('./tasarim');
+const { geceDene } = require('./gece');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
 const SAAT = '2026-12-08T10:00:00+03:00';
@@ -360,6 +361,10 @@ async function sagTikTara(p, sekmeler){
     const pr = await programDene(tarayici);
     console.log((pr.l.length ? '✗' : '✓') + ' program dosyası: ' + pr.n + ' denetim' + (pr.l.length ? ', ' + pr.l.length + ' hata:\n  ' + pr.l.join('\n  ') : '; internet 1,5 saniyede vermezse cihazdaki son sürüm açılır'));
     if (pr.l.length) sonuc = 1;
+    // 16) r483: gece modu (düğme, her sayfada okunurluk, beyaz kâğıt)
+    const gc = await geceDene(p, sekmeler), l16 = gc.l.concat(hatalar.splice(0));
+    console.log((l16.length ? '✗' : '✓') + ' gece modu: ' + gc.n + ' sayfa' + (l16.length ? ', ' + l16.length + ' hata:\n  ' + l16.join('\n  ') : ' okunur; önizleme ve yazıcı çıktısı beyaz kalır'));
+    if (l16.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;
