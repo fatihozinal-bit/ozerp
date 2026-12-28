@@ -202,7 +202,8 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - "Bu gidişle": gelecek 12 ayın geliri son iş günlerinin saatlik üretimi × ayın çalışma saati (kayıt azsa son 3 ayın ortalaması); gideri bugünkü maaş ve
   kira + diğer sabit giderlerin ortalaması + o ayın kredi faizi + değişken gider oranı × gelir. Zam, kur ve yeni iş hesaba katılmaz.
 - Ay sürerken "bugünkü fark" ile ay sonu tahmini ayrı yazılır: maaş, kira ve faiz ayın tamamı sayıldığı için ay ortasında fark hep eksi görünür.
-- "Ne durumdayız?"daki toplam yalnız para, alacak ve borçtur; makine, stok, faturası kesilmemiş sevk ve ortakların parası girmez.
+- "Ne durumdayız?"daki toplam yalnız para, alacak ve borçtur; makine, stok, faturası kesilmemiş sevk ve ortakların parası girmez. Hesap Defteri'ndeki
+  Virgo hesabı da girmez: o defter ödenmiş her gideri "Virgo ödedi" sayıp borca yazar, kendi kasamızdan ödenen gider iki kez düşülürdü.
 - Özet ve maliyet yetkisi olan görür; kasa ve borç bölümleri ayrıca Kasa & Banka yetkisi ister. Rol sayfalarında ayrı seçilmez.
 - Kod `index.html`'de "r485" başlığı altında (`kzVeri` hesap, `kzHtml` görünüm, `kzSvg` grafik, `KZ_SAYFA` rakamların hesap sayfaları).
   `test/kardurumu.js` denetliyor.

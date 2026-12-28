@@ -29194,7 +29194,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       return K;
     });
   }
-  // Bugünkü durum: elimizdeki para ve alacak − borç. Kredi / leasing ayrı (taksitle ödenir); makine, stok ve ortakların parası toplama girmez
+  // Bugünkü durum: elimizdeki para ve alacak − borç. Kredi / leasing ayrı (taksitle ödenir); makine, stok ve ortakların parası toplama girmez.
+  // Virgo hesabı (virgoToplam().kalanO) da girmez: defter her ödenmiş gideri "Virgo ödedi" sayar; kendi kasamızdan ödenen gider iki kez düşerdi
   function kzCekler(alinan){
     var bugun = todayISO(); return (state.cekSenet || []).filter(function(c){ return cekAlinanMi(c) === alinan && (alinan ? c.durum === 'Portföyde' || c.durum === 'Bankaya verildi' : c.durum !== 'Ödendi' && c.durum !== 'İade'); })
       .map(function(c){ return { c: c, tl: (Number(c.tutar) || 0) * (pbKur(c.paraBirimi || 'TRY', bugun) || 0) }; }).filter(function(x){ return x.tl > 0.004; });
@@ -29271,7 +29272,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     s.push(kzSatir(kz ? '= Kredi hariç elimizde kalan' : '= Elimizde kalan', D.net, { k: 'k:kz:durum', cls: 'kz-ara', renkli: true }));
     if (kz) s.push(kzSatir('− Kredi ve leasing kalan borcu', -D.kredi, { k: D.krediK }), kzSatir('= Krediler de kapansa', D.sonra, { k: 'k:kz:durum', cls: 'kz-ara', renkli: true }));
     var b = []; if (D.stok > 0.5) b.push(kzSatir('Stoktaki mamul, satış fiyatıyla', D.stok, { k: 'k:kz:stok', cls: 'kz-bilgi' })); if (D.sevk > 0.5) b.push(kzSatir('Faturası kesilmemiş sevk', D.sevk, { oz: 'tahmin-sevk', cls: 'kz-bilgi' }));
-    return kzBlok('kzDurum', 'Ne durumdayız?', 'Bugün bütün alacağımızı tahsil edip programda yazılı bütün borcumuzu ödesek elimizde ne kalır (KDV dahil, ₺). Kredi ayrı gösterilir, çünkü taksitle ödenir. Makineler, stok, faturası kesilmemiş sevk ve ortakların koyduğu para bu toplamda yoktur.',
+    return kzBlok('kzDurum', 'Ne durumdayız?', 'Bugün bütün alacağımızı tahsil edip bu listedeki borçları ödesek elimizde ne kalır (KDV dahil, ₺). Kredi ayrı gösterilir, çünkü taksitle ödenir. Makineler, stok, faturası kesilmemiş sevk, ortakların koyduğu para ve Hesap Defteri\'ndeki Virgo hesabı bu toplamda yoktur.',
       !D.l.length ? '<div class="empty">Kasa &amp; Banka\'da hesap ve açık borç / alacak yok.</div>' : '<table class="kz-tablo"><tbody>' + s.join('') + (b.length ? '<tr class="kz-bas"><td colspan="2">Toplama girmeyen</td></tr>' + b.join('') : '') + '</tbody></table>');
   }
   function kzGelenHtml(V, kasaGor){
@@ -29508,7 +29509,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var D = kzDurum(), S = ozTlY, kr = D.kredi > 0.5, sat = D.l.map(function(x){ return KY.ac([(x.tl < 0 ? '− ' : '+ ') + esc(x.ad), KY.pn(x.tl, tlEur(x.tl))], x.k); });
       if (kr) sat.push(KY.ara(['= Kredi hariç', KY.b(tlEur(D.net))]), KY.ac(['− Kredi ve leasing kalan borcu' + KY.mt('(anapara)'), KY.pn(-1, tlEur(-D.kredi))], D.krediK));
       return { t: 'Bugünkü durum · ' + kvTarihTR(todayISO()), h: KY.formul(D.l.map(function(x, i){ return (x.tl < 0 ? '− ' : i ? '+ ' : '') + x.ad + ' ' + S(Math.abs(x.tl)); }).join(' ') + ' = <b>' + S(D.net) + '</b>' + (kr ? '<br>' + S(D.net) + ' − kredi ' + S(D.kredi) + ' = <b>' + S(D.sonra) + '</b>' : '')) + KY.kaynak('Kasa &amp; Banka, Cari Hesap, Alış Faturaları, Giderler, Vergi &amp; SGK Ödemeleri, krediler') + ozetDetayTablo(['Kalem', 'Tutar'], sat, ['= ' + (kr ? 'Krediler de kapansa' : 'Elimizde kalan'), tlEur(D.sonra)]),
-        f: 'Bugün bütün alacağımızı tahsil edip programda yazılı bütün borcumuzu ödesek elimizde kalacak para. KDV dahildir (müşteri faturayı KDV\'siyle öder, biz de borcu KDV\'siyle öderiz). Kredinin yalnız kalan anaparası düşülür, gelecek ayların faizi değil. Makineler, stok, faturası kesilmemiş sevk ve ortakların koyduğu para girmez.', git: 'kasabanka', gitAd: 'Kasa & Banka' };
+        f: 'Bugün bütün alacağımızı tahsil edip bu listedeki borçları ödesek elimizde kalacak para. KDV dahildir (müşteri faturayı KDV\'siyle öder, biz de borcu KDV\'siyle öderiz). Kredinin yalnız kalan anaparası düşülür, gelecek ayların faizi değil. Makineler, stok, faturası kesilmemiş sevk, ortakların koyduğu para ve Hesap Defteri\'ndeki Virgo hesabı girmez.', git: 'kasabanka', gitAd: 'Kasa & Banka' };
     },
     kasa: function(V, tur, d){
       var K = kzKasa(V, d), y = K && K.tur[tur]; if (!y) return null; var gir = toplamla(y.l, function(o){ return Math.max(0, o.t); }), cik = toplamla(y.l, function(o){ return Math.max(0, -o.t); }), ekr = KASA_TUR_EKRAN[tur] || ['kasabanka', 'Kasa & Banka'];
