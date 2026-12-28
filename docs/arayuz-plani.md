@@ -191,7 +191,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Kod `index.html`'de "r484" başlığı altında (`SG`, `sgCiz`, `kayitGrafikVeri`, `durusGrafikVeri`); başka bir listeye grafik eklemek için `SG`'ye satır ve bir veri
   işlevi yeter. `test/grafik.js` denetliyor.
 
-## 7. Kâr Durumu sayfası — r485
+## 7. Kâr Durumu sayfası — r485, 28.12.2026'da yayınlandı
 
 - Kullanıcının sorusu: "bu işten kazanıyor muyuz, ne durumdayız, ne geldi, ne gitti, işin sonunda kârımız nedir, projeksiyon nedir". Menüde Özet ve
   Takvim'in yanında (telefonda menünün en üstünde) kendi sayfası var; Özet'e yeni bir şey eklenmedi. Dört bölüm, dört soru:
