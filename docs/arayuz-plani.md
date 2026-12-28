@@ -206,4 +206,4 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Özet ve maliyet yetkisi olan görür; kasa ve borç bölümleri ayrıca Kasa & Banka yetkisi ister. Rol sayfalarında ayrı seçilmez.
 - Kod `index.html`'de "r485" başlığı altında (`kzVeri` hesap, `kzHtml` görünüm, `kzSvg` grafik, `KZ_SAYFA` rakamların hesap sayfaları).
   `test/kardurumu.js` denetliyor.
-- Üst menü çubuğu yeni düğmeyle ikinci satıra düşmesin diye 1361–1560 px'te alan simgeleri ve bağlantı yazısı, 1230 px'in altında alan okları gizlenir.
+- Üst menü çubuğu yeni düğmeyle ikinci satıra düşmesin diye 1361–1620 px'te alan simgeleri ve bağlantı yazısı, 1310 px'in altında alan okları gizlenir.
