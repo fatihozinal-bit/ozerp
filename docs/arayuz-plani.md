@@ -198,7 +198,8 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   "Kazanıyor muyuz?", "Ne durumdayız?", "Ne geldi, ne gitti?", "İşin sonunda kârımız ne olur?".
 - Yeni bir hesap yoktur. Gelir, gider ve vergi Özet'in kayıtları; içinde bulunulan ay "Ay sonu tahmini"; sabit gider ve değişken gider oranı Başabaş;
   plan Aylık Kapasite; kasa ve borçlar Kasa & Banka. Bu hesaplardan biri değişirse sayfa da değişir. Net kâr = kesilen fatura − iade − gider −
-  amortisman − kurumlar vergisi, KDV hariç. Son 90 günde fatura yoksa ya da faturalar kullanıcıya kapalıysa gelir, üretimin satış karşılığıdır.
+  amortisman − kurumlar vergisi, KDV hariç; Özet gibi Hesap Defteri'ni kullanmaz (yalnız oraya yazılmış harcama gidere girmez). Son 90 günde
+  fatura yoksa ya da faturalar kullanıcıya kapalıysa gelir, üretimin satış karşılığıdır.
 - "Bu gidişle": gelecek 12 ayın geliri son iş günlerinin saatlik üretimi × ayın çalışma saati (kayıt azsa son 3 ayın ortalaması); gideri bugünkü maaş ve
   kira + diğer sabit giderlerin ortalaması + o ayın kredi faizi + değişken gider oranı × gelir. Zam, kur ve yeni iş hesaba katılmaz.
 - Ay sürerken "bugünkü fark" ile ay sonu tahmini ayrı yazılır: maaş, kira ve faiz ayın tamamı sayıldığı için ay ortasında fark hep eksi görünür.

@@ -69,7 +69,8 @@ Test şunlara bakar:
 18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485) Tamamlanan her ay Özet'in kazanç ve vergi hesabıyla, içinde bulunulan ay "Ay sonu tahmini"yle, plan
    Aylık Kapasite'yle aynı olmalı. Kartlar ve tablolar ekranda göründüğü gibi toplanınca son satırı vermeli, her satırın rakamı kendi hesap sayfasında
    geçmeli. Grafik fareyle, klavyeyle ve dokunarak denenir. Maliyet yetkisi olmayan sayfayı görmemeli, Kasa & Banka'yı görmeyen kasa bölümlerini
-   görmemeli. Geçmişi bir ay olan, zararla başlayan, yalnız bu ayı olan ve hiç kaydı olmayan işletmeyle de denenir.
+   görmemeli. Geçmişi bir ay olan, zararla başlayan, yalnız bu ayı olan ve hiç kaydı olmayan işletmeyle de denenir. Yalnız Hesap Defteri'ne yazılan
+   harcama ve oradaki Virgo borcu rakamları değiştirmemeli; Giderler'e girilen ortak harcaması kârdan düşmeli.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

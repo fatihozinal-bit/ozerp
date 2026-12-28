@@ -100,6 +100,18 @@ async function karDene(p){
   tut('Muhasebe: sayfanın tamamı', await rolle('Muhasebe', async () => { await git('kardurumu'); return [await menude(), await p.$$eval('#karDurumuIcerik .block', b => b.length), await E('kzVeri().taban')]; }), [true, 4, 'fatura']);
   tut('Planlama: kasa bölümleri yok, gelir üretim karşılığı', await rolle('Planlama', async () => { await git('kardurumu'); return [await menude(), await p.$('#kzDurum') !== null, /Kasa ve bankadan/.test(await yazi('#karDurumuIcerik')), /Üretim karşılığı/.test(await yazi('#kzGelen')), await E('kzVeri().taban')]; }), [true, false, false, true, 'uretim']);
 
+  // ---------- Hesap Defteri kullanılmaz (açıklamalarda yazan iki kural) ----------
+  const ikili = () => E('[kzVeri().T, kzDurum().net, virgoToplam().kalanO.tl]'), once = await ikili();
+  const defter = (id, ek) => JSON.stringify(Object.assign({ id, tur: 'virgo', tarih: '2026-11-10', hareket: 'Harcama', odeyen: '', kaynak: 'Otomatik', kategori: 'Malzeme & takım', aciklama: 'Deneme', belgeNo: '', odemeSekli: 'Banka / EFT', durum: 'Ödendi', vade: '',
+    paraBirimi: '₺', tutarTuru: 'KDV hariç', tutar: 50000, kdvOrani: '0', fatura: 'Bizim adımıza / fişsiz (KDV maliyet)', kur: '' }, ek));
+  await E('(window.__d = [state.tanimKayitlari, state.giderler], 0)');
+  try {
+    await E('(state.tanimKayitlari = window.__d[0].concat([' + defter('vgK1', { hareket: 'Virgo\'dan alınan (nakit / havale)' }) + ', ' + defter('vgK2', { odeyen: 'Ortak', kaynak: 'Kendi cebimizden' }) + ']), renderAllNow(), 0)'); await bekle(120);
+    const d = await ikili(); yakin('yalnız Hesap Defteri\'ne yazılan harcama kârı değiştirmez', d[0], once[0]); yakin('Virgo hesabındaki borç "Ne durumdayız?"a girmez', d[1], once[1]); yakin('oysa defterde borç artmıştır', d[2] - once[2], 50000, 1);
+    await E('(state.tanimKayitlari = window.__d[0], state.giderler = window.__d[1].concat([Object.assign({}, window.__d[1][0], { id: "gK1", tarih: "2026-11-10", tur: "Diğer", aciklama: "Ortağın ödediği", cariId: "", paraBirimi: "TRY", dovizKuru: 1, belgeTutar: 50000, belgeKdv: 0, tutar: 50000 / 54.9, kur: 54.9, kdvTutar: 0, odemeDurumu: "Ödendi", odeyenOrtak: "Ortak", hesapId: "", donemAy: 1 })]), renderAllNow(), 0)'); await bekle(120);
+    const g = await ikili(); yakin('Giderler\'e girilen ortak harcaması kârdan düşer (vergi payı geri)', once[0] - g[0], 50000 * (1 - await E('kzVeri().oran') / 100), 1); yakin('ama kasadan ve borçtan düşmez', g[1], once[1]);
+  } finally { await E('(state.tanimKayitlari = window.__d[0], state.giderler = window.__d[1], renderAllNow(), 0)'); await bekle(120); }
+
   // ---------- Geçmişi kısa, zararda, boş ----------
   const AD = ['uretim', 'sevkiyatlar', 'faturalar', 'tahsilatlar', 'siparisler', 'alisFaturalari', 'odemeler', 'giderler', 'duruslar', 'stokHareketleri', 'tanimKayitlari', 'personel'];
   await E('(window.__s = {}, ' + JSON.stringify(AD) + '.forEach(function(k){ window.__s[k] = state[k]; }), 0)');
