@@ -191,21 +191,32 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Kod `index.html`'de "r484" başlığı altında (`SG`, `sgCiz`, `kayitGrafikVeri`, `durusGrafikVeri`); başka bir listeye grafik eklemek için `SG`'ye satır ve bir veri
   işlevi yeter. `test/grafik.js` denetliyor.
 
-## 7. Kâr Durumu sayfası — r485, 28.12.2026'da yayınlandı
+## 7. Kâr Durumu sayfası — r485, 28.12.2026'da yayınlandı, giriş doğrulandı
 
 - Kullanıcının sorusu: "bu işten kazanıyor muyuz, ne durumdayız, ne geldi, ne gitti, işin sonunda kârımız nedir, projeksiyon nedir". Menüde Özet ve
-  Takvim'in yanında (telefonda menünün en üstünde) kendi sayfası var; Özet'e yeni bir şey eklenmedi. Dört bölüm, dört soru:
-  "Kazanıyor muyuz?", "Ne durumdayız?", "Ne geldi, ne gitti?", "İşin sonunda kârımız ne olur?".
-- Yeni bir hesap yoktur. Gelir, gider ve vergi Özet'in kayıtları; içinde bulunulan ay "Ay sonu tahmini"; sabit gider ve değişken gider oranı Başabaş;
-  plan Aylık Kapasite; kasa ve borçlar Kasa & Banka. Bu hesaplardan biri değişirse sayfa da değişir. Net kâr = kesilen fatura − iade − gider −
-  amortisman − kurumlar vergisi, KDV hariç; Özet gibi Hesap Defteri'ni kullanmaz (yalnız oraya yazılmış harcama gidere girmez). Son 90 günde
+  Takvim'in yanında (telefonda menünün en üstünde) kendi sayfası var; Özet'e yeni bir şey eklenmedi.
+- Yeni bir hesap yoktur. Gelir, gider ve vergi Özet'in kayıtları; içinde bulunulan ayın sonu "Ay sonu tahmini"; sabit gider ve değişken gider oranı
+  Başabaş; plan Aylık Kapasite; kasa ve borçlar Kasa & Banka. Bu hesaplardan biri değişirse sayfa da değişir. Net kâr = kesilen fatura − iade −
+  gider − amortisman − kurumlar vergisi, KDV hariç; Özet gibi Hesap Defteri'ni kullanmaz (yalnız oraya yazılmış harcama gidere girmez). Son 90 günde
   fatura yoksa ya da faturalar kullanıcıya kapalıysa gelir, üretimin satış karşılığıdır.
-- "Bu gidişle": gelecek 12 ayın geliri son iş günlerinin saatlik üretimi × ayın çalışma saati (kayıt azsa son 3 ayın ortalaması); gideri bugünkü maaş ve
-  kira + diğer sabit giderlerin ortalaması + o ayın kredi faizi + değişken gider oranı × gelir. Zam, kur ve yeni iş hesaba katılmaz.
-- Ay sürerken "bugünkü fark" ile ay sonu tahmini ayrı yazılır: maaş, kira ve faiz ayın tamamı sayıldığı için ay ortasında fark hep eksi görünür.
-- "Ne durumdayız?"daki toplam yalnız para, alacak ve borçtur; makine, stok, faturası kesilmemiş sevk ve ortakların parası girmez. Hesap Defteri'ndeki
+- "Bugünkü hızla": gelecek 12 ayın geliri son iş günlerinin saatlik üretimi × ayın çalışma saati (kayıt azsa son 3 ayın ortalaması); gideri bugünkü maaş
+  ve kira + diğer sabit giderlerin ortalaması + o ayın kredi faizi + değişken gider oranı × gelir. Zam, kur ve yeni iş hesaba katılmaz.
+- "Kasa, alacak, borç" toplamı yalnız para, alacak ve borçtur; makine, stok, faturası kesilmemiş sevk ve ortakların parası girmez. Hesap Defteri'ndeki
   Virgo hesabı da girmez: o defter ödenmiş her gideri "Virgo ödedi" sayıp borca yazar, kendi kasamızdan ödenen gider iki kez düşülürdü.
 - Özet ve maliyet yetkisi olan görür; kasa ve borç bölümleri ayrıca Kasa & Banka yetkisi ister. Rol sayfalarında ayrı seçilmez.
 - Kod `index.html`'de "r485" başlığı altında (`kzVeri` hesap, `kzHtml` görünüm, `kzSvg` grafik, `KZ_SAYFA` rakamların hesap sayfaları).
   `test/kardurumu.js` denetliyor.
 - Üst menü çubuğu yeni düğmeyle ikinci satıra düşmesin diye 1361–1620 px'te alan simgeleri ve bağlantı yazısı, 1310 px'in altında alan okları gizlenir.
+
+### r486: yazı yerine rakam, "Güncel"
+
+- Kullanıcının isteği: "daha rakamsal olsun, yazı az olsun, yok zarardayız yok şu, böyle detaylara gerek yok, nesnel ol; bir de Kasım sonu yazmışsın, şu an
+  son hali olmamış, onu da isterim, Güncel diye gelsin mutlaka". İlk sürümdeki hüküm ("Şimdiye kadar zarardayız…") ve anlatım cümleleri kaldırıldı.
+- **Bu sayfada kural:** cümle, hüküm ve "zarar" sözü yazılmaz; tutar ve işareti yazılır. Tanım (i) balonunda, hesap tıklanınca açılan penceredir. Test bunu
+  denetler. Başabaş faturası ve "baştaki zarar hangi ay kapanıyor" satırları da kalktı (Başabaş Özet'te var).
+- **Güncel** = işin başından bugüne: tamamlanan aylar + bu ay bugüne kadar. Özet'in "Genel toplam"ıyla aynı kayıtlar ve aynı vergi zinciri; bu ayın
+  maaşı, kirası ve faizi ayın tamamıdır (r357'deki kullanıcı kararı), faturası bugüne kadardır. Ay başında bu yüzden düşer, ay ilerledikçe toparlar; ay sonu
+  tahmini yanındaki karttadır. Sabit Kıymet kartı yoksa makine kartının amortismanı da düşülür; Özet'in genel toplamı onu saymaz, fark oradan gelir.
+- Dört bölüm: "Net kâr" (beş kart: Güncel, geçen ay sonu, bu ay sonu tahmini, 12 ay sonrası bugünkü hızla ve plana göre; hepsi başından beri toplam, kartın
+  satırları toplanınca net kâr çıkar), "Kasa, alacak, borç", "Gelen ve giden" (açılışta Güncel; önceki aylar seçilir), "Ay ay ve 12 aylık tahmin"
+  (grafikte Güncel noktası, altında açık duran rakam tablosu).

@@ -1,6 +1,7 @@
-// r485: Kâr Durumu — dört soruya cevap veren sayfa. Tamamlanan aylar Özet'in kazanç ve vergi zinciriyle, bu ay "Ay sonu tahmini"yle, plan Aylık
-// Kapasite'yle aynı olmalı; ekrandaki satırlar toplanınca son satır çıkmalı; her rakam kendi hesap sayfasının formülünde geçmeli; grafik fareyle,
-// klavyeyle ve dokunarak çalışmalı; maliyet yetkisi olmayan sayfayı görmemeli; geçmişi kısa, zararda ya da boş işletmede de doğru konuşmalı.
+// r485: Kâr Durumu. r486: cümle ve hüküm yok, rakam var; "Güncel" = başından bugüne. Güncel ve tamamlanan aylar Özet'in kazanç ve vergi zinciriyle, bu
+// ayın sonu "Ay sonu tahmini"yle, plan Aylık Kapasite'yle aynı olmalı; kartta, tabloda ve listede satırlar toplanınca son rakam çıkmalı; her rakam kendi hesap
+// sayfasında geçmeli; bugün kesilen fatura Güncel'e hemen girmeli, geçen ay sonunu değiştirmemeli; grafik fareyle, klavyeyle ve dokunarak çalışmalı;
+// maliyet yetkisi olmayan sayfayı görmemeli; geçmişi kısa, ekside ya da boş işletmede de aynı düzen kalmalı.
 'use strict';
 
 async function karDene(p){
@@ -17,33 +18,51 @@ async function karDene(p){
   const topla = r => r.reduce((a, x) => a + x[1], 0);
 
   await git('kardurumu');
-  tut('dört soru, sırasıyla', await p.$$eval('#karDurumuIcerik .block-head h3', h => h.map(e => e.firstChild.textContent.trim())), ['Kazanıyor muyuz?', 'Ne durumdayız?', 'Ne geldi, ne gitti?', 'İşin sonunda kârımız ne olur?']);
+  tut('dört bölüm, sırasıyla', await p.$$eval('#karDurumuIcerik .block-head h3', h => h.map(e => e.firstChild.textContent.trim())), ['Net kâr', 'Kasa, alacak, borç', 'Gelen ve giden', 'Ay ay ve 12 aylık tahmin']);
   if (l.length) return { l, n };
+  // sayfada (i) balonları dışında cümle, hüküm ve "zarar" sözü yok
+  const cumle = () => p.evaluate(() => { const e = document.getElementById('karDurumuIcerik').cloneNode(true); e.querySelectorAll('.info-ico').forEach(x => x.remove()); const t = [];
+    e.querySelectorAll('*').forEach(x => x.childNodes.forEach(y => { if (y.nodeType === 3 && y.textContent.trim()) t.push(y.textContent.trim()); }));
+    return t.filter(x => /[a-zçğıöşü]{2,}[.!?](\s|$)/.test(x) || /zarar|kazanıyor|kârdayız|kazandık|kaybett/i.test(x) || x.split(/\s+/).length > 6); });
+  tut('sayfada cümle ve hüküm yok', await cumle(), []);
 
   // ---------- Rakamlar programın öteki sayfalarıyla aynı ----------
   const V = await E('(function(){ var V = kzVeri(), z = {}, R = ozetDonemIcin(V.bu, ozetTahminVeri).R; ozetDonemIcin("genel", ozetNakit).zf.forEach(function(x){ z[x.ay] = [x.gelir, x.gider, x.amort, x.vergi]; });' +
-    'return { bu: V.bu, T: V.T, B: V.B, L: V.L, G: V.G, P: V.P, i: V.ileriNet, sonuc: V.sonuc, z: z, R: { net: R.net.p50, vergi: R.vergi.p50, gelir: R.gelir.p50, gider: R.giderTop }, hiz: V.gidis.hiz, bas: V.bas, basAm: V.B.amort,' +
+    'return { bu: V.bu, T: V.T, simdi: V.simdi, guncel: V.guncel, B: V.B, L: V.L, G: V.G, P: V.P, i: V.ileriNet, sonuc: V.sonuc, z: z, R: { net: R.net.p50, vergi: R.vergi.p50, gelir: R.gelir.p50, gider: R.giderTop }, hiz: V.gidis.hiz, bas: V.bas, basAm: V.B.amort,' +
     'plan: V.L.map(function(x){ return kpHesap(x.ay, kpPlan()).net; }), saat: V.L.map(function(x){ return x.saat; }), ozBas: ozetDonemIcin(V.bu, ozetBasabas) }; })()');
   tut('tamamlanan ay var', V.G.length > 3, true);
   V.G.forEach(x => [x.gelir, x.gider, x.amort, x.vergi].forEach((v, i) => yakin(x.ay + ' ' + ['gelir', 'gider', 'amortisman', 'vergi'][i] + ' Özet\'in zinciriyle aynı', v, (V.z[x.ay] || [])[i], 0.02)));
+  [V.simdi.gelir, V.simdi.gider, V.simdi.amort, V.simdi.vergi].forEach((v, i) => yakin('bu ay bugüne kadar ' + ['gelir', 'gider', 'amortisman', 'vergi'][i] + ' Özet\'in zinciriyle aynı', v, V.z[V.bu][i], 0.02));
+  yakin('Güncel = Özet › Genel toplam (gelir − gider − amortisman − vergi)', V.guncel, await E('(function(){ var F = ozetDonemIcin("genel", ozetNakit).f; return F.kar - F.amort - F.vergi; })()'), 0.02);
   yakin('bu ay = Özet › Ay sonu tahmini', V.B.net, V.R.net); yakin('bu ayın geliri', V.B.gelir, V.R.gelir); yakin('bu ayın gideri', V.B.gider, V.R.gider);
   V.L.forEach((x, i) => { yakin(x.ay + ' net = gelir − gider − amortisman − vergi', x.net, x.gelir - x.gider - x.amort - x.vergi); yakin(x.ay + ' gelir = hız × çalışma saati', x.gelir, V.hiz * V.saat[i]); });
   yakin('toplam = bütün ayların toplamı', V.sonuc, V.G.concat([V.B], V.L).reduce((a, x) => a + x.net, 0));
   V.P.forEach((x, i) => yakin(x.ay + ' plan = Aylık Kapasite', x.net, V.plan[i]));
-  yakin('zarar etmemek için gereken fatura: Başabaş + amortisman', V.bas * (1 - V.ozBas.vOran), V.ozBas.F + V.basAm, 0.5);
+  yakin('başabaş faturası: Başabaş + amortisman', V.bas * (1 - V.ozBas.vOran), V.ozBas.F + V.basAm, 0.5);
   yakin('son 3 ayın ortalaması', await E('kzVeri().ort3'), V.G.slice(-3).reduce((a, x) => a + x.gelir, 0) / 3);
 
   // ---------- Ekranda görünen ----------
-  const kart = await p.$$eval('#kzKarar .kz-kartlar .value', x => x.map(e => { const t = e.textContent; return (/^[−-]/.test(t.trim()) ? -1 : 1) * Number(t.replace(/\D/g, '')); }));
-  tut('dört kart', kart.length, 4); yakin('kartlar: ilk üçü dördüncüyü verir', kart[0] + kart[1] + kart[2], kart[3], 2); yakin('ilk kart', kart[0], V.T, 1); yakin('son kart', kart[3], V.sonuc, 1);
+  // kart: ad, alt yazı, net kâr, satırlar (işaretli), hesap sayfasının anahtarı
+  const say = t => (/^[−-]/.test(t.trim()) ? -1 : 1) * Number(t.replace(/\D/g, ''));
+  const kartlar = async () => (await p.$$eval('#kzKarar .kz-kartlar .card', c => c.map(e => [e.querySelector('.label b').textContent, e.querySelector('.kz-alt').textContent, e.querySelector('.value').textContent, Array.from(e.querySelectorAll('.sub b')).map(b => b.textContent), e.dataset.kaynak, e.className])))
+    .map(k => ({ ad: k[0], alt: k[1], net: say(k[2]), s: k[3].map(say), k: k[4], cls: k[5] }));
+  const kart = await kartlar(), P12 = V.P[V.P.length - 1].toplam;
+  tut('beş kart: güncel, geçen ay sonu, bu ay sonu, 12 ay sonrası iki yoldan', kart.map(k => k.ad + ' · ' + k.alt), ['Güncel · 08.12.2026', 'Kasım sonu · gerçekleşen', 'Aralık sonu · tahmin', 'Aralık 2027 sonu · bugünkü hızla', 'Aralık 2027 sonu · plana göre']);
+  [V.guncel, V.T, V.B.toplam, V.sonuc, P12].forEach((v, i) => { yakin('kart ' + kart[i].ad + ' ' + kart[i].alt, kart[i].net, v, 1); yakin('kart ' + kart[i].ad + ' ' + kart[i].alt + ': satırlar toplanınca net kâr', topla(kart[i].s.map(x => ['', x])), kart[i].net, 3); });
+  for (const k of kart){ // kartın bütün rakamları kendi hesap sayfasında
+    const x = await p.evaluate(k => { const x = window.__ozerp.hesapla('kaynakSayfa(' + JSON.stringify(k) + ')'), d = document.createElement('div'); d.innerHTML = x.h; return [d.querySelector('.oz-formul').textContent, d.textContent]; }, k.k), tam = v => '₺' + Math.abs(v).toLocaleString('tr-TR');
+    tut('kart ' + k.ad + ' ' + k.alt + ': rakamları hesap sayfasında', [x[0].indexOf(tam(k.net)) > -1, k.s.filter(v => v && x[1].indexOf(tam(v)) < 0)], [true, []]); }
   const D = await satirlar('#kzDurum .kz-tablo'), ara = D.findIndex(x => /^=/.test(x[0]));
   yakin('durum: satırların toplamı', topla(D.slice(0, ara)), D[ara][1], D.length); yakin('durum: kasa = Özet', D[0][1], await E('ozetDonemIcin(thisMonthKey(), ozetKasa).nakit'), 1);
-  yakin('durum: kredi düşülünce', D[ara][1] + D[ara + 1][1], D[ara + 2][1], 2);
-  const donemler = await p.$$eval('#kzDonem option', o => o.map(e => e.value)); tut('dönemler: başından, bu ay, önceki aylar', [donemler[0], donemler[1], donemler.length], ['tam', V.bu, V.G.length + 2]);
-  for (const d of donemler.slice(0, 4).concat(donemler.slice(-1))){
+  tut('durum: bugünün tarihi yazar', /güncel · 08\.12\.2026/.test(await yazi('#kzDurum .block-head')), true); yakin('durum: kredi düşülünce', D[ara][1] + D[ara + 1][1], D[ara + 2][1], 2);
+  const donemler = await p.$$eval('#kzDonem option', o => o.map(e => e.value)); tut('dönemler: güncel, geçen ay sonuna kadar, bu ay, önceki aylar', [donemler.slice(0, 3), donemler.length], [['bugun', 'tam', V.bu], V.G.length + 3]);
+  tut('açılışta dönem Güncel', await p.$eval('#kzDonem', e => e.selectedOptions[0].textContent), 'Güncel (başından bugüne)');
+  const gg = {};
+  for (const d of donemler.slice(0, 5).concat(donemler.slice(-1))){
     await p.selectOption('#kzDonem', d); await bekle(120);
     const s = await satirlar('#kzGelen .kz-gg > div:nth-child(1) table'), k = await satirlar('#kzGelen .kz-gg > div:nth-child(2) table');
     yakin(d + ': işin hesabı toplanınca son satır', topla(s.slice(0, -1)), s[s.length - 1][1], s.length); yakin(d + ': kasa hesabı toplanınca son satır', topla(k.slice(0, -1)), k[k.length - 1][1], k.length);
+    gg[d] = [s[s.length - 1], k[k.length - 1]];
     tut(d + ': seçim ekranda kalır', await p.$eval('#kzDonem', e => e.value), d);
     // her satırın rakamı kendi hesap sayfasının formülünde (iki rakamlı satırlar kaynak taramasında karşılaştırılmıyor)
     const f = await p.evaluate(() => { const sayi = s => (String(s).match(/₺\d[\d.]*(,\d+)?/g) || []).map(x => Number(x.slice(1).replace(/\./g, '').replace(',', '.'))), kotu = [];
@@ -51,8 +70,16 @@ async function karDene(p){
         const fr = x && (x.h.match(/class="oz-formul">([\s\S]*?)<\/div>/) || ['', ''])[1].replace(/<[^>]+>/g, ' '); if (!fr || !sayi(fr).some(y => Math.abs(y - v) <= 1)) kotu.push(k + ' ' + v); }); return kotu; });
     tut(d + ': her satır hesabını açar ve rakam tutar', f, []);
   }
-  await p.selectOption('#kzDonem', V.bu); await bekle(120); tut('ay sürerken net kâr yazılmaz, bugünkü fark yazılır', [/Bugünkü fark/.test(await yazi('#kzGelen')), /Net kâr|Net zarar/.test(await yazi('#kzGelen table'))], [true, false]);
-  await p.selectOption('#kzDonem', 'tam'); await bekle(120);
+  tut('Gelen ve giden: son satırların adı', [gg.bugun, gg.tam, gg[V.bu]].map(x => [x[0][0], x[1][0]]), [['= Net kâr', '= Güncel'], ['= Net kâr', '= Kasım sonu'], ['= Net kâr', '= Güncel']]);
+  yakin('Güncel: net kâr karttaki rakam', gg.bugun[0][1], V.guncel, 1); yakin('Kasım sonuna kadar: net kâr karttaki rakam', gg.tam[0][1], V.T, 1); yakin('bu ay bugüne kadar: iki kartın farkı', gg[V.bu][0][1], V.guncel - V.T, 1);
+  yakin('Güncel: kasadaki para', gg.bugun[1][1], D[0][1], 1); yakin('bu ay da aynı parayla biter', gg[V.bu][1][1], D[0][1], 1);
+  await p.selectOption('#kzDonem', 'bugun'); await bekle(120);
+
+  // ---------- Bugün kesilen fatura hemen Güncel'e girer; geçen ay sonu değişmez ----------
+  await E('(window.__f = state.faturalar, state.faturalar = window.__f.concat([Object.assign({}, window.__f.filter(function(f){ return f.durum === "Kesildi"; })[0], { id: "fG1", no: "DENEME-1", tarih: todayISO() })]), renderAllNow(), 0)'); await bekle(150);
+  try { const y = await kartlar(), f = await E('sfFaturaTL(state.faturalar[state.faturalar.length - 1])'); tut('deneme faturasının tutarı var', f > 1000, true);
+    yakin('Güncel, faturanın vergi düşülmüş tutarı kadar artar', y[0].net - kart[0].net, f * (1 - await E('kzVeri().oran') / 100), 2); yakin('Kasım sonu aynı kalır', y[1].net, kart[1].net); }
+  finally { await E('(state.faturalar = window.__f, renderAllNow(), 0)'); await bekle(150); }
 
   // ---------- Grafik ----------
   const nokta = await E('KZ.N.map(function(x){ return [x.x.ay, x.k]; })'), bi = nokta.findIndex(x => x[1] === 'tahmin'), son = nokta.length - 1;
@@ -62,23 +89,30 @@ async function karDene(p){
     svg.querySelector('.kz-hit').dispatchEvent(tur === 'click' ? new MouseEvent('click', o) : new PointerEvent(tur, o)); }, [tur, i, tip]);
   const ipucu = () => p.evaluate(() => { const e = document.querySelector('#kzGrafik .kbg-ipucu'); return e.hidden ? '' : e.innerText.replace(/\s+/g, ' '); });
   const tl = v => (v < 0 ? '−₺' : '₺') + Math.abs(Math.round(v)).toLocaleString('tr-TR');
-  for (const [i, x, ne] of [[2, V.G[2], 'gerçekleşen'], [bi, V.B, 'ay sonu tahmini'], [son, V.L[11], 'bu gidişle']]){
-    await fare('pointermove', i); const t = await ipucu(); tut('ipucu ' + x.ay, [t.indexOf(ne) > 0, t.indexOf(tl(x.net)) > 0, t.indexOf(tl(x.toplam)) > 0], [true, true, true]); }
+  // "Güncel" noktası: yazısı var, geçen ay ile bu ay sonu arasında, grafiğin içinde
+  const gn = await p.evaluate(() => { const t = document.querySelector('#kzGrafik .kz-gyazi text'), c = t.closest('g').previousElementSibling, b = t.getBBox(), G = window.__ozerp.hesapla('KZ.geo'); return [t.textContent, Number(c.getAttribute('cx')), Number(c.getAttribute('cy')), b.x >= G.pl && b.x + b.width <= G.W, G.x(0), G.ad, G.H]; });
+  tut('grafikte Güncel', [gn[0], gn[1] > gn[4] + (bi - 1) * gn[5] && gn[1] < gn[4] + bi * gn[5], gn[3]], ['Güncel ' + await E('ozKisaTl(kzVeri().guncel)'), true, true]); yakin('Güncel noktası çizginin ölçeğinde', gn[2], await E('KZ.geo.y(kzVeri().guncel)'), 0.1);
+  tut('gerçekleşen çizgi Güncel noktasında biter, tahmin oradan başlar', await p.evaluate(() => { const q = x => document.querySelector('#kzGrafik path[stroke="var(--' + x + ')"][stroke-width="2"]').getAttribute('d').match(/-?[\d.]+ -?[\d.]+/g), c = document.querySelector('#kzGrafik .kz-gyazi').previousElementSibling, n = c.getAttribute('cx') + ' ' + c.getAttribute('cy'); return [q('ink').pop() === n, q('accent')[0] === n]; }), [true, true]);
+  for (const [i, x, ne] of [[2, V.G[2], 'gerçekleşen'], [bi, V.B, 'ay sonu tahmini'], [bi, V.simdi, 'güncel'], [son, V.L[11], 'bugünkü hızla'], [son, V.P[11], 'plana göre']]){
+    await fare('pointermove', i); const t = await ipucu(); tut('ipucu ' + x.ay + ' ' + ne, [t.indexOf(ne) > 0, t.indexOf(tl(x.net)) > 0, t.indexOf(tl(x.toplam)) > 0], [true, true, true]); }
   await fare('pointerout', son); tut('fare çıkınca ipucu kapanır', await ipucu(), '');
   const bas = async (i, tip) => { await fare('pointerdown', i, tip); await fare('click', i, tip); await bekle(150); const t = await pencere(); await kapat(); await bekle(80); return t; };
-  tut('geçmiş aya tıklayınca o ayın net kârı', /^Kasım 2026 · net /.test(await bas(bi - 1)), true);
-  tut('bu aya tıklayınca ay sonu tahmini', /tahmin/i.test(await bas(bi)), true); tut('gelecek aya tıklayınca o ayın hesabı', await bas(bi + 1), 'Ocak 2027 · bu gidişle');
+  tut('geçmiş aya tıklayınca o ayın net kârı', await bas(bi - 1), 'Kasım 2026 · net kâr');
+  tut('bu aya tıklayınca ay sonu tahmini', /tahmin/i.test(await bas(bi)), true); tut('gelecek aya tıklayınca o ayın hesabı', await bas(bi + 1), 'Ocak 2027 · bugünkü hızla');
   await p.evaluate(() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await bekle(50);
   tut('dokunmatik: ilk dokunuş ayı gösterir, ikincisi açar', [await bas(3, 'touch'), (await ipucu()).length > 0, (await bas(3, 'touch')).length > 0], ['', true, true]);
   await p.evaluate(() => document.querySelector('.pagehead h1').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))); tut('dışarı dokununca ipucu kapanır', await ipucu(), '');
   await p.focus('#kzGrafik svg'); tut('klavye: bu aydan başlar', /^Aralık 2026/.test(await ipucu()), true); await p.keyboard.press('ArrowRight'); tut('klavye: sonraki ay', /^Ocak 2027/.test(await ipucu()), true);
   await p.keyboard.press('End'); tut('klavye: son ay', /^Aralık 2027/.test(await ipucu()), true); await p.keyboard.press('Escape'); tut('klavye: Esc kapatır', await ipucu(), '');
-  await p.keyboard.press('Home'); await p.keyboard.press('Enter'); await bekle(150); tut('klavye: Enter ayın hesabını açar', /^Kasım 2025 · net /.test(await pencere()), true); await kapat(); await p.evaluate(() => document.activeElement.blur());
-  // tablo: her ay bir satır, son satırın toplamı son kart; açık bırakılınca yeniden çizimde açık kalır
-  await p.evaluate(() => { document.getElementById('kzTabloKat').open = true; }); await bekle(80); await p.selectOption('#kzDonem', donemler[2]); await bekle(120);
-  const tb = await p.evaluate(() => { const r = document.querySelectorAll('.kz-aylar tbody tr'), h = r[r.length - 1].cells; return [r.length, h[h.length - 1].textContent, document.getElementById('kzTabloKat').open]; });
-  tut('tablo: bütün aylar, son toplam, açık kalır', tb, [V.G.length + 13, tl(V.sonuc), true]);
-  await p.evaluate(() => { document.getElementById('kzTabloKat').open = false; }); await p.selectOption('#kzDonem', 'tam'); await bekle(120);
+  await p.keyboard.press('Home'); await p.keyboard.press('Enter'); await bekle(150); tut('klavye: Enter ayın hesabını açar', await pencere(), 'Kasım 2025 · net kâr'); await kapat(); await p.evaluate(() => document.activeElement.blur());
+  // tablo açık gelir: aylar, bu ay güncel, tahmin; satır yana doğru toplanınca net kâr, "Toplam" yürüyen toplam; kapatılınca yeniden çizimde kapalı kalır
+  const tb = await p.evaluate(() => ({ acik: document.getElementById('kzTabloKat').open, bas: Array.from(document.querySelectorAll('.kz-aylar thead th')).map(h => h.textContent), sat: Array.from(document.querySelectorAll('.kz-aylar tbody tr')).map(r => [r.className, Array.from(r.cells).map(c => c.textContent.trim())]) }));
+  const ni = tb.bas.indexOf('Net kâr'), rs = tb.sat.filter(r => r[1].length > 1).map(r => ({ cls: r[0], ad: r[1][0], v: r[1].slice(1).map(say) }));
+  tut('tablo: açık gelir, başlıklar, satır sayısı, sıra', [tb.acik, tb.bas[0], tb.bas.slice(-2), rs.length, tb.sat[V.G.length][1][0], tb.sat[V.G.length + 1][1]], [true, 'Ay', ['Net kâr', 'Toplam'], V.G.length + 14, 'Aralık 2026 güncel', ['Tahmin']]);
+  tut('tablo: her satır yana doğru toplanınca net kâr', rs.filter(r => Math.abs(r.v.slice(0, ni - 1).reduce((a, x) => a + x, 0) - r.v[ni - 1]) > 3).map(r => r.ad), []);
+  tut('tablo: toplamlar', [rs[V.G.length - 1], rs[V.G.length], rs[V.G.length + 1], rs[rs.length - 1]].map(r => r.v[ni]), [V.T, V.guncel, V.B.toplam, V.sonuc].map(Math.round));
+  await p.evaluate(() => { document.getElementById('kzTabloKat').open = false; }); await bekle(80); await p.selectOption('#kzDonem', donemler[3]); await bekle(120); tut('tablo: kapatılınca kapalı kalır', await p.$eval('#kzTabloKat', e => e.open), false);
+  await p.evaluate(() => { document.getElementById('kzTabloKat').open = true; }); await bekle(80); await p.selectOption('#kzDonem', 'bugun'); await bekle(120); tut('tablo: açılınca açık kalır', await p.$eval('#kzTabloKat', e => e.open), true);
 
   // ---------- Özet'te başka ay seçiliyken "Ay sonu tahmini" yine bu ayın hesabı ----------
   await E('(window.__d = _ozetDonem, _ozetDonem = "2026-10", 0)');
@@ -86,19 +120,13 @@ async function karDene(p){
   const th = await yazi('#formFields .oz-formul'); await kapat(); tut('Özet\'te başka ay seçiliyken de tahmin bu ayın', [secili !== V.bu, th.indexOf(tl(V.R.gider)) > -1], [true, true]);
   await E('(_ozetDonem = window.__d, 0)');
 
-  // ---------- Hüküm cümlesi ----------
-  const hukum = (n, T, S, B, i) => E('kzHukum({ n: ' + n + ', T: ' + T + ', S: ' + S + ', B: { net: ' + B + ' }, ileriNet: ' + i + ' })[0]');
-  tut('hüküm: her durum', [await hukum(3, 5, 1, 1, 1), await hukum(3, 5, -1, 1, 1), await hukum(3, -5, 1, 1, 1), await hukum(3, -5, -1, 1, 1), await hukum(3, -5, -1, 1, -1), await hukum(3, -5, -1, -1, 1), await hukum(0, 0, 0, 1, 1), await hukum(0, 0, 0, -1, 1)],
-    ['Evet, kazanıyoruz.', 'Toplamda kârdayız ama son aylar zararda.', 'Son aylarda kazanıyoruz; baştaki zararı henüz kapatmadık.', 'Şimdiye kadar zarardayız; bu ay kâra dönüyoruz.', 'Hayır, şu an zarardayız.', 'Hayır, şu an zarardayız.',
-      'Bu ay kârla kapanacak görünüyor.', 'Bu ay zararla kapanacak görünüyor.']);
-
   // ---------- Yetki ----------
   const rolle = async (r, is) => { await E('(window.__rol = aktifRol, aktifRol = function(){ return ' + JSON.stringify(r) + '; }, renderAllNow(), 0)'); await bekle(120); try { return await is(); } finally { await E('(aktifRol = window.__rol, renderAllNow(), 0)'); await bekle(120); } };
   const menude = () => p.evaluate(() => { const b = document.querySelector('.navbtn[data-tab="kardurumu"]'); return !b.classList.contains('yetkisiz'); });
   tut('Kalite (maliyet yetkisi yok): menüde yok, içi boş', await rolle('Kalite', async () => { await E('EK_RENDER.kardurumu(), 0'); return [await menude(), await p.evaluate(() => document.getElementById('karDurumuIcerik').textContent)]; }), [false, '']);
   await git('kardurumu');
   tut('Muhasebe: sayfanın tamamı', await rolle('Muhasebe', async () => { await git('kardurumu'); return [await menude(), await p.$$eval('#karDurumuIcerik .block', b => b.length), await E('kzVeri().taban')]; }), [true, 4, 'fatura']);
-  tut('Planlama: kasa bölümleri yok, gelir üretim karşılığı', await rolle('Planlama', async () => { await git('kardurumu'); return [await menude(), await p.$('#kzDurum') !== null, /Kasa ve bankadan/.test(await yazi('#karDurumuIcerik')), /Üretim karşılığı/.test(await yazi('#kzGelen')), await E('kzVeri().taban')]; }), [true, false, false, true, 'uretim']);
+  tut('Planlama: kasa bölümleri yok, gelir üretim karşılığı', await rolle('Planlama', async () => { await git('kardurumu'); return [await menude(), await p.$('#kzDurum') !== null, /Kasa ve banka/.test(await yazi('#karDurumuIcerik')), /Üretim karşılığı/.test(await yazi('#kzGelen')), await E('kzVeri().taban')]; }), [true, false, false, true, 'uretim']);
 
   // ---------- Hesap Defteri kullanılmaz (açıklamalarda yazan iki kural) ----------
   const ikili = () => E('[kzVeri().T, kzDurum().net, virgoToplam().kalanO.tl]'), once = await ikili();
@@ -107,25 +135,24 @@ async function karDene(p){
   await E('(window.__d = [state.tanimKayitlari, state.giderler], 0)');
   try {
     await E('(state.tanimKayitlari = window.__d[0].concat([' + defter('vgK1', { hareket: 'Virgo\'dan alınan (nakit / havale)' }) + ', ' + defter('vgK2', { odeyen: 'Ortak', kaynak: 'Kendi cebimizden' }) + ']), renderAllNow(), 0)'); await bekle(120);
-    const d = await ikili(); yakin('yalnız Hesap Defteri\'ne yazılan harcama kârı değiştirmez', d[0], once[0]); yakin('Virgo hesabındaki borç "Ne durumdayız?"a girmez', d[1], once[1]); yakin('oysa defterde borç artmıştır', d[2] - once[2], 50000, 1);
+    const d = await ikili(); yakin('yalnız Hesap Defteri\'ne yazılan harcama kârı değiştirmez', d[0], once[0]); yakin('Virgo hesabındaki borç "Kasa, alacak, borç"a girmez', d[1], once[1]); yakin('oysa defterde borç artmıştır', d[2] - once[2], 50000, 1);
     await E('(state.tanimKayitlari = window.__d[0], state.giderler = window.__d[1].concat([Object.assign({}, window.__d[1][0], { id: "gK1", tarih: "2026-11-10", tur: "Diğer", aciklama: "Ortağın ödediği", cariId: "", paraBirimi: "TRY", dovizKuru: 1, belgeTutar: 50000, belgeKdv: 0, tutar: 50000 / 54.9, kur: 54.9, kdvTutar: 0, odemeDurumu: "Ödendi", odeyenOrtak: "Ortak", hesapId: "", donemAy: 1 })]), renderAllNow(), 0)'); await bekle(120);
     const g = await ikili(); yakin('Giderler\'e girilen ortak harcaması kârdan düşer (vergi payı geri)', once[0] - g[0], 50000 * (1 - await E('kzVeri().oran') / 100), 1); yakin('ama kasadan ve borçtan düşmez', g[1], once[1]);
   } finally { await E('(state.tanimKayitlari = window.__d[0], state.giderler = window.__d[1], renderAllNow(), 0)'); await bekle(120); }
 
-  // ---------- Geçmişi kısa, zararda, boş ----------
+  // ---------- Geçmişi kısa, ekside, boş ----------
   const AD = ['uretim', 'sevkiyatlar', 'faturalar', 'tahsilatlar', 'siparisler', 'alisFaturalari', 'odemeler', 'giderler', 'duruslar', 'stokHareketleri', 'tanimKayitlari', 'personel'];
   await E('(window.__s = {}, ' + JSON.stringify(AD) + '.forEach(function(k){ window.__s[k] = state[k]; }), 0)');
   const kes = async gun => { await E('(' + JSON.stringify(AD) + '.forEach(function(k){ state[k] = (window.__s[k] || []).filter(function(x){ return k === "personel" ? ' + JSON.stringify(gun) + ' < "2027" : k === "tanimKayitlari" ? x.tur === "hesap" : String(x.tarih || x.ay || "") >= ' + JSON.stringify(gun) + '; }); }), KZ.donem = "", renderAllNow(), 0)'); await git('kardurumu'); };
   try {
     await kes('2026-11-01');
-    let k = await E('(function(){ var V = kzVeri(); return { n: V.n, T: V.T, kap: V.kapanis, yol: V.gidis.yol, son: V.L[V.L.length - 1].ay }; })()');
-    tut('tek tamamlanan ay: başlık ve kartlar', [k.n, k.son, await p.$$eval('#kzKarar .kz-kartlar .card', c => c.length)], [1, '2027-12', 4]);
-    // yarım gider: baştaki zararın kapandığı ay cümlede
+    const kv = () => E('(function(){ var V = kzVeri(); return { n: V.n, T: V.T, guncel: V.guncel, son: V.L[V.L.length - 1].ay }; })()'); let k = await kv();
+    tut('tek tamamlanan ay: beş kart', [k.n, k.son, (await kartlar()).map(x => x.ad)], [1, '2027-12', ['Güncel', 'Kasım sonu', 'Aralık sonu', 'Aralık 2027 sonu', 'Aralık 2027 sonu']]);
     await E('(state.giderler = state.giderler.concat([Object.assign({}, state.giderler[0], { id: "gZ", tarih: "2026-11-10", tur: "Diğer", aciklama: "Kuruluş gideri", paraBirimi: "TRY", dovizKuru: 1, belgeTutar: 700000, belgeKdv: 0, tutar: 700000 / 54.9, kur: 54.9, kdvTutar: 0, donemAy: 1 })]), renderAllNow(), 0)'); await bekle(150);
-    k = await E('(function(){ var V = kzVeri(), t = [V.B].concat(V.L); return { T: V.T, kap: V.kapanis, dogru: t.every(function(x){ return !V.kapanis || x.ay < V.kapanis || x.toplam >= 0; }) && (!V.kapanis || t.some(function(x){ return x.ay < V.kapanis && x.toplam < 0; }) || V.kapanis === V.bu) }; })()');
-    tut('zararla başlayan iş: kartta zarar, kapanış ayı doğru', [k.T < 0, k.dogru, /zarar/.test(await yazi('#kzKarar .kz-kartlar .card')), (await yazi('#kzSon')).indexOf(k.kap ? 'Baştaki zarar' : 'kapanmıyor') > 0], [true, true, true, true]);
-    await kes('2026-12-01');
-    tut('tamamlanan ay yokken: üç kart, dönem bu ay', [await E('kzVeri().n'), await p.$$eval('#kzKarar .kz-kartlar .card', c => c.length), await p.$eval('#kzDonem', e => e.value), /^Bu ay (kârla|zararla)/.test(await yazi('#kzKarar .kz-hukum'))], [0, 3, V.bu, true]);
+    k = await kv(); let c = await kartlar(); tut('ekside başlayan iş: aynı kartlar, eksi işaretli rakam, hüküm yok', [k.T < 0, c[0].net === Math.round(k.guncel), c[1].net === Math.round(k.T), / bad( |$)/.test(c[1].cls), await cumle()], [true, true, true, true, []]);
+    await kes('2026-12-01'); c = await kartlar();
+    tut('tamamlanan ay yokken: geçen ay kartı yok, tek dönem Güncel', [await E('kzVeri().n'), c.map(x => x.ad), await p.$$eval('#kzDonem option', o => o.map(e => e.value))], [0, ['Güncel', 'Aralık sonu', 'Aralık 2027 sonu', 'Aralık 2027 sonu'], ['bugun']]);
+    yakin('tamamlanan ay yokken: Güncel bu ayın rakamı', c[0].net, await E('kzVeri().simdi.net'), 1);
     await E('(window.__c = state.config, state.config = Object.assign({}, state.config, { kapasitePlan: null }), 0)'); await kes('2027-06-01'); // kira ve ürünler Aylık Kapasite'den de gelmesin
     tut('hiç kayıt yokken: tek cümle, hata yok', [/Henüz fatura ve gider kaydı yok/.test(await yazi('#karDurumuIcerik')), await p.$('#kzGrafik') !== null], [true, false]);
   } finally { await E('(' + JSON.stringify(AD) + '.forEach(function(k){ state[k] = window.__s[k]; }), state.config = window.__c || state.config, KZ.donem = "", renderAllNow(), 0)'); await git('kardurumu'); }
@@ -137,6 +164,8 @@ async function karDene(p){
     await p.setViewportSize({ width: 390, height: 844 }); await bekle(400);
     const t = await p.evaluate(() => { const s = document.querySelector('#kzGrafik svg'), r = s.getBoundingClientRect(); return [document.documentElement.scrollWidth <= innerWidth, r.right <= innerWidth, Number(s.getAttribute('width')) < 390]; });
     tut('telefonda sayfa ve grafik ekrana sığar', t, [true, true, true]);
+    tut('telefonda Güncel kartı en üstte ve boydan boya, ötekiler ikişer', await p.$$eval('#kzKarar .kz-kartlar .card', c => { const r = c.map(e => e.getBoundingClientRect()); return [r[0].width > r[1].width * 1.9, r[1].top > r[0].bottom, r[1].top === r[2].top, r[3].top === r[4].top]; }), [true, true, true, true]);
+    tut('telefonda kart yazıları taşmaz', await p.$$eval('#kzKarar .kz-kartlar .oz-kirilim', l => l.filter(e => e.scrollWidth > e.clientWidth + 1).length), 0);
     tut('telefon menüsünde en üstte', await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = window.__ozerp.hesapla('telMenuHtml()'); return d.querySelector('[data-tpgit]').dataset.tpgit; }), 'kardurumu');
   } finally { await p.setViewportSize(boy); await bekle(400); }
   tut('geniş ekrana dönünce grafik yeniden çizilir', await p.evaluate(() => Number(document.querySelector('#kzGrafik svg').getAttribute('width')) > 900), true);
