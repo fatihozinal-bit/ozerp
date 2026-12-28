@@ -208,7 +208,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   `test/kardurumu.js` denetliyor.
 - Üst menü çubuğu yeni düğmeyle ikinci satıra düşmesin diye 1361–1620 px'te alan simgeleri ve bağlantı yazısı, 1310 px'in altında alan okları gizlenir.
 
-### r486: yazı yerine rakam, "Güncel" — 28.12.2026'da yayınlandı
+### r486: yazı yerine rakam, "Güncel" — 28.12.2026'da yayınlandı, giriş doğrulandı
 
 - Kullanıcının isteği: "daha rakamsal olsun, yazı az olsun, yok zarardayız yok şu, böyle detaylara gerek yok, nesnel ol; bir de Kasım sonu yazmışsın, şu an
   son hali olmamış, onu da isterim, Güncel diye gelsin mutlaka". İlk sürümdeki hüküm ("Şimdiye kadar zarardayız…") ve anlatım cümleleri kaldırıldı.
