@@ -23,6 +23,7 @@ const { kopyaDene } = require('./kopya');
 const { programDene } = require('./program');
 const { tasarimDene } = require('./tasarim');
 const { geceDene } = require('./gece');
+const { grafikDene } = require('./grafik');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
 const SAAT = '2026-12-08T10:00:00+03:00';
@@ -365,6 +366,12 @@ async function sagTikTara(p, sekmeler){
     const gc = await geceDene(p, sekmeler), l16 = gc.l.concat(hatalar.splice(0));
     console.log((l16.length ? '✗' : '✓') + ' gece modu: ' + gc.n + ' sayfa' + (l16.length ? ', ' + l16.length + ' hata:\n  ' + l16.join('\n  ') : ' okunur; önizleme ve yazıcı çıktısı beyaz kalır'));
     if (l16.length) sonuc = 1;
+    // 17) r484: Üretim Kayıtları ve Duruş Kayıtları'ndaki grafik
+    const gr = await grafikDene(p), l17 = gr.l.concat(hatalar.splice(0));
+    const kayit17 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit17.length) l17.push('ekrandaki hata kaydı: ' + kayit17.join(' | '));
+    console.log((l17.length ? '✗' : '✓') + ' üretim ve duruş grafikleri: ' + gr.n + ' denetim' + (l17.length ? ', ' + l17.length + ' hata:\n  ' + l17.join('\n  ') : '; toplamlar Özet ve listeyle aynı, tıklayınca liste süzülür'));
+    if (l17.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

@@ -62,6 +62,10 @@ Test şunlara bakar:
     açılışta gelmeli, yarım inen dosya saklanmamalı.
 16. **Gece modu okunuyor mu?** (`gece.js`, r483) Üst çubuktaki düğme koyu renklere geçirir. Menüdeki her sayfada yazının zeminiyle karşıtlığı
     ölçülür; 4,5'in altında kalan yazı hatadır (pasif düğme ve bilerek soluk yazılanlar hariç). Önizleme kâğıdı ve yazıcı çıktısı beyaz kalmalı.
+17. **Üretim ve duruş grafikleri doğru mu?** (`grafik.js`, r484) Üretim Kayıtları'nda her günün, haftanın ve ayın çubuğu Özet'teki üretimle (adet ve ₺) aynı olmalı;
+   ara operasyon ve birkaç günlük kayıtla da denenir. Süzülen listenin adedi ve firesi grafiğin toplamıyla tutmalı. Çubuğa tıklayınca liste o döneme
+   süzülmeli, yeniden tıklayınca önceki seçime dönmeli. Ürün rengi süzgeçle değişmemeli, tutar yetkisi olmayan ₺ görmemeli. Duruş Kayıtları'nda toplam
+   süre kayıtlarla aynı olmalı. Klavye ve telefonda iki dokunuş da denenir.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

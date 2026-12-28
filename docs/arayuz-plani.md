@@ -179,3 +179,14 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Yazdırma, önizleme kâğıdı ve PDF gece modunda da beyazdır.
 - Ölçüldü (r481 ile yan yana, 65 sayfa): gündüz görünümü telefonda birebir aynı, masaüstünde yalnız yeni düğme ile kalite grafiğinin üç çizgi / nokta
   renginde küçük ton farkı var. `test/gece.js` denetliyor.
+
+## 6. Sayfa içi grafikler — r484
+
+- Üretim Kayıtları'nda günlük / haftalık / aylık üretim (ürünler renk renk) ve altında ayrı ölçekte fire oranı; Duruş Kayıtları'nda ay ay duruş saati
+  (nedene ya da makineye göre) ve yanında döküm. Duruş Kayıtları'ndaki "Bu ay duruş analizi" bunun içindedir; bu ay kayıt yokken artık boş kalmaz.
+- Grafik altındaki listeyle birlikte çalışır: arama ve seçimler grafiğe uygulanır, çubuğa tıklayınca liste o döneme süzülür. Tarih seçimi grafiği
+  daraltmaz, seçilen dönem öne çıkar; aralık gün gün çizilemeyecek kadar uzunsa haftaya, sonra aya geçilir.
+- Üretim adedi Özet'teki kuralla sayılır (yalnız son operasyon, birkaç günlük kayıt günlere eşit). Fire oranı bütün operasyonlardan, "Üretim analizi"yle aynı.
+- Telefonda kapalı gelir, başlığına dokununca açılır. Tutar yetkisi olmayan ₺ görmez.
+- Kod `index.html`'de "r484" başlığı altında (`SG`, `sgCiz`, `kayitGrafikVeri`, `durusGrafikVeri`); başka bir listeye grafik eklemek için `SG`'ye satır ve bir veri
+  işlevi yeter. `test/grafik.js` denetliyor.
