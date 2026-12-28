@@ -180,7 +180,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Ölçüldü (r481 ile yan yana, 65 sayfa): gündüz görünümü telefonda birebir aynı, masaüstünde yalnız yeni düğme ile kalite grafiğinin üç çizgi / nokta
   renginde küçük ton farkı var. `test/gece.js` denetliyor.
 
-## 6. Sayfa içi grafikler — r484
+## 6. Sayfa içi grafikler — r484, 28.12.2026'da yayınlandı
 
 - Üretim Kayıtları'nda günlük / haftalık / aylık üretim (ürünler renk renk) ve altında ayrı ölçekte fire oranı; Duruş Kayıtları'nda ay ay duruş saati
   (nedene ya da makineye göre) ve yanında döküm. Duruş Kayıtları'ndaki "Bu ay duruş analizi" bunun içindedir; bu ay kayıt yokken artık boş kalmaz.
