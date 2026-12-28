@@ -20,6 +20,13 @@ module.exports = {
   'ozet.faturaGelir': `(function(){ var f = ozetFaturaGelir(); return { adet: f.kes.length, tl: f.tl, iadeTl: f.iadeTl, taslakTl: f.taslakTl, net: f.net }; })()`,
   'ozet.kasa': `(function(){ var k = ozetKasa(); return { simdi: k.simdi, nakit: k.nakit, kart: k.kart, hesaplar: k.l.map(function(x){ return [x.ad || (x.h && x.h.ad), x.tl != null ? x.tl : x.bakiye]; }) }; })()`,
   'kapasite.2026-12': `kpHesap('2026-12', kpPlan()).top`,
+  // r485: Kâr Durumu: hüküm, ay ay [ay, gelir, gider, amortisman, vergi, net, toplam], plan, zarar etmemek için gereken fatura; bugünkü durum satır satır;
+  // başından son tamamlanan ayın sonuna gider grupları ve kasadan geçen para
+  'karDurumu': `(function(){
+    var V = kzVeri(), D = kzDurum(), I = kzIs(V, 'tam'), K = kzKasa(V, 'tam'), f = function(x){ return [x.ay, x.gelir, x.gider, x.amort, x.vergi, x.net, x.toplam]; };
+    return { hukum: kzHukum(V), ay: V.n, karli: V.nArti, gecmis: V.G.map(f), bu: f(V.B), bugun: [V.simdi.gelir, V.simdi.gider], ileri: V.L.map(f), plan: V.P.map(f), gereken: V.bas,
+      durum: { l: D.l.map(function(x){ return [x.ad, x.tl]; }), net: D.net, kredi: D.kredi, sonra: D.sonra, stok: D.stok, sevk: D.sevk }, gider: I.g,
+      kasa: { bas: K.bas, son: K.son, once: K.v0, sonra: K.v1, kur: K.kur, l: K.l.map(function(x){ return [x.ad, x.tl]; }) } }; })()`,
   // r481: kaç günlük iş var. Gövde A'ya geçici olarak çubuk ölçüsü ve hammadde girişleri verilir: 1000 kg geldi, sonra 90 boy sayıldı, ertesi gün 3 m'lik 20 çubuk geldi
   'kapasite.kacGunlukIs': `(function(){ var st = state.stok, sp = state.siparisler;
     try { state.stok = st.map(function(s){ return s.id === 's1' ? Object.assign({}, s, { hamProfil: 'yuvarlak', hamA: 28.4, hamB: 0, hamMalzeme: '316Ti paslanmaz', yogunluk: 0, cubukBoy: 1000, parcaBoy: 37, alinPayi: 0, kesmePayi: 3, ucFire: 0 }) : s; });

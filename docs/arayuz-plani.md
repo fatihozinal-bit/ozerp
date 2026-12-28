@@ -190,3 +190,20 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Telefonda kapalı gelir, başlığına dokununca açılır. Tutar yetkisi olmayan ₺ görmez.
 - Kod `index.html`'de "r484" başlığı altında (`SG`, `sgCiz`, `kayitGrafikVeri`, `durusGrafikVeri`); başka bir listeye grafik eklemek için `SG`'ye satır ve bir veri
   işlevi yeter. `test/grafik.js` denetliyor.
+
+## 7. Kâr Durumu sayfası — r485
+
+- Kullanıcının sorusu: "bu işten kazanıyor muyuz, ne durumdayız, ne geldi, ne gitti, işin sonunda kârımız nedir, projeksiyon nedir". Menüde Özet ve
+  Takvim'in yanında (telefonda menünün en üstünde) kendi sayfası var; Özet'e yeni bir şey eklenmedi. Dört bölüm, dört soru:
+  "Kazanıyor muyuz?", "Ne durumdayız?", "Ne geldi, ne gitti?", "İşin sonunda kârımız ne olur?".
+- Yeni bir hesap yoktur. Gelir, gider ve vergi Özet'in kayıtları; içinde bulunulan ay "Ay sonu tahmini"; sabit gider ve değişken gider oranı Başabaş;
+  plan Aylık Kapasite; kasa ve borçlar Kasa & Banka. Bu hesaplardan biri değişirse sayfa da değişir. Net kâr = kesilen fatura − iade − gider −
+  amortisman − kurumlar vergisi, KDV hariç. Son 90 günde fatura yoksa ya da faturalar kullanıcıya kapalıysa gelir, üretimin satış karşılığıdır.
+- "Bu gidişle": gelecek 12 ayın geliri son iş günlerinin saatlik üretimi × ayın çalışma saati (kayıt azsa son 3 ayın ortalaması); gideri bugünkü maaş ve
+  kira + diğer sabit giderlerin ortalaması + o ayın kredi faizi + değişken gider oranı × gelir. Zam, kur ve yeni iş hesaba katılmaz.
+- Ay sürerken "bugünkü fark" ile ay sonu tahmini ayrı yazılır: maaş, kira ve faiz ayın tamamı sayıldığı için ay ortasında fark hep eksi görünür.
+- "Ne durumdayız?"daki toplam yalnız para, alacak ve borçtur; makine, stok, faturası kesilmemiş sevk ve ortakların parası girmez.
+- Özet ve maliyet yetkisi olan görür; kasa ve borç bölümleri ayrıca Kasa & Banka yetkisi ister. Rol sayfalarında ayrı seçilmez.
+- Kod `index.html`'de "r485" başlığı altında (`kzVeri` hesap, `kzHtml` görünüm, `kzSvg` grafik, `KZ_SAYFA` rakamların hesap sayfaları).
+  `test/kardurumu.js` denetliyor.
+- Üst menü çubuğu yeni düğmeyle ikinci satıra düşmesin diye 1361–1560 px'te alan simgeleri ve bağlantı yazısı, 1230 px'in altında alan okları gizlenir.

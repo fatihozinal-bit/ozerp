@@ -66,6 +66,10 @@ Test şunlara bakar:
    ara operasyon ve birkaç günlük kayıtla da denenir. Süzülen listenin adedi ve firesi grafiğin toplamıyla tutmalı. Çubuğa tıklayınca liste o döneme
    süzülmeli, yeniden tıklayınca önceki seçime dönmeli. Ürün rengi süzgeçle değişmemeli, tutar yetkisi olmayan ₺ görmemeli. Duruş Kayıtları'nda toplam
    süre kayıtlarla aynı olmalı. Klavye ve telefonda iki dokunuş da denenir.
+18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485) Tamamlanan her ay Özet'in kazanç ve vergi hesabıyla, içinde bulunulan ay "Ay sonu tahmini"yle, plan
+   Aylık Kapasite'yle aynı olmalı. Kartlar ve tablolar ekranda göründüğü gibi toplanınca son satırı vermeli, her satırın rakamı kendi hesap sayfasında
+   geçmeli. Grafik fareyle, klavyeyle ve dokunarak denenir. Maliyet yetkisi olmayan sayfayı görmemeli, Kasa & Banka'yı görmeyen kasa bölümlerini
+   görmemeli. Geçmişi bir ay olan, zararla başlayan, yalnız bu ayı olan ve hiç kaydı olmayan işletmeyle de denenir.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve
