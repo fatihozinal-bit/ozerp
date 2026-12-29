@@ -218,19 +218,20 @@ async function karDene(p){
   // ---------- r491: "Kasa, alacak, borç"ta KDV iki yönüyle ----------
   // Devreden KDV artı, bu ayın ödenecek KDV'si ve KDV-2'si eksi. Belge geçici eklenir: hangi ayda ve hangi KDV durumunda olursa olsun toplam yalnız KDV hariç
   // tutar kadar değişmeli; yeni satırın rakamı kendi hesap sayfasında geçmeli; ay dönünce toplam aynı kalmalı (bu ayın KDV'si "Vergi ve SGK borcu"na geçer)
-  await E('(window.__k = [state.alisFaturalari, state.faturalar, state.tanimKayitlari], 0)');
-  const durumu = () => E('(function(){ var D = kzDurum(), K = muhKdvDonem(thisMonthKey()), g = function(ad){ var x = D.l.find(function(x){ return x.ad === ad; }); return x ? x.tl : 0; }; return { net: D.net, dev: g("Devreden KDV"), ode: g("Bu ayın KDV\'si"), ode2: g("Bu ayın KDV-2\'si"), vergi: g("Vergi ve SGK borcu"), kdv: [K.sonrakiDevreden, K.odenecek] }; })()');
-  const kdvAlis = (tarih, n, ek) => { const x = Object.assign({ tev: 0, tip: 'Gider faturası', tur: 'Takım / sarf' }, ek), kur = 50, k = n * 0.2, t = k * x.tev, B = { araToplam: n, kdvOrani: 20, kdvTutar: k, tevkifatTutar: t, genelToplam: n + k - t };
+  await E('(window.__k = [state.alisFaturalari, state.faturalar, state.tanimKayitlari, state.satisIadeleri], 0)');
+  const durumu = () => E('(function(){ var D = kzDurum(), K = muhKdvDonem(thisMonthKey()), g = function(ad){ var x = D.l.find(function(x){ return x.ad === ad; }); return x ? x.tl : 0; }; return { net: D.net, dev: g("Devreden KDV"), ode: g("Bu ayın KDV\'si"), ode2: g("Bu ayın KDV-2\'si"), vergi: g("Vergi ve SGK borcu"), borc: g("Tedarikçi ve gider borcu"), avans: g("Tedarikçi avansı"), cari: toplamla(state.musteriler, function(c){ return cariAcikPB(c.id, "Alış", "TRY").tutar; }), kdv: [K.sonrakiDevreden, K.odenecek] }; })()');
+  const kdvAlis = (tarih, n, ek) => { const x = Object.assign({ tev: 0, tip: 'Gider faturası', tur: 'Takım / sarf' }, ek), kur = 50, k = n * 0.2, t = k * x.tev, // alış iadesi: n eksi
+      B = { araToplam: n, kdvOrani: 20, kdvTutar: k, tevkifatTutar: t, genelToplam: n + k - t };
     return '(state.alisFaturalari = window.__k[0].concat([' + JSON.stringify({ id: 'kv1', faturaNo: 'KV-1', tedarikciId: 't1', tarih, vadeTarihi: tarih, faturaTipi: x.tip, giderTuru: x.tur, paraBirimi: 'TRY', dovizKuru: 1, kur, durum: '', kdvOrani: 20, tevkifatOrani: x.tev ? '5/10' : '',
       araToplam: n / kur, kdvTutar: k / kur, tevkifatTutar: t / kur, genelToplam: B.genelToplam / kur, belgeTutar: B }) + ']), renderAllNow(), 0)'; };
   const kdvSatis = (tarih, n) => '(state.faturalar = window.__k[1].concat([(function(){ var f = window.__k[1].filter(function(f){ return f.durum === "Kesildi"; })[0], B = { araToplam: ' + n + ', kdvOrani: 20, kdvTutar: ' + n * 0.2 + ', tevkifatTutar: 0, genelToplam: ' + n * 1.2 + ' }; ' +
     'return Object.assign({}, f, { id: "kv2", faturaNo: "KV-2", tarih: "' + tarih + '", kur: 50, araToplam: B.araToplam / 50, kdvTutar: B.kdvTutar / 50, genelToplam: B.genelToplam / 50, belgeTutar: B, kalemler: [] }); })()]), renderAllNow(), 0)';
-  const kdvGeri = () => E('(state.alisFaturalari = window.__k[0], state.faturalar = window.__k[1], state.tanimKayitlari = window.__k[2], renderAllNow(), 0)');
+  const kdvGeri = () => E('(state.alisFaturalari = window.__k[0], state.faturalar = window.__k[1], state.tanimKayitlari = window.__k[2], state.satisIadeleri = window.__k[3], renderAllNow(), 0)');
   try {
     const o = await durumu(); yakin('devreden KDV = KDV Beyanı', o.dev, o.kdv[0]); tut('örnekte devreden var, bu ayın ödenecek KDV\'si yok', [o.dev > 0, o.ode, o.ode2], [true, 0, 0]);
     const belge = async (ad, js, fark, bak) => { await kdvGeri(); await E(js); await bekle(120); const y = await durumu(); yakin('KDV, ' + ad + ': toplam yalnız KDV hariç tutar kadar değişir', y.net - o.net, fark, 0.05); bak(y);
       yakin('KDV, ' + ad + ': ekranda satırlar toplanınca', topla((await satirlar('#kzDurum .kz-tablo')).filter((x, i, l) => i < l.findIndex(z => /^=/.test(z[0])))), y.net, 8); return y; };
-    const sayfada = async (k, v) => { const f = await E('(kaynakSayfa(' + JSON.stringify(k) + ').h.match(/class="oz-formul">([\\s\\S]*?)<\\/div>/) || ["", ""])[1].replace(/<[^>]+>/g, " ")'); return (f.match(/₺\d[\d.]*(,\d+)?/g) || []).some(x => Math.abs(Number(x.slice(1).replace(/\./g, '').replace(',', '.')) - v) <= 1); };
+    const sayfada = async (k, v) => { const f = await E('((kaynakSayfa(' + JSON.stringify(k) + ') || { h: "" }).h.match(/class="oz-formul">([\\s\\S]*?)<\\/div>/) || ["", ""])[1].replace(/<[^>]+>/g, " ")'); return (f.match(/₺\d[\d.]*(,\d+)?/g) || []).some(x => Math.abs(Number(x.slice(1).replace(/\./g, '').replace(',', '.')) - v) <= 1); };
     await git('kardurumu');
     await belge('bu ay alış', kdvAlis('2026-12-03', 100000), -100000, y => yakin('bu ay alış: devreden KDV\'si kadar büyür', y.dev - o.dev, 20000));
     await belge('geçen ay alış', kdvAlis('2026-11-12', 100000), -100000, y => yakin('geçen ay alış: vergi borcu KDV\'si kadar azalır', y.vergi - o.vergi, 20000));
@@ -243,6 +244,16 @@ async function karDene(p){
     // KDV'si ay bitmeden ödenirse borç kalmaz (geçen ayın KDV'si de ödenmişken; yoksa ödeme geçen aya sayılır)
     await E('(state.tanimKayitlari = window.__k[2].concat([["2026-11", ' + -o.vergi + '], ["2026-12", ' + -st.ode + ']].map(function(x, i){ return { id: "kvo" + i, tur: "vergiOdeme", kalem: "KDV", donem: x[0], tarih: "2026-12-07", tutar: x[1], hesapId: "hbanka" }; })), renderAllNow(), 0)'); await bekle(120);
     const od = await durumu(); tut('ay bitmeden ödenen KDV borç yazılmaz', [od.ode, od.vergi], [0, 0]); yakin('ödeme toplamı değiştirmez', od.net, st.net, 0.05);
+    // r492: iade. Tedarikçiye iade edilen mal borcu Cari Hesap'taki kadar azaltır; borçtan büyükse avans olur; iadeden önceki günün borcu değişmez
+    const IA = { tip: 'Alış iadesi (tedarikçiye)' }, kasaF = g => E('ozetKasaFaturalar(' + JSON.stringify(g) + ').replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ")'), borcu = g => E('nakitDonusum(' + JSON.stringify(g) + ').borc');
+    await kdvGeri(); const b0 = [await borcu('2026-12-02'), await borcu('2026-12-08')]; tut('iade yokken iade satırı yazılmaz', [/iade/i.test(await kasaF('2026-12-08')), /iade ₺/.test(await E('kaynakSayfa("k:kbf:odemebek").h'))], [false, false]);
+    for (const [ad, t] of [['bu ay', '2026-12-03'], ['geçen ay', '2026-11-12']]) await belge(ad + ' alış iadesi', kdvAlis(t, -100000, IA), 100000, y => tut(ad + ' alış iadesi: borç KDV dahil tutar kadar azalır, Cari Hesap\'la aynı', [r2(y.borc - o.borc), r2(o.cari - y.cari)], [120000, 120000]));
+    await kdvGeri(); await E(kdvAlis('2026-12-03', -100000, IA)); await bekle(80); const ib = await borcu('2026-12-08'), kf = await kasaF('2026-12-08');
+    tut('iadeden önceki günün borcu değişmez', [r2(await borcu('2026-12-02') - b0[0]), r2(ib - b0[1]), /Alış iadeleri/.test(await kasaF('2026-12-02'))], [0, -120000, false]);
+    tut('iade ve kalan borç hesap sayfalarında', [await sayfada('k:kbf:odemebek', ib), await sayfada('k:kbf:odemebek', 120000), await sayfada('k:kbf:ai', 120000)], [true, true, true]);
+    tut('Kasa & banka ayrıntısında da iade düşülür', [/− Alış iadeleri 1 −₺120\.000/.test(kf), kf.indexOf('(alış faturası − iade + ödenmemiş gider − ödeme) ' + tl(ib)) > 0], [true, true]);
+    await belge('borçtan büyük alış iadesi', kdvAlis('2026-12-03', -1000000, IA), 1000000, y => tut('borçtan büyük iade tedarikçi avansı olur', [y.borc, r2(y.avans)], [0, r2(1200000 + o.borc)]));
+    await belge('satış iadesi', '(state.satisIadeleri = (window.__k[3] || []).concat([{ id: "kv3", no: "KV-3", cariId: "c1", tarih: "2026-12-04", kur: 50, kdvOrani: 20, araToplam: 400, kdvTutar: 80, genelToplam: 480, kalemler: [] }]), renderAllNow(), 0)', -20000, y => yakin('satış iadesinin KDV\'si devredene eklenir', y.dev - o.dev, 4000));
     // ay dönümü: aynı kayıtlar, saat 1 Ocak
     await belge('bu ay tevkifatlı alış', kdvAlis('2026-12-03', 100000, { tev: 0.5 }), -100000, y => tut('KDV\'nin tamamı devredene, tevkif edilen kısmı KDV-2\'ye', [r2(y.dev - o.dev), r2(y.ode2)], [20000, -10000]));
     tut('KDV-2, hesap sayfasında', await sayfada('k:vergikalem:KDV-2 (tevkifat)|2026-12', 10000), true);

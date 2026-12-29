@@ -66,13 +66,14 @@ Test şunlara bakar:
    ara operasyon ve birkaç günlük kayıtla da denenir. Süzülen listenin adedi ve firesi grafiğin toplamıyla tutmalı. Çubuğa tıklayınca liste o döneme
    süzülmeli, yeniden tıklayınca önceki seçime dönmeli. Ürün rengi süzgeçle değişmemeli, tutar yetkisi olmayan ₺ görmemeli. Duruş Kayıtları'nda toplam
    süre kayıtlarla aynı olmalı. Klavye ve telefonda iki dokunuş da denenir.
-18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485–r491) Tamamlanan her ay ve bu ayın bugüne kadarı Özet'in kazanç ve vergi hesabıyla aynı olmalı ("Güncel" =
+18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485–r492) Tamamlanan her ay ve bu ayın bugüne kadarı Özet'in kazanç ve vergi hesabıyla aynı olmalı ("Güncel" =
    Özet › Genel toplam). Kartlar, listeler ve ay ay tablo ekranda göründüğü gibi toplanınca son rakamı vermeli, her rakam kendi hesap sayfasında geçmeli.
    Yalnız gerçekleşen rakamlar vardır: "tahmin", "plana göre" gibi sözler ne sayfada ne hesap pencerelerinde geçmeli; (i) balonları dışında cümle ve hüküm
    ("zarardayız" gibi) olmamalı. Bugün kesilen fatura Güncel'e ve bu aya hemen girmeli, geçen ayı değiştirmemeli. Amortisman varken (makine kartından ve
    Sabit Kıymet kartından denenir) elde kalan = net kâr + amortisman olmalı. Karışık alış faturasında (r490) her kalem kendi türüyle bir kez sayılmalı:
    gider + yatırım = faturanın tamamı, muhasebeyle fark oluşmamalı. "Kasa, alacak, borç"ta (r491) KDV'li her belge toplamı yalnız KDV hariç tutarı kadar
-    değiştirmeli (alış, makine, satış, tevkifatlı alış; bu ay ve geçen ay), ay dönünce toplam aynı kalmalı. Telefonda net kâr, elde kalan ve toplam yana kaydırmadan görünmeli; GitHub'daki
+    değiştirmeli (alış, makine, satış, tevkifatlı alış, alış ve satış iadesi; bu ay ve geçen ay), ay dönünce toplam aynı kalmalı. Alış iadesi (r492) borcu
+    Cari Hesap'taki kadar azaltmalı. Telefonda net kâr, elde kalan ve toplam yana kaydırmadan görünmeli; GitHub'daki
    yazı tipi daha geniştir, orada takılırsa tablo gerçekten dardır. Grafik fareyle, klavyeyle ve dokunarak denenir. Maliyet yetkisi olmayan sayfayı
    görmemeli, Kasa & Banka'yı görmeyen kasa bölümlerini görmemeli. Geçmişi bir ay olan, ekside başlayan, yalnız bu ayı olan ve hiç kaydı olmayan
    işletmeyle de denenir. Yalnız Hesap Defteri'ne yazılan harcama ve oradaki Virgo borcu rakamları değiştirmemeli; Giderler'e girilen ortak harcaması

@@ -277,24 +277,14 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Net kâr, elde kalan ve Özet değişmedi. Devreden KDV para olarak gelmez, sonraki satışların KDV'sinden düşülür; (i) balonu ve hesap penceresi bunu yazar.
 - **Kontrolde bulunanlar** (değiştirilmedi, kullanıcının kararına bırakıldı):
   - Alış iadesi (eksi tutarlı alış faturası) "Tedarikçi ve gider borcu"nu azaltmaz: `nakitDonusum` ve `k:kbf:odemebek` yalnız artı faturaları toplar, Cari Hesap
-    (`cariDagitim`) ise iadeyi borçtan düşer. İadenin KDV'si zincire girdiği için toplam iadeyle artacağına KDV'si kadar azalır.
+    (`cariDagitim`) ise iadeyi borçtan düşer. İadenin KDV'si zincire girdiği için toplam iadeyle artacağına KDV'si kadar azalır. r492'de düzeltildi.
   - Zincir ilk kayıtlı aydan sıfırla başlar: programdan önceki aylardan devreden KDV'yi girecek yer yoktur.
 
-### r492: Ana Sayfa, kutularını herkesin kendisi dizdiği açılış sayfası — hazır, yayın için kullanıcının onayı bekleniyor
+### r492: alış iadesi tedarikçi borcunu azaltır — 29.12.2026'da yayınlandı
 
-- Kullanıcının isteği: "ekran açılır açılmaz dan diye her şey görünüyor, bir açılış ekranı olsun, Özet'e basınca Özet çıksın", sonra "özelleştirilebilir bir anasayfa
-  olsa, CIM Database PLM'deki gibi". Çalışan denemeyi görüp "OZerp'e ekle" dedi. Özet sayfası ve hiçbir hesap değişmedi.
-- Kod: `m28_ana.js`. Kutular `ANA_K` (27 kutu), listeler `ANA_LISTE`, hazır düzenler `ANA_HAZIR` (Yönetici, Muhasebe, Atölye, Sade). Yeni kutu eklemek için `ANA_K`'ya
-  bir satır yazmak yeter; rakam Özet'in ya da kendi sayfasının işlevinden okunur, burada yeni hesap yapılmaz.
-- **Düzen** kullanıcının kendi `kullanicilar` kaydında durur: `anaDuzen: 'ozet:s kar:s hafta:w'` (s küçük, w geniş, b büyük; boş metin "hepsini kaldırdım" demektir, alan
-  yoksa rolün hazır düzeni gelir), not kutusu `anaNot`. İkisi de işlem geçmişine yazılmaz. Not, kullanıcı kaydında durduğu için gizli sayılmaz. Sunucuda bugün bu
-  alanlara engel yok; geri alınan `supabase/yetki.sql` yeniden yayınlanırsa da kişi kendi kaydında yalnız `rol`, `eposta`, `aktif` alanlarını değiştiremez, düzen kaydedilir.
-- **Tutarlar** her açılışta ve her girişte `₺ ••••••` gizlidir, "Tutarları göster" yalnız o oturum için açar.
-- **Yetki:** Ana Sayfa'yı Özet yetkisi olan görür. Yetkisi olmayan (Operatör gibi) eskisi gibi kendi ilk sayfasıyla açar. Göremediği sayfanın kutusu ne sayfada ne kutu
-  listesinde çıkar; düzeninde saklı kalır, yetki gelince görünür.
-- **Adres:** adres boşsa ya da tam `#ozet` ise (eski yer imi) yeni açılışta Ana Sayfa gelir. Yenileyince bulunulan sayfa kalır. Özet'i doğrudan açan bağlantı `#/ozet`'tir;
-  "Yeni sekmede aç" ve "Sayfanın bağlantısını kopyala" bunu verir (`adresDis`, `yeniAcilis`).
-- **Makineler** kutusu köprü bağlı değilken son üretim kaydını gösterir, bağlanınca canlı durumu; köprü susarsa "Veri gelmiyor" yazar.
-- Üst menü: yeni düğmeye yer açmak için 1200 px'in altında Ana Sayfa yalnız simgesiyle durur, 980 px'in altında aralıklar daralır. Çubuk 924 px'e kadar tek satır
-  (önceden 910). Telefonun alt çubuğunda altı düğme var, ilki Ana Sayfa.
-- `test/anasayfa.js` denetler; `test/calistir.js` ve `test/kopya.js` artık açılışta Özet yerine Ana Sayfa'yı bekler.
+- Kullanıcı r491 kontrolünde çıkan hata için "Alış iadesini düzelt" dedi. Tedarikçiye iade, eksi tutarlı alış faturasıdır; Cari Hesap (`cariDagitim`) onu borçtan
+  düşüyordu, borcu toplayan üç yer ise yalnız artı tutarlı faturaları topluyordu: `nakitDonusum` (Kâr Durumu'ndaki "Tedarikçi ve gider borcu" ve borç günü),
+  `ozetKasaFaturalar` (Kasa & banka ayrıntısı) ve `KAYNAK.kbf` (hesap sayfası). Üçü de artık `alisIadeleri` ve `alisIadeTL` kullanır.
+- İade varsa Kasa & banka ayrıntısında ve hesap sayfasında "− Alış iadeleri" satırı çıkar, tıklayınca iadeler listelenir. İade borçtan büyükse satır "Tedarikçi avansı" olur.
+- Borç günü ve nakit dönüşüm süresi de iade kadar değişir; son 90 günün alışı (akış) satış tarafındaki gibi iade düşülmeden kalır. İadesi olmayan işletmede hiçbir
+  rakam değişmez. Net kâr değişmedi: iade gideri zaten azaltıyordu.
