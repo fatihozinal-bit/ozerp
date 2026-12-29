@@ -5,6 +5,7 @@
 // r487: amortisman varsa elde kalan = net kâr + amortisman (kartta, tabloda, grafikte ve hesap sayfasında). r489: kartta net kârın sağında, aynı büyüklükte.
 'use strict';
 
+const r2 = n => Math.round(n * 100) / 100;
 async function karDene(p){
   const l = [], bekle = ms => p.waitForTimeout(ms), E = x => p.evaluate(x => window.__ozerp.hesapla(x), x); let n = 0;
   const tut = (ad, bulunan, beklenen) => { n++; if (JSON.stringify(bulunan) !== JSON.stringify(beklenen)) l.push(ad + ': beklenen ' + JSON.stringify(beklenen) + ', bulunan ' + JSON.stringify(bulunan)); };
@@ -169,6 +170,50 @@ async function karDene(p){
   const secili = await E('ozetDonem()'); await E('ozetDetay("tahmin-gider"), 0'); await bekle(120);
   const th = await yazi('#formFields .oz-formul'), rg = await E('ozetDonemIcin(thisMonthKey(), ozetTahminVeri).R.giderTop'); await kapat(); tut('Özet\'te başka ay seçiliyken de tahmin bu ayın', [secili !== V.bu, th.indexOf(tl(rg)) > -1], [true, true]);
   await E('(_ozetDonem = window.__d, 0)');
+
+  // ---------- r490: karışık alış faturası: her kalem kendi türüyle, bir kez sayılır ----------
+  // Fatura geçici eklenir. Her kuruş ya gidere ya amortismana girer; muhasebe fişi kalem kalem olduğu için Özet kazancı → gelir tablosu farkı değişmemeli
+  await E('(window.__a = state.alisFaturalari, 0)');
+  const karisik = async (kalem, ek) => {
+    const ara = kalem.reduce((a, k) => a + k[1], 0), kdv = kalem.reduce((a, k) => a + k[1] * k[2] / 100, 0), kur = 50, x = Object.assign({ isaret: 1, pb: 'TRY', dk: 1 }, ek), r = n => Math.round(n * 100) / 100, c = n => x.isaret * n;
+    const ana = Object.entries(kalem.reduce((h, k) => { h[k[0]] = (h[k[0]] || 0) + k[1]; return h; }, {})).sort((a, b) => b[1] - a[1])[0][0]; // program da ana tür olarak tutarı en büyük olanı yazar
+    const f = { id: 'kx1', faturaNo: 'KX-1', tedarikciId: 't1', tarih: x.tarih || '2026-11-12', vadeTarihi: '2026-12-12', faturaTipi: x.tip || 'Gider faturası', giderTuru: x.ana || ana, paraBirimi: x.pb, dovizKuru: x.dk, kur, kalemli: true, durum: '',
+      kalemler: kalem.map(k => ({ ad: 'kx ' + k[0], giderTuru: k[0], miktar: 1, birimFiyat: k[1], tutar: k[1], kdvOrani: k[2] })) };
+    if (x.pb === 'EUR') Object.assign(f, { araToplam: c(ara), kdvTutar: c(kdv), genelToplam: c(ara + kdv) });
+    else Object.assign(f, { araToplam: c(r(ara * x.dk / kur)), kdvTutar: c(r(kdv * x.dk / kur)), genelToplam: c(r((ara + kdv) * x.dk / kur)), belgeTutar: { araToplam: c(ara), kdvTutar: c(kdv), genelToplam: c(ara + kdv) } });
+    const olc = () => E(`(function(){ var ay = ${JSON.stringify(f.tarih.slice(0, 7))}, g = ozetDonemIcin(ay, ozetGiderKayitlari), t = {}, G = gelirGider(ay);
+      g.forEach(function(v){ var k = ozetGiderTurAd(v) + (v.tahmini ? ' (tahmini)' : ''); t[k] = (t[k] || 0) + v.tl; });
+      var B = ozetDonemIcin(ay, function(){ var fk = ozetFaturaGelir(); return ozetKazancMuhasebeVeri(fk.net - ozetGiderTl()); });
+      return { t: t, top: g.reduce(function(a, v){ return a + v.tl; }, 0), kdv: g.reduce(function(a, v){ return a + (Number(v.kdv) || 0); }, 0), kz: (kzVeri().G.find(function(v){ return v.ay === ay; }) || kzVeri().simdi).gider,
+        sk: ozetAmortismanKiymetleri().filter(function(v){ return /^kx /.test(v.ad); }).map(function(v){ return [v.ad.slice(3), v.k.bedel]; }), diger: B.diger, stok: B.stok, fr: Object.assign({ yatirim: G.yatirim }, G.kalemler), n13: ozetNakit13().K.filter(function(v){ return v.tur === 'alisTahmini'; }).reduce(function(a, v){ return a + v.tl; }, 0),
+        satir: g.filter(function(v){ return v.git === 'alisfatura/kx1'; }).map(function(v){ return [v.gt, Math.round(v.tl * 100) / 100, v.aciklama]; }) }; })()`);
+    await E('(state.alisFaturalari = window.__a, renderAllNow(), 0)'); const o = await olc();
+    await E('(state.alisFaturalari = window.__a.concat([' + JSON.stringify(f) + ']), renderAllNow(), 0)'); const y = await olc();
+    const fark = (a, b) => { const h = {}; new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => { const v = r((b[k] || 0) - (a[k] || 0)); if (Math.abs(v) > 0.02) h[k] = v; }); return h; }, sirali = h => Object.keys(h).sort().map(k => [k, h[k]]);
+    return { gider: sirali(fark(o.t, y.t)), top: r(y.top - o.top), kz: r(y.kz - o.kz), kdv: r(y.kdv - o.kdv), sk: y.sk, diger: r(y.diger - o.diger), fr: sirali(fark(o.fr, y.fr)), n13: r(y.n13 - o.n13), satir: y.satir };
+  };
+  try {
+    const say2 = (ad, k, bek) => { tut('karışık fatura, ' + ad + ': gider kalem kalem', k.gider, bek.gider); yakin(ad + ': Kâr Durumu = Özet', k.kz, k.top, 0.02); tut(ad + ': amortismana giren', k.sk, bek.sk); yakin(ad + ': giderin KDV\'si', k.kdv, bek.kdv, 0.02);
+      yakin(ad + ': gider + yatırım = faturanın tamamı', k.top + k.sk.reduce((a, x) => a + x[1], 0), bek.tam, 0.02); yakin(ad + ': muhasebeyle fark oluşmaz', k.diger, 0, 1); };
+    const a = await karisik([['Takım / sarf', 60000, 20], ['Demirbaş', 40000, 10]]); say2('çoğu sarf', a, { gider: [['Takım / sarf', 60000]], sk: [['Demirbaş', 40000]], kdv: 12000, tam: 100000 });
+    tut('listede hangi kalemlerin sayıldığı yazar', /yalnız Takım \/ sarf kalemleri \(faturanın tamamı ₺100\.000,00\)/.test(a.satir[0][2]), true); tut('Finans raporu kalem kalem (€)', a.fr, [['Demirbaş', 800], ['Takım / sarf', 1200]]);
+    const b = await karisik([['Takım / sarf', 40000, 20], ['Demirbaş', 60000, 20]]); say2('çoğu demirbaş', b, { gider: [['Takım / sarf', 40000]], sk: [['Demirbaş', 60000]], kdv: 8000, tam: 100000 });
+    tut('13 haftalık nakitte yalnız gider payı tekrarlanır', [a.n13 < 0, r2(a.n13 / b.n13)], [true, r2(72000 / 48000)]);
+    const m = await karisik([['Yatırım (makine)', 90000, 20], ['Nakliye', 6000, 20], ['Eğitim', 4000, 0]], { tip: 'Sabit kıymet alımı' }); say2('makine alımı, yanında nakliye ve eğitim', m, { gider: [['Eğitim', 4000], ['Nakliye', 6000]], sk: [['Yatırım (makine)', 90000]], kdv: 1200, tam: 100000 });
+    tut('Finans raporunda makine yatırımda, gerisi giderde', m.fr, [['Eğitim', 80], ['Nakliye', 120], ['yatirim', 1800]]);
+    say2('dövizli', await karisik([['Takım / sarf', 600, 20], ['Demirbaş', 400, 20]], { pb: 'EUR', dk: 0 }), { gider: [['Takım / sarf', 30000]], sk: [['Demirbaş', 20000]], kdv: 6000, tam: 50000 });
+    const i = await karisik([['Takım / sarf', 60000, 20], ['Demirbaş', 40000, 20]], { tip: 'Alış iadesi (tedarikçiye)', isaret: -1 }); tut('iade: yalnız gider kalemi gideri azaltır', [i.gider, i.sk], [[['Takım / sarf', -60000]], []]);
+    const k = await karisik([['OSB aidatı', 70000, 20], ['Kira', 50000, 20]]), kt = Object.fromEntries(k.gider); tut('kira aidatla aynı faturada: kira kira olarak sayılır, o ay tahmini kira kalmaz', [kt['OSB aidatı'], await E('ozetDonemIcin("2026-11", ozetGiderKayitlari).filter(function(x){ return x.grup === "kira" && x.tahmini; }).length'), await E('ozetDonemIcin("2026-11", ozetGiderKayitlari).filter(function(x){ return x.gt === "Kira" && x.git === "alisfatura/kx1"; }).map(function(x){ return x.tl; })')], [70000, 0, [50000]]);
+    // kirası yalnız karışık faturada olan ay: tahmini kira ayrıca eklenmez (fatura yokken eklenir). Tek seferde: örnek sunucu kayıtları arada geri getirebilir
+    const kira = await E(`(function(){ var e = [state.alisFaturalari, state.giderler, kpPlan, kpKalemOran], f = Object.assign({}, window.__a[0], { id: 'kx2', tarih: '2026-11-12', giderTuru: 'OSB aidatı', kalemli: true, belgeTutar: { araToplam: 120000, kdvTutar: 0, genelToplam: 120000 }, kalemler: [{ ad: 'aidat', giderTuru: 'OSB aidatı', tutar: 70000 }, { ad: 'kira', giderTuru: 'Kira', tutar: 50000 }] });
+      try { kpPlan = function(){ return { giderler: [{ ad: 'Kira', tutar: 50000 }] }; }; kpKalemOran = function(){ return 1; }; state.giderler = e[1].filter(function(g){ return g.tur !== 'Kira'; });
+        return [[], [f]].map(function(l){ state.alisFaturalari = window.__a.filter(function(x){ return x.giderTuru !== 'Kira'; }).concat(l); return ozetDonemIcin('2026-11', ozetGiderKayitlari).filter(function(x){ return x.grup === 'kira' || x.gt === 'OSB aidatı'; }).map(function(x){ return [x.gt || 'tahmini kira', x.tl]; }); });
+      } finally { state.alisFaturalari = e[0]; state.giderler = e[1]; kpPlan = e[2]; kpKalemOran = e[3]; } })()`);
+    tut('kirası karışık faturada olan ayda tahmini kira ayrıca sayılmaz', kira, [[['tahmini kira', 50000]], [['OSB aidatı', 70000], ['Kira', 50000]]]);
+    const t = await karisik([['Takım / sarf', 60000, 20], ['Takım / sarf', 40000, 20]]); tut('tek türlü fatura eskisi gibi tek satır', [t.gider, t.satir.length, /yalnız/.test(t.satir[0][2])], [[['Takım / sarf', 100000]], 1, false]);
+    const h = await karisik([['Demirbaş', 60000, 20], ['Demirbaş', 40000, 20]]); tut('bütünü yatırım olan fatura gidere girmez', [h.gider, h.sk.reduce((a, x) => a + x[1], 0)], [[], 100000]);
+  } finally { await E('(state.alisFaturalari = window.__a, renderAllNow(), 0)'); await bekle(120); }
+  yakin('fatura kalkınca aynı sonuç', await E('kzVeri().guncel'), V.guncel);
 
   // ---------- Yetki ----------
   const rolle = async (r, is) => { await E('(window.__rol = aktifRol, aktifRol = function(){ return ' + JSON.stringify(r) + '; }, renderAllNow(), 0)'); await bekle(120); try { return await is(); } finally { await E('(aktifRol = window.__rol, renderAllNow(), 0)'); await bekle(120); } };

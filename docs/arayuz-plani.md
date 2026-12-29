@@ -252,4 +252,16 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   - Alındığı yılın amortismanı tam yıldır (VUK) ve alış ayından aralığa bölünür: ekimde alınan makinenin ekim–aralık payı, sonraki yılın aylık payının dört
     katıdır. Yılın toplamı ve vergi doğrudur, ayların net kârı düşük görünür; elde kalan etkilenmez.
   - Karışık alış faturası (bir kısmı yatırım, bir kısmı gider): `ozetGiderKayitlari` faturanın tamamına ana türüyle bakar, `skBelgeKalemleri` kalem kalem bakar.
-    Ana tür giderse yatırım kalemi hem gidere hem amortismana girer; ana tür yatırımsa gider kalemleri hiçbir yere girmez. Özet'i de etkiler.
+    Ana tür giderse yatırım kalemi hem gidere hem amortismana girer; ana tür yatırımsa gider kalemleri hiçbir yere girmez. Özet'i de etkiler. r490'da düzeltildi.
+
+### r490: karışık alış faturasında her kalem kendi türüyle sayılır
+
+- Kullanıcı r489 kontrolünde çıkan hata için "hatayı düzelt" dedi. Kural: **faturanın her kuruşu ya gidere ya amortismana girer, bir kez.** Muhasebe fişi ve sabit
+  kıymet kartları zaten kalem kalemdi; geri kalanı onlara uyduruldu.
+- `alisTurPaylari` faturanın gider türlerine düşen paylarını verir (KDV hariç, KDV, KDV dahil); `alisGiderPaylari` yatırım türlerini çıkarır. Bunları kullananlar:
+  Özet gideri ve ona bağlı her şey (Kâr Durumu, başabaş, gider bütçesi, ay sonu tahmini), "kira belgesi var mı" kontrolleri (tahmini kira, takvim), 13 haftalık nakit,
+  Finans raporu ve rapor oluşturucudaki gider türü sütunu. Yeni bir yerde `f.giderTuru` ile süzmek yerine bunlar kullanılmalı.
+- Gider listelerinde karışık fatura tür başına bir satırdır, yanında "yalnız … kalemleri (faturanın tamamı ₺…)" yazar. Tek türlü ve kalemsiz faturada hiçbir rakam değişmez.
+- Çeşidi "Sabit kıymet alımı" olup hiçbir kalemi yatırım türünde olmayan fatura eskisi gibi ne gidere ne amortismana girer: çeşit ile kalemin türü çelişir, hangisinin
+  doğru olduğu bilinemez.
+- `test/kardurumu.js` sekiz fatura örneğiyle denetler; Özet kazancı ile gelir tablosu arasındaki farkın değişmediğine de bakar.

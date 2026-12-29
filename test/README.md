@@ -66,11 +66,12 @@ Test şunlara bakar:
    ara operasyon ve birkaç günlük kayıtla da denenir. Süzülen listenin adedi ve firesi grafiğin toplamıyla tutmalı. Çubuğa tıklayınca liste o döneme
    süzülmeli, yeniden tıklayınca önceki seçime dönmeli. Ürün rengi süzgeçle değişmemeli, tutar yetkisi olmayan ₺ görmemeli. Duruş Kayıtları'nda toplam
    süre kayıtlarla aynı olmalı. Klavye ve telefonda iki dokunuş da denenir.
-18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485–r489) Tamamlanan her ay ve bu ayın bugüne kadarı Özet'in kazanç ve vergi hesabıyla aynı olmalı ("Güncel" =
+18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485–r490) Tamamlanan her ay ve bu ayın bugüne kadarı Özet'in kazanç ve vergi hesabıyla aynı olmalı ("Güncel" =
    Özet › Genel toplam). Kartlar, listeler ve ay ay tablo ekranda göründüğü gibi toplanınca son rakamı vermeli, her rakam kendi hesap sayfasında geçmeli.
    Yalnız gerçekleşen rakamlar vardır: "tahmin", "plana göre" gibi sözler ne sayfada ne hesap pencerelerinde geçmeli; (i) balonları dışında cümle ve hüküm
    ("zarardayız" gibi) olmamalı. Bugün kesilen fatura Güncel'e ve bu aya hemen girmeli, geçen ayı değiştirmemeli. Amortisman varken (makine kartından ve
-   Sabit Kıymet kartından denenir) elde kalan = net kâr + amortisman olmalı. Telefonda net kâr, elde kalan ve toplam yana kaydırmadan görünmeli; GitHub'daki
+   Sabit Kıymet kartından denenir) elde kalan = net kâr + amortisman olmalı. Karışık alış faturasında (r490) her kalem kendi türüyle bir kez sayılmalı:
+   gider + yatırım = faturanın tamamı, muhasebeyle fark oluşmamalı. Telefonda net kâr, elde kalan ve toplam yana kaydırmadan görünmeli; GitHub'daki
    yazı tipi daha geniştir, orada takılırsa tablo gerçekten dardır. Grafik fareyle, klavyeyle ve dokunarak denenir. Maliyet yetkisi olmayan sayfayı
    görmemeli, Kasa & Banka'yı görmeyen kasa bölümlerini görmemeli. Geçmişi bir ay olan, ekside başlayan, yalnız bu ayı olan ve hiç kaydı olmayan
    işletmeyle de denenir. Yalnız Hesap Defteri'ne yazılan harcama ve oradaki Virgo borcu rakamları değiştirmemeli; Giderler'e girilen ortak harcaması

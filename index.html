@@ -2993,7 +2993,7 @@ try { if (localStorage.getItem('ozerp_tema') === 'koyu') document.documentElemen
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-29-r489</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-29-r490</div>
     </div>
   </nav>
   <main>
@@ -6772,15 +6772,34 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       l.slice().sort(function(a, b){ return String(a.tarih || '').localeCompare(String(b.tarih || '')); }).map(function(g){ return '<a href="#giderler/' + escAttr(g.id) + '">' + esc(kvTarihTR(g.tarih) + ' · ' + g.tur + (g.aciklama ? ' · ' + g.aciklama : '')) + '</a> ' + tlEur(tl(g)); }).join('<br>') +
       '<br>Bunlar bordrodaki maaşın ödemesiyse Giderler\'den silip ödemeyi <b>Bordro Özeti › Maaşı öde</b> ile girin: muhasebe fişinde de maaş şu an iki kez gider yazılıyor.</div>';
   }
+  // r490: alış faturasının gider türlerine düşen payları: kalemli faturada her kalem kendi türüyle (muhasebe fişi ve sabit kıymet kartları gibi), kalemsizde tek
+  // tür. Önce faturanın tamamı ana türüyle (tutarı en büyük olan) sayılıyordu: sarfın yanındaki demirbaş hem gidere hem amortismana giriyor, demirbaşın
+  // yanındaki sarf hiçbir yere girmiyordu. gt: gider türü; pay / kdv / genel: KDV hariç tutardaki, KDV'deki ve KDV dahil tutardaki payı (toplamları 1)
+  function alisTurPaylari(f){
+    var h = {}, l = [], T = 0, K = 0;
+    (f.kalemli && Array.isArray(f.kalemler) ? f.kalemler : []).forEach(function(k){ var g = k.giderTuru || f.giderTuru || '', t = Number(k.tutar) || 0, v = t * (Number(k.kdvOrani) || 0) / 100;
+      if (!h[g]) l.push(h[g] = { gt: g, t: 0, v: 0 }); h[g].t += t; h[g].v += v; T += t; K += v; });
+    l = l.filter(function(x){ return Math.abs(x.t) > 0.004; }); // bedelsiz kalem pay almaz
+    if (l.length < 2 || !(T > 0.004)) return [{ gt: l.length === 1 ? l[0].gt : f.giderTuru || '', pay: 1, kdv: 1, genel: 1 }];
+    return l.map(function(x){ return { gt: x.gt, pay: x.t / T, kdv: K > 0.004 ? x.v / K : x.t / T, genel: (x.t + x.v) / (T + K) }; });
+  }
+  function alisTurPayi(f, gt){ return alisTurPaylari(f).find(function(p){ return p.gt === gt; }) || null; }
+  // Gidere giren paylar: yatırım (makine, demirbaş, tesisat) hariç. Çeşidi "Sabit kıymet alımı" olup hiçbir kalemi yatırım türünde olmayan fatura eskisi gibi girmez
+  function alisGiderPaylari(f){
+    var P = alisTurPaylari(f), G = P.filter(function(p){ return OZET_YATIRIM_GIDER.indexOf(p.gt) < 0; });
+    return G.length === P.length && /Sabit kıymet/i.test(f.faturaTipi || '') ? [] : G;
+  }
   function ozetGiderKayitlari(){
     var l = [], ilkB = ozetBordroIlkAy();
     (state.giderler || []).forEach(function(g){ if (!ozetDonemde(g.tarih) || virgoErpEskiMi(g) || OZET_YATIRIM_GIDER.indexOf(g.tur) > -1 || ozetBordroylaCakisir(g, ilkB)) return;
       l.push({ tarih: g.tarih, tur: 'Gider · ' + (g.tur || ''), aciklama: [g.aciklama, g.cariId ? cariAdi(g.cariId) : ''].filter(Boolean).join(' · '), tl: belgeTL(g, 'tutar', 'belgeTutar'), kdv: belgeTL(g, 'kdvTutar', 'belgeKdv'), git: 'giderler/' + g.id, grup: ozetGiderGrup(g.tur), gt: g.tur || '', belge: g, alan: ['tutar', 'belgeTutar'] }); }); // r460: belge / alan — kaynak sayfasında ₺ hesabı // r437: gt = gider türü (kazanç şelalesi, kalan gider)
-    (state.alisFaturalari || []).forEach(function(f){ if (!ozetDonemde(f.tarih) || f.durum === 'İptal' || virgoErpEskiMi(f) || /Sabit kıymet/i.test(f.faturaTipi || '') || OZET_YATIRIM_GIDER.indexOf(f.giderTuru) > -1) return;
+    (state.alisFaturalari || []).forEach(function(f){ if (!ozetDonemde(f.tarih) || f.durum === 'İptal' || virgoErpEskiMi(f)) return; var P = alisGiderPaylari(f); if (!P.length) return;
       // r407: faturada ödenen KDV (ihraç kayıtlı alışta ödenmez; gümrükte ödenen KDV eklenir) — Elde kalacak nakit kartı için
       var gk = Number(f.gumrukKdvTL) > 0 ? Number(f.gumrukKdvTL) : (Number(f.gumrukKdv) > 0 ? Number(f.gumrukKdv) * muhKur(f.tarih, f.kur) : 0);
-      l.push({ tarih: f.tarih, tur: 'Alış faturası' + (f.faturaTipi ? ' · ' + f.faturaTipi : ''), aciklama: [cariAdi(f.tedarikciId), f.faturaNo].filter(function(x){ return x && x !== '-'; }).join(' · '), tl: belgeTL(f, 'araToplam', 'araToplam'),
-        kdv: (f.faturaTipi === 'İhraç kayıtlı alış' ? 0 : belgeTL(f, 'kdvTutar', 'kdvTutar')) + gk, git: 'alisfatura/' + f.id, grup: ozetGiderGrup(f.giderTuru), gt: f.giderTuru || '', belge: f, alan: ['araToplam', 'araToplam'] }); });
+      var tl = belgeTL(f, 'araToplam', 'araToplam'), kdv = f.faturaTipi === 'İhraç kayıtlı alış' ? 0 : belgeTL(f, 'kdvTutar', 'kdvTutar');
+      P.forEach(function(p){ var tam = p.pay === 1; // r490: karışık faturada tür başına bir satır; ₺ hesabı (belge / alan) yalnız faturanın tamamı girince yazılır
+        l.push({ tarih: f.tarih, tur: 'Alış faturası' + (f.faturaTipi ? ' · ' + f.faturaTipi : ''), aciklama: [cariAdi(f.tedarikciId), f.faturaNo].filter(function(x){ return x && x !== '-'; }).join(' · ') + (tam ? '' : ' · yalnız ' + (p.gt || 'türsüz') + ' kalemleri (faturanın tamamı ₺' + muhTutar(tl) + ')'), tl: tam ? tl : muhR2(tl * p.pay),
+          kdv: tam ? kdv + gk : muhR2(kdv * p.kdv + gk * p.pay), git: 'alisfatura/' + f.id, grup: ozetGiderGrup(p.gt), gt: p.gt, belge: tam ? f : null, alan: ['araToplam', 'araToplam'] }); }); });
     // r348: maaşlar Bordro Özeti'nden (ücret gideri = brüt + işveren SGK / işsizlik payı; ayın son günü)
     // r411: bordro ayın son gününe yazılır; genel toplamda bu ayın bordrosu (tarihi bugünden ileri) düşüyordu, tahmini maaş da girmiyordu
     bordrolar().forEach(function(b){ if (!/^\d{4}-\d{2}$/.test(b.ay || '')) return; var t = muhAySonu(b.ay); if (ozetGenel() ? b.ay > thisMonthKey() : b.ay !== ozetDonem()) return;
@@ -6836,7 +6855,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         });
         if (top > 0.5) l.push({ grup: 'maas', tarih: tarih, tur: 'Maaş (tahmini) · ' + muhAyAdi(ay), aciklama: kisi + ' kişi · personel kartındaki net maaştan işveren maliyeti; bordro girilince yerine o geçer' + oranYazi, tl: top, git: gitYer, tahmini: true, ay: ay });
       }
-      if (kiraKalem.length && !(state.giderler || []).some(function(g){ return g.tur === 'Kira' && ayda(g, ay); }) && !(state.alisFaturalari || []).some(function(f){ return f.durum !== 'İptal' && f.giderTuru === 'Kira' && ayda(f, ay); })){
+      if (kiraKalem.length && !(state.giderler || []).some(function(g){ return g.tur === 'Kira' && ayda(g, ay); }) && !(state.alisFaturalari || []).some(function(f){ return f.durum !== 'İptal' && ayda(f, ay) && alisTurPayi(f, 'Kira'); })){
         kiraKalem.forEach(function(g){
           var bo = kpKalemOran(g, ay); if (!(bo > 0)) return; // r358: kira başlamadan önceki aylarda yok, başladığı ayda kalan gün kadar
           var t = Number(g.tutar), stopajli = g.tur === 'stopaj', tl = (stopajli ? t / (1 - KP_STOPAJ) : t) * bo;
@@ -7643,11 +7662,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       for (var j = 0; j <= 2; j++){ var a = KV_MODEL.ayEkle(bu, j); ekle(VK[kl].gun(a), -o, 'vergiTahmini', kl + ' · ' + muhAyAdi(a) + ' (son 3 ay ortalaması)', { git: 'kdvbeyan', tahmini: true }); }
     });
     // kira: kaydı girilmemiş aylar (Aylık Kapasite'deki kira; yoksa son 3 ayın kira ortalaması), son kira kaydının gününde
-    var kiraK = (state.giderler || []).filter(function(g){ return g.tur === 'Kira' && !virgoErpEskiMi(g); }).concat((state.alisFaturalari || []).filter(function(f){ return f.durum !== 'İptal' && f.giderTuru === 'Kira'; }))
+    var kiraK = (state.giderler || []).filter(function(g){ return g.tur === 'Kira' && !virgoErpEskiMi(g); }).concat((state.alisFaturalari || []).filter(function(f){ return f.durum !== 'İptal' && alisTurPayi(f, 'Kira'); }))
       .sort(function(a, b){ return String(b.tarih || '').localeCompare(String(a.tarih || '')); });
     var kiraGun = kiraK.length ? Number(String(kiraK[0].tarih).slice(8, 10)) || 1 : 1;
     var kiraPlan = kpPlan().giderler.filter(function(g){ return Number(g.tutar) > 0 && (g.tur === 'stopaj' || /^kira/i.test(String(g.ad || '').trim())); });
-    var kiraOrt = son3.length ? toplamla(kiraK.filter(function(r){ return son3.indexOf(ay(r)) > -1; }), function(r){ return r.genelToplam != null && r.giderTuru ? belgeTL(r, 'genelToplam', 'genelToplam') : kasaGiderTL(r); }) / son3.length : 0;
+    var kiraOrt = son3.length ? toplamla(kiraK.filter(function(r){ return son3.indexOf(ay(r)) > -1; }), function(r){ return r.genelToplam != null && r.giderTuru ? belgeTL(r, 'genelToplam', 'genelToplam') * alisTurPayi(r, 'Kira').genel : kasaGiderTL(r); }) / son3.length : 0;
     for (i = 0; i <= 3; i++){
       m = KV_MODEL.ayEkle(bu, i);
       if (kiraK.some(function(r){ return ay(r) === m; })) continue;
@@ -7667,9 +7686,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         tekrar(f.tarih, sfFaturaGenelTL(f) / son3.length, vg + (c && c.n >= 2 ? Math.round(c.ortGecikme) : 0), 'satisTahmini', musteriAdiById(f.musteriId));
       });
       (state.alisFaturalari || []).forEach(function(f){
-        if (f.durum === 'İptal' || son3.indexOf(ay(f)) < 0 || virgoErpEskiMi(f) || /Sabit kıymet/i.test(f.faturaTipi || '') || OZET_YATIRIM_GIDER.indexOf(f.giderTuru) > -1 || ozetGiderGrup(f.giderTuru) !== 'fatura') return;
-        var tl = belgeTL(f, 'genelToplam', 'genelToplam'); if (!(tl > 0)) return;
-        tekrar(f.tarih, -tl / son3.length, f.vadeTarihi ? gunFarki(f.tarih, f.vadeTarihi) : (cariVadeGun(f.tedarikciId) || 30), 'alisTahmini', cariAdi(f.tedarikciId) + (f.giderTuru ? ' · ' + f.giderTuru : ''));
+        if (f.durum === 'İptal' || son3.indexOf(ay(f)) < 0 || virgoErpEskiMi(f)) return; var P = alisGiderPaylari(f).filter(function(p){ return ozetGiderGrup(p.gt) === 'fatura'; });
+        var tl = belgeTL(f, 'genelToplam', 'genelToplam') * toplamla(P, function(p){ return p.genel; }), gt = P.map(function(p){ return p.gt; }).filter(Boolean).join(', '); if (!(tl > 0)) return;
+        tekrar(f.tarih, -tl / son3.length, f.vadeTarihi ? gunFarki(f.tarih, f.vadeTarihi) : (cariVadeGun(f.tedarikciId) || 30), 'alisTahmini', cariAdi(f.tedarikciId) + (gt ? ' · ' + gt : ''));
       });
       (state.giderler || []).forEach(function(g){
         if (son3.indexOf(ay(g)) < 0 || virgoErpEskiMi(g) || OZET_YATIRIM_GIDER.indexOf(g.tur) > -1 || ozetGiderGrup(g.tur) !== 'fatura') return;
@@ -23349,7 +23368,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         if (ac.kira && sekmeIzinli('giderler')){
           if (!kiraKalem) kiraKalem = kpPlan().giderler.filter(function(g){ return Number(g.tutar) > 0 && (g.tur === 'stopaj' || /^kira/i.test(String(g.ad || '').trim())); });
           if (kiraKalem.some(function(g){ return kpKalemOran(g, p) > 0; })){
-            var kGir = (state.giderler || []).some(function(g){ return g.tur === 'Kira' && ayda(g, p); }) || (state.alisFaturalari || []).some(function(f){ return f.durum !== 'İptal' && f.giderTuru === 'Kira' && ayda(f, p); });
+            var kGir = (state.giderler || []).some(function(g){ return g.tur === 'Kira' && ayda(g, p); }) || (state.alisFaturalari || []).some(function(f){ return f.durum !== 'İptal' && ayda(f, p) && alisTurPayi(f, 'Kira'); });
             ekle({ anahtar: 'kira:' + p, seri: 'kira', tarih: kSon, baslik: tur.kira.ad, donem: muhAyAdi(p), tab: 'giderler',
               alt: kGir ? '' : 'faturası / gider kaydı girilmedi; Özet\'te tahmini kira sayılıyor', oto: kGir ? { yapildi: true, not: 'kira gideri girildi' } : null });
           }
@@ -24701,7 +24720,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var bord = bordrolar().filter(function(b){ return b.ay === ay; });
     var kalemler = {}, yatirim = 0, kur = state.config ? Number(state.config.eurTryKuru)||0 : 0;
     function ekle(t, v){ if (t === 'Yatırım (makine)'){ yatirim += v; return; } if (bord.length && (t === 'Maaş' || t === 'SGK / vergi')) return; kalemler[t] = (kalemler[t]||0) + v; }
-    alis.forEach(function(f){ ekle(f.giderTuru || 'Alış faturası', Number(f.araToplam)||0); });
+    alis.forEach(function(f){ alisTurPaylari(f).forEach(function(p){ ekle(p.gt || 'Alış faturası', (Number(f.araToplam)||0) * p.pay); }); }); // r490: kalem kalem
     gid.forEach(function(g){ ekle(g.tur, Number(g.tutar)||0); });
     var tahmini = [];
     if (bord.length){ var bk = muhKur(muhAySonu(ay)) || kur; if (bk) kalemler['Maaş (bordro özeti)'] = toplamla(bord, function(b){ return bordroHesap(b).maliyet; }) / bk; }
@@ -28655,14 +28674,14 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       } else if (ad === 'Maaş (tanımlardan tahmini)'){ var kur = state.config ? Number(state.config.eurTryKuru) || 0 : 0, P = kvParam();
         sat2 = (state.personel || []).map(function(x){ var t = personelAyMaliyetTL(x, ay, P); return t > 0.004 ? ['', esc(x.ad || '?'), '₺' + muhTutar(t) + ' ÷ ' + KY.kur(kur), e(kur ? t / kur : 0)] : null; }).filter(Boolean);
       } else {
-        alis.forEach(function(f){ if ((f.giderTuru || 'Alış faturası') === ad) sat2.push([KY.tr(f.tarih), KY.bag('alisfatura/' + f.id, 'Alış faturası ' + (f.faturaNo || '')), esc(cariAdi(f.tedarikciId)), e(Number(f.araToplam) || 0)]); });
+        alis.forEach(function(f){ var p = alisTurPayi(f, ad === 'Alış faturası' ? '' : ad); if (p) sat2.push([KY.tr(f.tarih), KY.bag('alisfatura/' + f.id, 'Alış faturası ' + (f.faturaNo || '')), esc(cariAdi(f.tedarikciId)) + (p.pay === 1 ? '' : KY.mt('· yalnız bu türün kalemleri; faturanın tamamı ' + e(Number(f.araToplam) || 0))), e((Number(f.araToplam) || 0) * p.pay)]); });
         gid.forEach(function(x){ if (x.tur === ad) sat2.push([KY.tr(x.tarih), KY.bag('giderler/' + x.id, 'Gider · ' + (x.tur || '')), esc(x.aciklama || ''), e(Number(x.tutar) || 0)]); });
         sat2.sort(function(a, b){ return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
       }
       return Object.assign({ t: ayA + ' · gider › ' + esc(ad),
         h: KY.formul(sat2.length + ' kayıt toplanır = <b>' + e(top) + '</b>') + KY.kaynak(ad.indexOf('Maaş (') === 0 ? (ad.indexOf('bordro') > -1 ? 'Bordro Özeti (brüt + işveren payı, ₺ → € ay sonu kuruyla)' : 'Tanımlar › Personel (net maaştan işveren maliyeti, ₺ → € güncel kurla)') : 'Alış Faturaları (gider türü) · Giderler (tür)') +
           ozetDetayTablo(['Tarih', 'Belge', 'Açıklama', 'Tutar (€)'], sat2, ['Toplam', '', '', e(top)]),
-        f: 'Gider kalemi, bu ayın alış faturalarında gider türü, giderlerde türü bu kalem olan kayıtların KDV hariç € tutarlarının toplamıdır.' }, ortak);
+        f: 'Gider kalemi, bu ayın alış faturalarında gider türü (kalemli faturada kalemin türü), giderlerde türü bu kalem olan kayıtların KDV hariç € tutarlarının toplamıdır.' }, ortak);
     }
     return null;
   };
@@ -28702,7 +28721,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     } else if (k === 'gider'){
       var gl = ozetGiderKayitlari().sort(function(a, b){ return (a.tarih || '').localeCompare(b.tarih || ''); });
       var tah = function(v, s){ return v.tahmini ? '<span class="muted">' + s + '</span>' : s; };
-      d = { t: ozetDonemAd() + ' · gider', f: '<b>Giderler</b>, <b>Alış Faturaları</b> ve <b>Bordro Özeti</b>\'ne bu dönemde girilen belgeler, KDV hariç ₺ (bordroda brüt + işveren payı); yatırım (makine, demirbaş, tesisat, sabit kıymet alımı) hariç. Hesap Defteri kullanılmaz.<br><b>Kredi faizi:</b> banka kredisi ve leasing taksitlerinin faizi ve BSMV\'si (Kasa & Banka › kredinin taksit planı), taksitin ayına; anapara gider değildir, borcu azaltır.<br><b>Maaş:</b> Bordro Özeti\'nin ilk girildiği aydan itibaren yalnız bordrodan; o aylardaki Giderler › Maaş / SGK kayıtları iki kez sayılmasın diye eklenmez (tablonun altında listelenir).<br><b>Maaşın gideri ve ödemesi ayrı aylarda:</b> bordro, işçinin çalıştığı ayın gideridir (ör. Kasım bordrosu 30 Kasım tarihli gider). Para üç ayrı günde çıkar: net maaş maaş gününde işçilere, muhtasar (gelir + damga vergisi) ertesi ayın 26\'sına kadar vergi dairesine, SGK primi ertesi ayın son gününe kadar SGK\'ya. Son gün hafta sonuna ya da tatile denk gelirse ilk iş gününe kayar. Yani Kasım\'ın vergisi ve SGK\'sı Aralık\'ta ödenir; o güne kadar bu para bankada durur ama devlete borçtur. Bordro satırının açıklamasında her ödemenin tarihi ve ödenip ödenmediği yazar.<br><b>Neden KDV hariç:</b> belgeler Virgo Hidrolik adına olduğu için ödenen KDV\'yi Virgo beyannamesinde indirir; satış faturasında alınan KDV\'den düşülür, gider değildir. Nerede beklediği <a href="#" data-ozdetayac="kdv">KDV kartında ›</a>. Fişsiz ya da Virgo adına olmayan belgenin KDV\'si indirilemez: onu KDV oranı 0 ile, ödenen tutarın tamamını yazarak girin; tamamı gider sayılır.<br>Faturası gelmeyen <b>maaş</b> ve <b>kira</b>, belgesi girilmemiş aylarda <b>tahmini</b> girer (soluk satırlar): maaş personel kartındaki net maaştan (o ayın bordrosu girilince yerine o geçer), kira Aylık Kapasite\'deki tutardan, başladığı tarihten itibaren (ilk ay kalan gün kadar; Giderler\'de ya da alış faturasında "Kira" türü girilince yerine o geçer). Her ay tam ay sayılır; bu ayın maaşı İK &amp; İzin\'de gelmediği gün, eksik saat ve mesai girildikçe güncellenir.',
+      d = { t: ozetDonemAd() + ' · gider', f: '<b>Giderler</b>, <b>Alış Faturaları</b> ve <b>Bordro Özeti</b>\'ne bu dönemde girilen belgeler, KDV hariç ₺ (bordroda brüt + işveren payı); yatırım (makine, demirbaş, tesisat, sabit kıymet alımı) hariç; karışık faturada her kalem kendi türüyle sayılır. Hesap Defteri kullanılmaz.<br><b>Kredi faizi:</b> banka kredisi ve leasing taksitlerinin faizi ve BSMV\'si (Kasa & Banka › kredinin taksit planı), taksitin ayına; anapara gider değildir, borcu azaltır.<br><b>Maaş:</b> Bordro Özeti\'nin ilk girildiği aydan itibaren yalnız bordrodan; o aylardaki Giderler › Maaş / SGK kayıtları iki kez sayılmasın diye eklenmez (tablonun altında listelenir).<br><b>Maaşın gideri ve ödemesi ayrı aylarda:</b> bordro, işçinin çalıştığı ayın gideridir (ör. Kasım bordrosu 30 Kasım tarihli gider). Para üç ayrı günde çıkar: net maaş maaş gününde işçilere, muhtasar (gelir + damga vergisi) ertesi ayın 26\'sına kadar vergi dairesine, SGK primi ertesi ayın son gününe kadar SGK\'ya. Son gün hafta sonuna ya da tatile denk gelirse ilk iş gününe kayar. Yani Kasım\'ın vergisi ve SGK\'sı Aralık\'ta ödenir; o güne kadar bu para bankada durur ama devlete borçtur. Bordro satırının açıklamasında her ödemenin tarihi ve ödenip ödenmediği yazar.<br><b>Neden KDV hariç:</b> belgeler Virgo Hidrolik adına olduğu için ödenen KDV\'yi Virgo beyannamesinde indirir; satış faturasında alınan KDV\'den düşülür, gider değildir. Nerede beklediği <a href="#" data-ozdetayac="kdv">KDV kartında ›</a>. Fişsiz ya da Virgo adına olmayan belgenin KDV\'si indirilemez: onu KDV oranı 0 ile, ödenen tutarın tamamını yazarak girin; tamamı gider sayılır.<br>Faturası gelmeyen <b>maaş</b> ve <b>kira</b>, belgesi girilmemiş aylarda <b>tahmini</b> girer (soluk satırlar): maaş personel kartındaki net maaştan (o ayın bordrosu girilince yerine o geçer), kira Aylık Kapasite\'deki tutardan, başladığı tarihten itibaren (ilk ay kalan gün kadar; Giderler\'de ya da alış faturasında "Kira" türü girilince yerine o geçer). Her ay tam ay sayılır; bu ayın maaşı İK &amp; İzin\'de gelmediği gün, eksik saat ve mesai girildikçe güncellenir.',
         h: ozetDetayTablo(['Tarih','Belge','Açıklama','Tutar (KDV hariç)'], gl.map(function(v){ return KY.ac([tah(v, esc(kvTarihTR(v.tarih))), '<a href="#' + escAttr(v.git) + '"' + (v.tahmini ? ' class="muted"' : '') + '>' + esc(v.tur) + '</a>', tah(v, esc(v.aciklama || '')), tah(v, tlEur(v.tl))], kaynakGiderAc(v)); }), ['Toplam', '', '', tlEur(ozetGiderTl())]) + ozetBordroDisiNot(),
         git: 'giderler', gitAd: 'Giderler' };
     } else if (k === 'kdv'){ // r375
@@ -35746,7 +35765,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     alis: { ad: 'Alış faturası kalemleri', alanlar: [['fatura','Fatura no','metin'],['tedarikci','Tedarikçi','metin'],['faturaTipi','Fatura çeşidi','metin'],['giderTuru','Gider türü','metin'],['urunKod','Stok kodu','metin'],['urun','Kalem','metin'],['pb','Para birimi','metin'],['miktar','Miktar','sayi'],['tutar','Tutar (€, KDV hariç)','eur']],
       satirlar: function(){ var out = []; (state.alisFaturalari || []).forEach(function(f){ var c = roCari(f.tedarikciId), pay = roKalemPaylari(f), kl = f.kalemler || [];
         if (!kl.length) kl = [{ ad: f.aciklama || f.giderTuru || '', tutar: Number(f.araToplam) || 0, miktar: 1 }];
-        kl.forEach(function(k){ var s = roStok(k.stokId); out.push(Object.assign(roTarihAlanlari(f.tarih), { fatura: f.faturaNo || f.no, tedarikci: c.ad || '', faturaTipi: f.faturaTipi || '', giderTuru: f.giderTuru || '', urunKod: s.kod, urun: k.ad || s.ad, pb: belgePB(f), miktar: Number(k.miktar) || 0, tutar: (f.kalemler || []).length ? pay(k) : Number(f.araToplam) || 0 })); }); }); return out; } },
+        kl.forEach(function(k){ var s = roStok(k.stokId); out.push(Object.assign(roTarihAlanlari(f.tarih), { fatura: f.faturaNo || f.no, tedarikci: c.ad || '', faturaTipi: f.faturaTipi || '', giderTuru: k.giderTuru || f.giderTuru || '', urunKod: s.kod, urun: k.ad || s.ad, pb: belgePB(f), miktar: Number(k.miktar) || 0, tutar: (f.kalemler || []).length ? pay(k) : Number(f.araToplam) || 0 })); }); }); return out; } },
     gider: { ad: 'Giderler', alanlar: [['tur','Gider türü','metin'],['aciklama','Açıklama','metin'],['cari','Cari','metin'],['odeme','Ödeme durumu','metin'],['tutar','Tutar (€, KDV hariç)','eur'],['kdv','KDV (€)','eur']],
       satirlar: function(){ return (state.giderler || []).map(function(g){ return Object.assign(roTarihAlanlari(g.tarih), { tur: g.tur || '', aciklama: g.aciklama || '', cari: roCari(g.cariId).ad || '', odeme: g.odemeDurumu || '', tutar: Number(g.tutar) || 0, kdv: Number(g.kdvTutar) || 0 }); }); } },
     nakit: { ad: 'Tahsilat ve ödemeler', alanlar: [['yon','Yön','metin'],['cari','Cari','metin'],['yontem','Yöntem','metin'],['hesap','Hesap','metin'],['tutar','Tutar (€)','eur']],
