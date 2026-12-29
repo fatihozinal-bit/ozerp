@@ -279,3 +279,22 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   - Alış iadesi (eksi tutarlı alış faturası) "Tedarikçi ve gider borcu"nu azaltmaz: `nakitDonusum` ve `k:kbf:odemebek` yalnız artı faturaları toplar, Cari Hesap
     (`cariDagitim`) ise iadeyi borçtan düşer. İadenin KDV'si zincire girdiği için toplam iadeyle artacağına KDV'si kadar azalır.
   - Zincir ilk kayıtlı aydan sıfırla başlar: programdan önceki aylardan devreden KDV'yi girecek yer yoktur.
+
+### r492: Ana Sayfa, kutularını herkesin kendisi dizdiği açılış sayfası — hazır, yayın için kullanıcının onayı bekleniyor
+
+- Kullanıcının isteği: "ekran açılır açılmaz dan diye her şey görünüyor, bir açılış ekranı olsun, Özet'e basınca Özet çıksın", sonra "özelleştirilebilir bir anasayfa
+  olsa, CIM Database PLM'deki gibi". Çalışan denemeyi görüp "OZerp'e ekle" dedi. Özet sayfası ve hiçbir hesap değişmedi.
+- Kod: `m28_ana.js`. Kutular `ANA_K` (27 kutu), listeler `ANA_LISTE`, hazır düzenler `ANA_HAZIR` (Yönetici, Muhasebe, Atölye, Sade). Yeni kutu eklemek için `ANA_K`'ya
+  bir satır yazmak yeter; rakam Özet'in ya da kendi sayfasının işlevinden okunur, burada yeni hesap yapılmaz.
+- **Düzen** kullanıcının kendi `kullanicilar` kaydında durur: `anaDuzen: 'ozet:s kar:s hafta:w'` (s küçük, w geniş, b büyük; boş metin "hepsini kaldırdım" demektir, alan
+  yoksa rolün hazır düzeni gelir), not kutusu `anaNot`. İkisi de işlem geçmişine yazılmaz. Not, kullanıcı kaydında durduğu için gizli sayılmaz. Sunucuda bugün bu
+  alanlara engel yok; geri alınan `supabase/yetki.sql` yeniden yayınlanırsa da kişi kendi kaydında yalnız `rol`, `eposta`, `aktif` alanlarını değiştiremez, düzen kaydedilir.
+- **Tutarlar** her açılışta ve her girişte `₺ ••••••` gizlidir, "Tutarları göster" yalnız o oturum için açar.
+- **Yetki:** Ana Sayfa'yı Özet yetkisi olan görür. Yetkisi olmayan (Operatör gibi) eskisi gibi kendi ilk sayfasıyla açar. Göremediği sayfanın kutusu ne sayfada ne kutu
+  listesinde çıkar; düzeninde saklı kalır, yetki gelince görünür.
+- **Adres:** adres boşsa ya da tam `#ozet` ise (eski yer imi) yeni açılışta Ana Sayfa gelir. Yenileyince bulunulan sayfa kalır. Özet'i doğrudan açan bağlantı `#/ozet`'tir;
+  "Yeni sekmede aç" ve "Sayfanın bağlantısını kopyala" bunu verir (`adresDis`, `yeniAcilis`).
+- **Makineler** kutusu köprü bağlı değilken son üretim kaydını gösterir, bağlanınca canlı durumu; köprü susarsa "Veri gelmiyor" yazar.
+- Üst menü: yeni düğmeye yer açmak için 1200 px'in altında Ana Sayfa yalnız simgesiyle durur, 980 px'in altında aralıklar daralır. Çubuk 924 px'e kadar tek satır
+  (önceden 910). Telefonun alt çubuğunda altı düğme var, ilki Ana Sayfa.
+- `test/anasayfa.js` denetler; `test/calistir.js` ve `test/kopya.js` artık açılışta Özet yerine Ana Sayfa'yı bekler.

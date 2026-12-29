@@ -49,8 +49,8 @@ async function kopyaDene(tarayici, saat){
     }));
     C.kopyaVar = () => C.bekle(() => localStorage.getItem('ozerp_kopya_v1') === 'var');
     C.kopyaYok = () => C.bekle(() => !localStorage.getItem('ozerp_kopya_v1'));
-    C.kopyadan = () => C.bekle(() => !document.getElementById('guncelNot').hidden && document.querySelector('#ozetCards .card'));
-    C.guncel = () => C.bekle(() => document.getElementById('guncelNot').hidden && /bağlı/.test(document.getElementById('statusBox').textContent) && document.querySelector('#ozetCards .card'));
+    C.kopyadan = () => C.bekle(() => !document.getElementById('guncelNot').hidden && document.querySelector('#anaIzgara .ana-k'));
+    C.guncel = () => C.bekle(() => document.getElementById('guncelNot').hidden && /bağlı/.test(document.getElementById('statusBox').textContent) && document.querySelector('#anaIzgara .ana-k'));
     C.bosal = async () => { await C.p.waitForTimeout(1200); C.B.yazma.length = 0; };
     C.git = s => C.p.evaluate(s => { document.querySelector('.navbtn[data-tab="' + s + '"]').click(); }, s);
     C.metin = s => C.p.evaluate(s => document.querySelector(s).textContent, s);
@@ -109,7 +109,7 @@ async function kopyaDene(tarayici, saat){
     },
     async function baglantiYok(){
       const C = await yonetici(), B = C.B; B.kapali = true; await C.sayfa();
-      await C.bekle(() => document.querySelector('#guncelNot.kopuk') && document.querySelector('#ozetCards .card'));
+      await C.bekle(() => document.querySelector('#guncelNot.kopuk') && document.querySelector('#anaIzgara .ana-k'));
       tut('bağlantı yokken son veriler ve saati', await C.metin('#guncelNot .gn-yazi'), 'Bağlantı yok · 08.12 10:00');
       tut('kopya duruyor', (await C.kopya()).isaret, 'var');
       B.docs['musteriler/c1'] = Object.assign({}, B.docs['musteriler/c1'], { ad: 'Yeni Unvan' }); B.kapali = false; await C.p.click('#guncelDene'); await C.guncel();
@@ -170,5 +170,5 @@ async function kopyaDene(tarayici, saat){
   await Promise.all([0, 1, 2].map(async i => { for (let s = i; s < senaryolar.length; s += 3){ try { await senaryolar[s](); } catch (e){ l.push(senaryolar[s].name + ' çalışamadı: ' + (e && e.message || e)); } } }));
   return { l: l.concat(Array.from(new Set(hatalar))), n };
 }
-module.exports = { kopyaDene };
+module.exports = { kopyaDene, veriKur, parola };
 if (require.main === module) (async () => { const { chromium } = require('playwright'); const b = await chromium.launch(), t = Date.now(); const s = await kopyaDene(b, '2026-12-08T10:00:00+03:00'); console.log(s.n + ' denetim, ' + s.l.length + ' hata, ' + (Date.now() - t) + ' ms\n' + s.l.join('\n')); await b.close(); process.exit(s.l.length ? 1 : 0); })();

@@ -25,6 +25,7 @@ const { tasarimDene } = require('./tasarim');
 const { geceDene } = require('./gece');
 const { grafikDene } = require('./grafik');
 const { karDene } = require('./kardurumu');
+const { anaDene, acilisDene } = require('./anasayfa');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
 const SAAT = '2026-12-08T10:00:00+03:00';
@@ -59,7 +60,9 @@ async function programiAc(tarayici, port, hatalar){
   p.on('console', m => { if (m.type() === 'error') hatalar.push('konsol: ' + m.text().slice(0, 300)); });
   p.on('dialog', d => d.dismiss().catch(() => {}));
   await p.goto('http://127.0.0.1:' + port + '/');
-  await p.waitForFunction(() => window.__ozerp && window.__ozerp.state().config && document.querySelector('#ozetCards .card'), null, { timeout: 30000 });
+  await p.waitForFunction(() => window.__ozerp && window.__ozerp.state().config && document.querySelector('#anaIzgara .ana-k'), null, { timeout: 30000 });
+  await p.evaluate(() => document.querySelector('.navbtn[data-tab="ozet"]').click()); // r492: program Ana Sayfa ile açılır; aşağıdaki denemeler Özet'ten başlar
+  await p.waitForSelector('#ozetCards .card', { state: 'attached', timeout: 30000 });
   await p.waitForTimeout(800);
   return p;
 }
@@ -379,6 +382,12 @@ async function sagTikTara(p, sekmeler){
     if (kayit18.length) l18.push('ekrandaki hata kaydı: ' + kayit18.join(' | '));
     console.log((l18.length ? '✗' : '✓') + ' kâr durumu: ' + kr.n + ' denetim' + (l18.length ? ', ' + l18.length + ' hata:\n  ' + l18.join('\n  ') : '; rakamlar Özet\'le aynı, tahmin yok'));
     if (l18.length) sonuc = 1;
+    // 19) r492: Ana Sayfa (kutular, düzenleme, yetki) ve programın hangi sayfayla açıldığı
+    const an = await Promise.all([anaDene(p), acilisDene(tarayici, SAAT)]), l19 = an[0].l.concat(an[1].l, hatalar.splice(0));
+    const kayit19 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit19.length) l19.push('ekrandaki hata kaydı: ' + kayit19.join(' | '));
+    console.log((l19.length ? '✗' : '✓') + ' ana sayfa: ' + (an[0].n + an[1].n) + ' denetim' + (l19.length ? ', ' + l19.length + ' hata:\n  ' + l19.join('\n  ') : '; rakamlar Özet\'le aynı, tutarlar gizli açılır, düzen kişinin kaydında'));
+    if (l19.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;
