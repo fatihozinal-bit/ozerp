@@ -240,3 +240,16 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - **Bu sayfada kural:** yalnız kayıtlardan çıkan rakam yazılır; tahmin ve plan sözü sayfada ve hesap pencerelerinde geçmez, test denetler. Bordrosu ya da kira
   belgesi girilmemiş ayın maaşı ve kirası Özet'teki gibi personel kartından ve kira kaleminden gelir (r355 ve r357, kullanıcı kararı).
 - "Faturası kesilmemiş sevk" kendi penceresini açar, "Ay sonu tahmini"ne gitmez. Özet'teki "Ay sonu tahmini" kartı ve Aylık Kapasite değişmedi.
+
+### r489: elde kalan kartta büyük, net kârın sağında
+
+- Kullanıcının isteği: "amortisman bizim cepten çıkmadığı halde neden çıkmış gibi, elde kalanı da büyük olarak sağda göster, altına + amortisman yaz ve hesaplar
+  doğru mu kontrol et".
+- Kartta iki büyük rakam var: solda net kâr, sağda elde kalan, altında "+ amortisman" ve tutarı. Dar kartta (telefonda bu ay ve geçen ay) alt alta. Elde kalan
+  artık kartın son satırı değildir; rengi kendi işaretinden gelir. Amortisman yoksa kart eskisi gibi tek rakamdır. Hesap değişmedi.
+- (i) balonu ve hesap pencereleri amortismanın neden düşülüp geri eklendiğini ve elde kalanın kasadaki para olmadığını yazar (müşteri henüz ödememiş olabilir).
+- **Kontrolde bulunanlar** (hesap değiştirilmedi, kullanıcının kararına bırakıldı):
+  - Alındığı yılın amortismanı tam yıldır (VUK) ve alış ayından aralığa bölünür: ekimde alınan makinenin ekim–aralık payı, sonraki yılın aylık payının dört
+    katıdır. Yılın toplamı ve vergi doğrudur, ayların net kârı düşük görünür; elde kalan etkilenmez.
+  - Karışık alış faturası (bir kısmı yatırım, bir kısmı gider): `ozetGiderKayitlari` faturanın tamamına ana türüyle bakar, `skBelgeKalemleri` kalem kalem bakar.
+    Ana tür giderse yatırım kalemi hem gidere hem amortismana girer; ana tür yatırımsa gider kalemleri hiçbir yere girmez. Özet'i de etkiler.

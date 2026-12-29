@@ -66,7 +66,7 @@ Test şunlara bakar:
    ara operasyon ve birkaç günlük kayıtla da denenir. Süzülen listenin adedi ve firesi grafiğin toplamıyla tutmalı. Çubuğa tıklayınca liste o döneme
    süzülmeli, yeniden tıklayınca önceki seçime dönmeli. Ürün rengi süzgeçle değişmemeli, tutar yetkisi olmayan ₺ görmemeli. Duruş Kayıtları'nda toplam
    süre kayıtlarla aynı olmalı. Klavye ve telefonda iki dokunuş da denenir.
-18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485–r488) Tamamlanan her ay ve bu ayın bugüne kadarı Özet'in kazanç ve vergi hesabıyla aynı olmalı ("Güncel" =
+18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485–r489) Tamamlanan her ay ve bu ayın bugüne kadarı Özet'in kazanç ve vergi hesabıyla aynı olmalı ("Güncel" =
    Özet › Genel toplam). Kartlar, listeler ve ay ay tablo ekranda göründüğü gibi toplanınca son rakamı vermeli, her rakam kendi hesap sayfasında geçmeli.
    Yalnız gerçekleşen rakamlar vardır: "tahmin", "plana göre" gibi sözler ne sayfada ne hesap pencerelerinde geçmeli; (i) balonları dışında cümle ve hüküm
    ("zarardayız" gibi) olmamalı. Bugün kesilen fatura Güncel'e ve bu aya hemen girmeli, geçen ayı değiştirmemeli. Amortisman varken (makine kartından ve
