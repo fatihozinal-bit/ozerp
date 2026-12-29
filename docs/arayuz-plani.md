@@ -230,3 +230,4 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Aylık Kapasite'deki "Kasaya kalan nakit" ile aynı hesaptır; Özet'teki "Elde kalan" (r451) buna KDV'den kalanı da ekler. Kredi anaparası ve makine alımı
   düşülmez, bu paradan ödenir. Test üç sayfayı karşılaştırır.
 - Tablodaki "Toplam" sütunu "Toplam net kâr" oldu: yanına elde kalan gelince neyin toplamı olduğu belli olsun.
+- Telefonda ay ay tablo (sayfada ve hesap pencerelerinde) sıkı yazılır: net kâr, elde kalan ve toplam yana kaydırmadan görünür, 360 piksellik ekranda da.

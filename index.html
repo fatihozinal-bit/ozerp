@@ -1097,6 +1097,8 @@ try { if (localStorage.getItem('ozerp_tema') === 'koyu') document.documentElemen
     .oz-detay .oz-mob { display: block; margin-top: 3px; font-size: var(--y2); color: var(--ink-soft); }
     .oz-detay th { white-space: normal; }
   }
+  /* r487: Kâr Durumu'nun ay ay tabloları telefonda sıkı yazılır: net kâr, elde kalan ve toplam yana kaydırmadan görünsün (360 px'e kadar) */
+  @media (max-width: 700px){ .kz-aylar :is(th, td), .kz-dar :is(th, td), .kz-dar tr.oz-detay-top td { font-size: var(--y2); padding-left: var(--b1); padding-right: var(--b1); } }
   /* r437: 13 haftalık nakit tablosu: telefonda Net sütunu gizli, tarih yılsız */
   .oz-n13 .oz-n13-kisa { display: none; }
   @media (max-width: 640px){
@@ -29249,6 +29251,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     S = telefonMu() ? one.concat(S) : S.concat(one);
     return { sutun: S, bas: ['Ay'].concat(S.map(function(c){ return c[1]; })), hucre: function(x){ return S.map(function(c){ var v = c[2] * x[c[0]], t = ozTlY(v); return one.indexOf(c) < 0 ? t : KY.pn(v, t); }); }, toplam: function(ad){ return [ad].concat(S.map(function(c){ return c[0] === 'toplam' ? '' : ozTlY(c[2] * kzTop(l, c[0])); })); } };
   }
+  function kzDar(bas, sat, top){ return '<div class="kz-dar">' + ozetDetayTablo(bas, sat, top) + '</div>'; } // penceredeki hali
   function kzAyKisa(ay){ return telefonMu() ? KBG_AY[Number(ay.slice(5, 7)) - 1] + ' ' + ay.slice(0, 4) : muhAyAdi(ay); }
 
   // ---------- Görünüm ----------
@@ -29443,7 +29446,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (I.amort > 0.5) sat.push(KY.ac(['− Amortisman', tlEur(-I.amort)], 'k:kz:amort~' + d));
       if (Math.abs(I.vergi) > 0.5) sat.push(KY.ac([I.vergi < 0 ? '+ Kurumlar vergisi' + KY.mt('(önceki aylarda ayrılandan geri)') : '− Kurumlar vergisi', tlEur(-I.vergi)], 'k:kz:vergi~' + d));
       var form = gAd + ' ' + S(I.fatura) + (I.iade > 0.5 ? ' − iade ' + S(I.iade) : '') + ' − gider ' + S(I.gider) + (I.amort > 0.5 ? ' − amortisman ' + S(I.amort) : '') + kzVergiYazi(I.vergi) + ' = net kâr <b>' + S(I.net) + '</b>' + kzEldeYazi(I.net, I.amort);
-      var AT = kzAyTablo(V, I.l), ayT = !top ? '' : KY.h4('Ay ay') + ozetDetayTablo(AT.bas, I.l.slice().reverse().map(function(x){ return KY.ac([esc(kzAyKisa(x.ay)) + (x.ay === V.bu ? KY.mt('güncel') : '')].concat(AT.hucre(x)), 'k:kz:net~' + x.ay); }), AT.toplam('Toplam · ' + I.l.length + ' ay'));
+      var AT = kzAyTablo(V, I.l), ayT = !top ? '' : KY.h4('Ay ay') + kzDar(AT.bas, I.l.slice().reverse().map(function(x){ return KY.ac([esc(kzAyKisa(x.ay)) + (x.ay === V.bu ? KY.mt('güncel') : '')].concat(AT.hucre(x)), 'k:kz:net~' + x.ay); }), AT.toplam('Toplam · ' + I.l.length + ' ay'));
       return { t: kzDonemAd(V, d) + ' · net kâr', h: KY.formul(form) + KY.kaynak((V.fat ? 'Satış Faturaları' : 'Üretim Kayıtları') + ', Giderler, Alış Faturaları, Bordro Özeti, kredi taksitleri (KDV hariç ₺)') + ozetDetayTablo(['Kalem', 'Tutar'], sat, ['= Net kâr', tlEur(I.net)]) + ayT,
         f: (d === 'bugun' || d === V.bu ? 'Bu ayın ' + (V.fat ? 'faturası bugüne kadar kesilendir' : 'üretimi bugüne kadardır') + '; maaşı, kirası ve kredi faizi ayın tamamıdır (Özet\'teki gibi). Ay sonunda beklenen rakam "Ay sonu tahmini"ndedir.<br>' : '') +
           'Özet\'teki kazançla aynı kayıtlar; üstüne amortisman ve kurumlar vergisi düşülür. Hesap Defteri kullanılmaz: ortağın cebinden ödediği harcama Giderler\'e ya da Alış Faturaları\'na girildiyse sayılır, yalnız deftere yazıldıysa sayılmaz. Makine ve demirbaş alımı gider değildir, amortisman olarak aylara dağılır. KDV kâra girmez. Satıra tıklayınca o kalemin hesabı açılır.' + kzEldeNot(I.amort), git: 'ozet', gitAd: 'Özet' };
@@ -29481,7 +29484,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     proj: function(V){
       var S = ozTlY, l = V.L, AT = kzAyTablo(V, l, true);
       return { t: 'Gelecek ' + KZ_ILERI + ' ay · bugünkü hızla', h: KY.formul(KZ_ILERI + ' ayın net kârı toplanır = <b>' + tlEur(V.ileriNet) + '</b>' + kzEldeYazi(V.ileriNet, kzTop(l, 'amort'))) + KY.kaynak(kzGidisYazi(V)) +
-          ozetDetayTablo(AT.bas, l.map(function(x){ return KY.ac([esc(kzAyKisa(x.ay))].concat(AT.hucre(x)), 'k:kz:ileri:' + x.ay); }), AT.toplam('Toplam')) +
+          kzDar(AT.bas, l.map(function(x){ return KY.ac([esc(kzAyKisa(x.ay))].concat(AT.hucre(x)), 'k:kz:ileri:' + x.ay); }), AT.toplam('Toplam')) +
           (V.P ? '<div class="helper kz-not">Aylık Kapasite\'deki plan aynen tutarsa bu ' + KZ_ILERI + ' ayın net kârı ' + KY.git('k:kz:plan', S(kzTop(V.P, 'net'))) + '</div>' : ''),
         f: '"Toplam net kâr" sütunu işin başından beridir. Bugünkü hızın ve giderlerin 12 ay sürdüğü varsayılır: fiyatlar, maaşlar, kira ve kur bugünkü gibi kalır; zam, yeni müşteri, yeni makine hesaba katılmaz. Ayların farkı çalışma saatinden (tatiller, gün sayısı) ve kredi faizinin azalmasından gelir.<br><b>Gelir</b>: ' + kzGelirYazi(V) + '<br><b>Gider</b>: ' + kzGiderYazi(V) + '<br><b>Vergi</b>: yıl içinde birikimli kâr × %' + fmt(V.oran) + '; zararla biten yıl sonrakine devreder.' + kzEldeNot(kzTop(l, 'amort')),
         git: 'kapasiteplan', gitAd: 'Aylık Kapasite' };
@@ -29502,7 +29505,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     plan: function(V){
       if (!V.P) return null; var S = ozTlY, l = V.P, AT = kzAyTablo(V, l, true), am = kzTop(V.G.concat([V.B], l), 'amort'), top = l[l.length - 1].toplam;
       return { t: esc(kzAyAd(l[l.length - 1].ay)) + ' sonu · plana göre', h: KY.formul(kzAyAd(V.bu) + ' sonu ' + S(V.B.toplam) + ' + ' + KZ_ILERI + ' ayın plandaki net kârı ' + S(kzTop(l, 'net')) + ' = <b>' + tlEur(top) + '</b>' + kzEldeYazi(top, am)) + KY.kaynak('Aylık Kapasite (ürün, makine, çalışma düzeni, personel ve gider kalemleri)') +
-          kzParcaTablo(V, 'plana göre', l, null, kzAyAd(l[l.length - 1].ay) + ' sonu') + KY.h4('Ay ay') + ozetDetayTablo(AT.bas, l.map(function(x){ return [esc(kzAyKisa(x.ay))].concat(AT.hucre(x)); }), AT.toplam('Toplam')),
+          kzParcaTablo(V, 'plana göre', l, null, kzAyAd(l[l.length - 1].ay) + ' sonu') + KY.h4('Ay ay') + kzDar(AT.bas, l.map(function(x){ return [esc(kzAyKisa(x.ay))].concat(AT.hucre(x)); }), AT.toplam('Toplam')),
         f: 'Aylık Kapasite sayfasında o ay seçilince görünen net kârla aynıdır: planlanan üretim tam yapılır, hepsi satılır ve giderler plandaki gibi olursa. Plan gerçekleşenden iyi görünüyorsa fark, plana ulaşamadığımız üretimden ya da planda olmayan giderden gelir.' + kzEldeNot(am), git: 'kapasiteplan', gitAd: 'Aylık Kapasite' };
     },
     // Kartların toplamı: 'bu' = bu ayın sonu (geçmiş + ay sonu tahmini), boş = 12 ay sonrası bugünkü hızla
@@ -29563,7 +29566,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function kzParcaTablo(V, not, L, k, ad){
     var r = (V.G.length ? [[kzDonemAd(V, 'tam'), 'gerçekleşen', V.G, 'k:kz:net~tam']] : []).concat([[kzAyAd(V.bu) + ' ayı', 'ay sonu tahmini', [V.B], 'tahmin']], L ? [['Gelecek ' + KZ_ILERI + ' ay', not, L, k]] : []);
     var x = r.map(function(p){ var t = {}; ['gelir', 'gider', 'amort', 'vergi', 'net', 'elde'].forEach(function(c){ t[c] = kzTop(p[2], c); }); return t; }), AT = kzAyTablo(V, x);
-    return ozetDetayTablo(['Dönem'].concat(AT.bas.slice(1)), r.map(function(p, i){ return KY.ac([esc(p[0]) + KY.mt(p[1])].concat(AT.hucre(x[i])), p[3]); }), AT.toplam('= ' + esc(ad)));
+    return kzDar(['Dönem'].concat(AT.bas.slice(1)), r.map(function(p, i){ return KY.ac([esc(p[0]) + KY.mt(p[1])].concat(AT.hucre(x[i])), p[3]); }), AT.toplam('= ' + esc(ad)));
   }
   // Ay ay toplanan bir kalemin sayfası (başından bugüne ya da son tamamlanan ayın sonuna)
   function kzAylik(V, d, ad, k, kf, kaynak, git, gitAd){

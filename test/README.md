@@ -70,7 +70,7 @@ Test şunlara bakar:
    Genel toplam), bu ayın sonu "Ay sonu tahmini"yle, plan Aylık Kapasite'yle aynı olmalı. Kartlar, listeler ve ay ay tablo ekranda göründüğü gibi
    toplanınca son rakamı vermeli, her rakam kendi hesap sayfasında geçmeli. Bugün kesilen fatura Güncel'e hemen girmeli, geçen ay sonunu değiştirmemeli.
    Amortisman varken (makine kartından ve Sabit Kıymet kartından denenir) elde kalan = net kâr + amortisman olmalı, Özet'teki ve Aylık Kapasite'deki rakamı
-   vermeli.
+   vermeli. Telefonda net kâr, elde kalan ve toplam yana kaydırmadan görünmeli; GitHub'daki yazı tipi daha geniştir, orada takılırsa tablo gerçekten dardır.
    Sayfada (i) balonları dışında cümle ve hüküm ("zarardayız" gibi) olmamalı. Grafik fareyle, klavyeyle ve dokunarak denenir. Maliyet yetkisi olmayan
    sayfayı görmemeli, Kasa & Banka'yı görmeyen kasa bölümlerini görmemeli. Geçmişi bir ay olan, ekside başlayan, yalnız bu ayı olan ve hiç kaydı olmayan
    işletmeyle de denenir. Yalnız Hesap Defteri'ne yazılan harcama ve oradaki Virgo borcu rakamları değiştirmemeli; Giderler'e girilen ortak harcaması

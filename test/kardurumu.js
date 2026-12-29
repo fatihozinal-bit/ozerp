@@ -143,7 +143,9 @@ async function karDene(p){
     const X = await eldeDene('makine kartı: '); yakin('makine kartı: ayda bedel ÷ süre', X.L[0].am, 60000);
     const dar = p.viewportSize(); // telefonda net kâr, elde kalan ve toplam yana kaydırmadan görünür
     try { await p.setViewportSize({ width: 390, height: 844 }); await E('(renderAllNow(), 0)'); await bekle(400);
-      tut('telefonda ilk üç rakam: net kâr, elde kalan, toplam; ekrana sığar', await p.evaluate(() => { const b = Array.from(document.querySelectorAll('.kz-aylar thead th')).slice(1, 4), w = b[0].closest('.tablewrap').getBoundingClientRect(); return [b.map(x => x.textContent), b[2].getBoundingClientRect().right <= w.right + 1]; }), [['Net kâr', 'Elde kalan', 'Toplam net kâr'], true]);
+      const ucu = sec => p.$$eval(sec + ' thead tr', l => { const b = Array.from(l[l.length - 1].cells).slice(1, 4), w = b[0].closest('.tablewrap').getBoundingClientRect(); return [b.map(x => x.textContent), b[2].getBoundingClientRect().right <= w.right + 1]; }), uc = [['Net kâr', 'Elde kalan', 'Toplam net kâr'], true];
+      tut('telefonda ilk üç rakam: net kâr, elde kalan, toplam; ekrana sığar', await ucu('.kz-aylar'), uc);
+      for (const k of ['proj', 'plan']){ await E('(ozetDetay("k:kz:' + k + '"), 0)'); await bekle(150); tut('telefonda ' + k + ' penceresinde ilk üç rakam ekrana sığar', await ucu('#formFields'), uc); await p.evaluate(() => document.getElementById('formIptal').click()); await bekle(50); }
       tut('telefonda elde kalan satırı taşmaz', await p.$$eval('#kzKarar .kz-kartlar .oz-kirilim', l => [l.length, l.filter(e => e.scrollWidth > e.clientWidth + 1).length]), [25, 0]);
     } finally { await p.setViewportSize(dar); await E('(renderAllNow(), 0)'); await bekle(400); }
     await E('(state.makineler = window.__m[0], state.tanimKayitlari = window.__m[1].concat([{ id: "skG1", tur: "sabitKiymet", ad: "Deneme tezgâhı", bedel: 1200000, omurYil: 10, yontem: "Normal", alisTarihi: "2026-03-10", hesap: "253" }]), renderAllNow(), 0)'); await bekle(150);
