@@ -254,7 +254,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   - Karışık alış faturası (bir kısmı yatırım, bir kısmı gider): `ozetGiderKayitlari` faturanın tamamına ana türüyle bakar, `skBelgeKalemleri` kalem kalem bakar.
     Ana tür giderse yatırım kalemi hem gidere hem amortismana girer; ana tür yatırımsa gider kalemleri hiçbir yere girmez. Özet'i de etkiler. r490'da düzeltildi.
 
-### r490: karışık alış faturasında her kalem kendi türüyle sayılır
+### r490: karışık alış faturasında her kalem kendi türüyle sayılır — 29.12.2026'da yayınlandı
 
 - Kullanıcı r489 kontrolünde çıkan hata için "hatayı düzelt" dedi. Kural: **faturanın her kuruşu ya gidere ya amortismana girer, bir kez.** Muhasebe fişi ve sabit
   kıymet kartları zaten kalem kalemdi; geri kalanı onlara uyduruldu.
