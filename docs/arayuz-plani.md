@@ -195,12 +195,10 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 
 - Kullanıcının sorusu: "bu işten kazanıyor muyuz, ne durumdayız, ne geldi, ne gitti, işin sonunda kârımız nedir, projeksiyon nedir". Menüde Özet ve
   Takvim'in yanında (telefonda menünün en üstünde) kendi sayfası var; Özet'e yeni bir şey eklenmedi.
-- Yeni bir hesap yoktur. Gelir, gider ve vergi Özet'in kayıtları; içinde bulunulan ayın sonu "Ay sonu tahmini"; sabit gider ve değişken gider oranı
-  Başabaş; plan Aylık Kapasite; kasa ve borçlar Kasa & Banka. Bu hesaplardan biri değişirse sayfa da değişir. Net kâr = kesilen fatura − iade −
-  gider − amortisman − kurumlar vergisi, KDV hariç; Özet gibi Hesap Defteri'ni kullanmaz (yalnız oraya yazılmış harcama gidere girmez). Son 90 günde
-  fatura yoksa ya da faturalar kullanıcıya kapalıysa gelir, üretimin satış karşılığıdır.
-- "Bugünkü hızla": gelecek 12 ayın geliri son iş günlerinin saatlik üretimi × ayın çalışma saati (kayıt azsa son 3 ayın ortalaması); gideri bugünkü maaş
-  ve kira + diğer sabit giderlerin ortalaması + o ayın kredi faizi + değişken gider oranı × gelir. Zam, kur ve yeni iş hesaba katılmaz.
+- Yeni bir hesap yoktur. Gelir, gider ve vergi Özet'in kayıtları; kasa ve borçlar Kasa & Banka. Bu hesaplardan biri değişirse sayfa da değişir. Net
+  kâr = kesilen fatura − iade − gider − amortisman − kurumlar vergisi, KDV hariç; Özet gibi Hesap Defteri'ni kullanmaz (yalnız oraya yazılmış harcama
+  gidere girmez). Son 90 günde fatura yoksa ya da faturalar kullanıcıya kapalıysa gelir, üretimin satış karşılığıdır.
+- İlk sürümdeki projeksiyon (ay sonu tahmini, "bugünkü hızla" ve "plana göre" 12 ay) r488'de kaldırıldı (aşağıda).
 - "Kasa, alacak, borç" toplamı yalnız para, alacak ve borçtur; makine, stok, faturası kesilmemiş sevk ve ortakların parası girmez. Hesap Defteri'ndeki
   Virgo hesabı da girmez: o defter ödenmiş her gideri "Virgo ödedi" sayıp borca yazar, kendi kasamızdan ödenen gider iki kez düşülürdü.
 - Özet ve maliyet yetkisi olan görür; kasa ve borç bölümleri ayrıca Kasa & Banka yetkisi ister. Rol sayfalarında ayrı seçilmez.
@@ -215,19 +213,30 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - **Bu sayfada kural:** cümle, hüküm ve "zarar" sözü yazılmaz; tutar ve işareti yazılır. Tanım (i) balonunda, hesap tıklanınca açılan penceredir. Test bunu
   denetler. Başabaş faturası ve "baştaki zarar hangi ay kapanıyor" satırları da kalktı (Başabaş Özet'te var).
 - **Güncel** = işin başından bugüne: tamamlanan aylar + bu ay bugüne kadar. Özet'in "Genel toplam"ıyla aynı kayıtlar ve aynı vergi zinciri; bu ayın
-  maaşı, kirası ve faizi ayın tamamıdır (r357'deki kullanıcı kararı), faturası bugüne kadardır. Ay başında bu yüzden düşer, ay ilerledikçe toparlar; ay sonu
-  tahmini yanındaki karttadır. Sabit Kıymet kartı yoksa makine kartının amortismanı da düşülür; Özet'in genel toplamı onu saymaz, fark oradan gelir.
-- Dört bölüm: "Net kâr" (beş kart: Güncel, geçen ay sonu, bu ay sonu tahmini, 12 ay sonrası bugünkü hızla ve plana göre; hepsi başından beri toplam, kartın
-  satırları toplanınca net kâr çıkar), "Kasa, alacak, borç", "Gelen ve giden" (açılışta Güncel; önceki aylar seçilir), "Ay ay ve 12 aylık tahmin"
-  (grafikte Güncel noktası, altında açık duran rakam tablosu).
+  maaşı, kirası ve faizi ayın tamamıdır (r357'deki kullanıcı kararı), faturası bugüne kadardır. Ay başında bu yüzden düşer, ay ilerledikçe toparlar. Sabit
+  Kıymet kartı yoksa makine kartının amortismanı da düşülür; Özet'in genel toplamı onu saymaz, fark oradan gelir.
+- Dört bölüm: "Net kâr" (kartın satırları toplanınca net kâr çıkar), "Kasa, alacak, borç", "Gelen ve giden" (açılışta Güncel; önceki aylar seçilir),
+  "Ay ay" (grafik ve açık duran rakam tablosu). Kartlar r488'de değişti.
 
 ### r487: "Elde kalan" — 29.12.2026'da yayınlandı, giriş doğrulandı
 
 - Kullanıcının sorusu: "Tahminlerde vs amortismanlar eksi, aslında o para geri cebe gelmiyor mu?" Evet: amortisman kasadan çıkan para değildir, makinenin
   parası alırken çıkmıştır. Kullanıcı "Elde kalanı ekle" dedi.
-- **Elde kalan = net kâr + amortisman, KDV hariç.** Beş kartın son satırı, ay ay tablonun sütunu; grafik kutusunda ve hesap pencerelerinde de yazar.
+- **Elde kalan = net kâr + amortisman, KDV hariç.** Kartların son satırı, ay ay tablonun sütunu; grafik kutusunda ve hesap pencerelerinde de yazar.
   Amortisman yoksa yazılmaz (net kârla aynıdır). Net kâr ve hesabı değişmedi.
-- Aylık Kapasite'deki "Kasaya kalan nakit" ile aynı hesaptır; Özet'teki "Elde kalan" (r451) buna KDV'den kalanı da ekler. Kredi anaparası ve makine alımı
-  düşülmez, bu paradan ödenir. Test üç sayfayı karşılaştırır.
+- Aylık Kapasite'deki "Kasaya kalan nakit" ile aynı kuraldır; Özet'teki "Elde kalan" (r451) ay sonu tahminidir ve KDV'den kalanı da ekler. Kredi anaparası
+  ve makine alımı düşülmez, bu paradan ödenir.
 - Tablodaki "Toplam" sütunu "Toplam net kâr" oldu: yanına elde kalan gelince neyin toplamı olduğu belli olsun.
 - Telefonda ay ay tablo (sayfada ve hesap pencerelerinde) sıkı yazılır: net kâr, elde kalan ve toplam yana kaydırmadan görünür, 360 piksellik ekranda da.
+
+### r488: yalnız gerçekleşen rakamlar, tahmin ve plan yok
+
+- Kullanıcının isteği: "plana göre gerçekleşen vs bunu yapmayalım direk neyse o olsun, bir planımız yok, planlanan denilen yer tahminden ibaret, orayı iptal
+  edelim bence şimdilik" ve "sadece anlık değerler, gerçekleşenlere odaklan".
+- Kalkanlar: ay sonu tahmini, "bugünkü hızla" ve "plana göre" 12 ay; hem kartlardan, grafikten ve tablodan, hem hesap pencerelerinden. "Gerçekleşen" gibi
+  ayırıcı sözler de kalktı. "Şimdilik" dendiği için: geri istenirse kod r487'dedir (`kzGidis`, `V.B`, `V.L`, `V.P`).
+- Kartlar: **Güncel** (başından bugüne) · **bu ay** · **geçen ay**. Tamamlanmış ay yoksa yalnız Güncel. Grafikte ve tabloda tamamlanan aylar ve bu ay var;
+  az ay varken grafik dar, tablo yanında; aylar çoğalınca grafik genişler, tablo altına iner. Tek ay varken grafik çizilmez.
+- **Bu sayfada kural:** yalnız kayıtlardan çıkan rakam yazılır; tahmin ve plan sözü sayfada ve hesap pencerelerinde geçmez, test denetler. Bordrosu ya da kira
+  belgesi girilmemiş ayın maaşı ve kirası Özet'teki gibi personel kartından ve kira kaleminden gelir (r355 ve r357, kullanıcı kararı).
+- "Faturası kesilmemiş sevk" kendi penceresini açar, "Ay sonu tahmini"ne gitmez. Özet'teki "Ay sonu tahmini" kartı ve Aylık Kapasite değişmedi.

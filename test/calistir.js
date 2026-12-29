@@ -373,11 +373,11 @@ async function sagTikTara(p, sekmeler){
     if (kayit17.length) l17.push('ekrandaki hata kaydı: ' + kayit17.join(' | '));
     console.log((l17.length ? '✗' : '✓') + ' üretim ve duruş grafikleri: ' + gr.n + ' denetim' + (l17.length ? ', ' + l17.length + ' hata:\n  ' + l17.join('\n  ') : '; toplamlar Özet ve listeyle aynı, tıklayınca liste süzülür'));
     if (l17.length) sonuc = 1;
-    // 18) r485: Kâr Durumu (kazanıyor muyuz, ne durumdayız, ne geldi ne gitti, işin sonunda ne kalır)
+    // 18) r485: Kâr Durumu (kazanıyor muyuz, ne durumdayız, ne geldi ne gitti)
     const kr = await karDene(p), l18 = kr.l.concat(hatalar.splice(0));
     const kayit18 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit18.length) l18.push('ekrandaki hata kaydı: ' + kayit18.join(' | '));
-    console.log((l18.length ? '✗' : '✓') + ' kâr durumu: ' + kr.n + ' denetim' + (l18.length ? ', ' + l18.length + ' hata:\n  ' + l18.join('\n  ') : '; rakamlar Özet, Ay sonu tahmini ve Aylık Kapasite ile aynı'));
+    console.log((l18.length ? '✗' : '✓') + ' kâr durumu: ' + kr.n + ' denetim' + (l18.length ? ', ' + l18.length + ' hata:\n  ' + l18.join('\n  ') : '; rakamlar Özet\'le aynı, tahmin yok'));
     if (l18.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));

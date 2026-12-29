@@ -20,12 +20,12 @@ module.exports = {
   'ozet.faturaGelir': `(function(){ var f = ozetFaturaGelir(); return { adet: f.kes.length, tl: f.tl, iadeTl: f.iadeTl, taslakTl: f.taslakTl, net: f.net }; })()`,
   'ozet.kasa': `(function(){ var k = ozetKasa(); return { simdi: k.simdi, nakit: k.nakit, kart: k.kart, hesaplar: k.l.map(function(x){ return [x.ad || (x.h && x.h.ad), x.tl != null ? x.tl : x.bakiye]; }) }; })()`,
   'kapasite.2026-12': `kpHesap('2026-12', kpPlan()).top`,
-  // r485: Kâr Durumu: ay ay [ay, gelir, gider, amortisman, vergi, net, toplam], plan, başabaş faturası; bugünkü durum satır satır; r486: "Güncel" (başından
-  // bugüne) ve geçen ay sonuna kadar gider grupları ile kasadan geçen para
+  // r485: Kâr Durumu: ay ay [ay, gelir, gider, amortisman, vergi, net, toplam], bugünkü durum satır satır; r486: "Güncel" (başından bugüne) ve geçen ay
+  // sonuna kadar gider grupları ile kasadan geçen para
   'karDurumu': `(function(){
     var V = kzVeri(), D = kzDurum(), f = function(x){ return [x.ay, x.gelir, x.gider, x.amort, x.vergi, x.net, x.toplam]; };
     var don = function(d){ var K = kzKasa(V, d), I = kzIs(V, d); return { net: I.net, gider: I.g, kasa: { bas: K.bas, son: K.son, once: K.v0, sonra: K.v1, kur: K.kur, l: K.l.map(function(x){ return [x.ad, x.tl]; }) } }; };
-    return { ay: V.n, guncel: f(V.simdi), gecmis: V.G.map(f), bu: f(V.B), ileri: V.L.map(f), plan: V.P.map(f), basabas: V.bas,
+    return { ay: V.n, guncel: f(V.simdi), gecmis: V.G.map(f),
       durum: { l: D.l.map(function(x){ return [x.ad, x.tl]; }), net: D.net, kredi: D.kredi, sonra: D.sonra, stok: D.stok, sevk: D.sevk }, bugun: don('bugun'), tam: don('tam') }; })()`,
   // r481: kaç günlük iş var. Gövde A'ya geçici olarak çubuk ölçüsü ve hammadde girişleri verilir: 1000 kg geldi, sonra 90 boy sayıldı, ertesi gün 3 m'lik 20 çubuk geldi
   'kapasite.kacGunlukIs': `(function(){ var st = state.stok, sp = state.siparisler;
