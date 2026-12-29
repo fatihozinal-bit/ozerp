@@ -229,7 +229,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Tablodaki "Toplam" sütunu "Toplam net kâr" oldu: yanına elde kalan gelince neyin toplamı olduğu belli olsun.
 - Telefonda ay ay tablo (sayfada ve hesap pencerelerinde) sıkı yazılır: net kâr, elde kalan ve toplam yana kaydırmadan görünür, 360 piksellik ekranda da.
 
-### r488: yalnız gerçekleşen rakamlar, tahmin ve plan yok
+### r488: yalnız gerçekleşen rakamlar, tahmin ve plan yok — 29.12.2026'da yayınlandı
 
 - Kullanıcının isteği: "plana göre gerçekleşen vs bunu yapmayalım direk neyse o olsun, bir planımız yok, planlanan denilen yer tahminden ibaret, orayı iptal
   edelim bence şimdilik" ve "sadece anlık değerler, gerçekleşenlere odaklan".
