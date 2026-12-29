@@ -266,7 +266,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   doğru olduğu bilinemez.
 - `test/kardurumu.js` sekiz fatura örneğiyle denetler; Özet kazancı ile gelir tablosu arasındaki farkın değişmediğine de bakar.
 
-### r491: "Kasa, alacak, borç"ta devreden KDV
+### r491: "Kasa, alacak, borç"ta devreden KDV — 29.12.2026'da yayınlandı
 
 - Kullanıcının sorusu: "Kâr Durumu'nda devreden KDV'ler dikkate alınıyor mu, onları geri alıyor muyuz, hesap doğru mu?" Net kâr KDV hariçtir ve doğrudur; devreden de KDV
   Beyanı zincirinde sonraki ayların KDV'sinden düşülüyordu. Eksik olan bu bölümdü: müşteri alacağı ve borçlar KDV dahil olduğu halde yalnız geçmiş ayların ödenecek
