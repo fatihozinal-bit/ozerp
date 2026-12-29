@@ -221,7 +221,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   satırları toplanınca net kâr çıkar), "Kasa, alacak, borç", "Gelen ve giden" (açılışta Güncel; önceki aylar seçilir), "Ay ay ve 12 aylık tahmin"
   (grafikte Güncel noktası, altında açık duran rakam tablosu).
 
-### r487: "Elde kalan"
+### r487: "Elde kalan" — 29.12.2026'da yayınlandı
 
 - Kullanıcının sorusu: "Tahminlerde vs amortismanlar eksi, aslında o para geri cebe gelmiyor mu?" Evet: amortisman kasadan çıkan para değildir, makinenin
   parası alırken çıkmıştır. Kullanıcı "Elde kalanı ekle" dedi.
