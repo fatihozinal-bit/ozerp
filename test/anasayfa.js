@@ -1,6 +1,6 @@
-// r492: Ana Sayfa — programın açılış sayfası; herkes kutularını kendi dizer. İki bölüm:
-//   anaDene(p)           örnek verili sayfada: rakamlar Özet'le aynı, tutarlar gizli açılır, her kutu her boyda sığar, düzenleme, yetki, canlı makine
-//   acilisDene(tarayici) taklit bulutta: hangi adres hangi sayfayı açar, düzen kullanıcı kaydında durur ve başka cihaza gelir, rolün düzeni, çıkış
+// r493: Ana Sayfa — programın açılış sayfası: arama, sayfa simgeleri, bekleyen işler, Atölye. İki bölüm:
+//   anaDene(p)           örnek verili sayfada: sayılar Özet'le aynı, tutar yazmaz, arama tek ve yerinde, simge düzenleme, yetki, makinelerin sırası, canlı makine
+//   acilisDene(tarayici) taklit bulutta: hangi adres hangi sayfayı açar, simgeler kullanıcı kaydında durur ve başka cihaza gelir, rolün düzeni, çıkış
 'use strict';
 const { sahteBulut, ADRES, OTURUM } = require('./bulut');
 const { veriKur, parola } = require('./kopya');
@@ -10,104 +10,97 @@ const denetim = l => { const f = (ad, bulunan, beklenen) => { f.n++; if (JSON.st
 async function anaDene(p){
   const l = [], tut = denetim(l), E = x => p.evaluate(x => { const d = window.__ozerp.hesapla(x); return d === undefined ? null : JSON.parse(JSON.stringify(d)); }, x), bekle = ms => p.waitForTimeout(ms);
   const tikla = s => p.evaluate(s => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, s);
-  const duzen = s => E('(ANA.yerel.anaDuzen = ' + JSON.stringify(s) + ', ANA.goster = false, gitSekme("ana"), anaCiz(), 0)');
-  const oku = () => E('anaMetin(anaListesi())'), kutu = k => p.evaluate(k => { const e = document.querySelector('#anaIzgara [data-anak="' + k + '"]'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : null; }, k);
-  const rakam = s => (String(s).match(/[−-]?₺[\d.]+/) || [''])[0].replace('-', '−');
+  const duzen = s => E('(ANA.yerel.anaDuzen = ' + JSON.stringify(s) + ', gitSekme("ana"), anaCiz(), 0)'), oku = () => E('anaListesi().join(" ")'), ofis = () => tikla('[data-anagor="ofis"]'), atolye = () => tikla('[data-anagor="atolye"]');
+  const cizili = () => p.$$eval('#anaSimge [data-simge]', x => x.map(e => e.dataset.simge).join(' ')), sayfa = () => E('aktifSekme()');
+  const pencere = () => p.evaluate(() => document.getElementById('formOverlay').classList.contains('open') ? document.getElementById('formTitle').textContent : '');
   const boy = p.viewportSize(), giris = await p.evaluate(() => { const g = document.getElementById('userGateOverlay'), a = g.classList.contains('open'); g.classList.remove('open'); return a; }); // giriş ekranı fareyi tutmasın
+  await E('(window.__anaS = { ie: state.isemirleri, du: state.duruslar, ur: state.uretim }, 0)');
   try {
-    await p.setViewportSize({ width: 1440, height: 900 }); await E('(ANA.yerel = {}, 0)'); await E('(gitSekme("ana"), 0)'); await bekle(200);
-    const hazir = await E('Object.keys(ANA_HAZIR).map(function(k){ return ANA_HAZIR[k][1]; })'), K = await E('Object.keys(ANA_K).map(function(k){ return [k, ANA_K[k].b, ANA_K[k].ad]; })');
-    tut('27 kutu', K.length, 27); tut('yönetici hazır düzenle başlar', await oku(), hazir[0]);
-    for (const h of hazir) tut('hazır düzen geçerli', await E('anaMetin(anaCoz(' + JSON.stringify(h) + '))'), h);
-    tut('bozuk kayıt düzeltilir', await E('anaMetin(anaCoz("ozet:x yok:s ozet:s toString:s hafta:s kasa"))'), 'ozet:s hafta:w kasa:s');
+    await p.setViewportSize({ width: 1440, height: 900 }); await E('(ANA.yerel = {}, localStorage.removeItem("ozerp_ana_gorunum"), gitSekme("ana"), anaCiz(), 0)'); await bekle(200);
+    const ILK = await E('ANA_ILK');
+    for (const k of Object.keys(ILK)) tut('hazır düzen geçerli: ' + k, await E('anaCoz(ANA_ILK.' + k + ').join(" ")'), ILK[k]);
+    tut('yönetici hazır düzenle başlar', [await cizili(), await p.$eval('#anaOfis', e => e.hidden)], [ILK.yonetici, false]);
+    tut('bozuk kayıt düzeltilir', await E('anaCoz("ozet yok ozet toString ana  stok:s stok").join(" ")'), 'ozet stok');
+    tut('sayfada tutar yok', await p.evaluate(() => /[₺€]/.test(document.getElementById('panel-ana').innerText)), false);
+    tut('kapalıyken düzenleme düğmeleri görünmez', await p.evaluate(() => ['anaBitti', 'anaIlk', 'anaEkle'].filter(x => { const e = document.getElementById(x); return e && e.offsetParent; })), []);
 
-    // Tutarlar gizli açılır; gösterilince Özet kartlarıyla aynı
-    await duzen('kasa:s kesilen:s gider:s kazanc:s aylikFatura:w aylikUretim:w odenecek:b tahsil:b faturasiz:s onay:b');
-    tut('açılışta tutar görünmez', await p.evaluate(() => /₺\s*[\d−-]/.test(document.getElementById('panel-ana').innerText)), false);
-    await tikla('#anaGoz'); tut('düğme gizle olur', await p.$eval('#anaGoz', b => [b.textContent, b.getAttribute('aria-pressed')]), ['Tutarları gizle', 'true']);
-    const ana = {}; for (const k of ['kasa', 'kesilen', 'gider', 'kazanc', 'aylikFatura']) ana[k] = rakam(await kutu(k));
-    await E('(gitSekme("ozet"), 0)'); await bekle(400);
-    const oz = await p.evaluate(() => { const o = {}; document.querySelectorAll('#ozetCards .card').forEach(c => { const a = c.querySelector('.label'), v = c.querySelector('.value'); if (a && v) o[a.textContent.replace(/[ⓘi]?\s*$/, '').trim().toLocaleLowerCase('tr')] = v.textContent.trim(); }); return o; });
-    const kart = re => rakam(oz[Object.keys(oz).find(k => re.test(k))] || JSON.stringify(oz));
-    tut('kesilen fatura Özet\'le aynı', ana.kesilen, kart(/fatura/)); tut('gider Özet\'le aynı', ana.gider, kart(/^gider/)); tut('kazanç Özet\'le aynı', ana.kazanc, kart(/kazanç|kâr/)); tut('kasa Özet\'le aynı', ana.kasa, kart(/kasa/));
-    tut('12 ay grafiğinin son ayı', ana.aylikFatura, ana.kesilen);
-    await E('(gitSekme("ana"), 0)');
-    const S = await E('(function(){ var S = sabahOzetiVeri(); return [S.odeme.length, S.tahBugun.length + S.tahGecmis.length, sevkFaturaVerisi().durum.faturasiz.length, onayIsleri().length]; })()');
-    tut('liste sayıları Sabah özeti ve Özet\'le aynı', await E('["odenecek", "tahsil", "faturasiz", "onay"].map(function(k){ return ANA_LISTE[k]().l.length; })'), S);
-    tut('örnek veride tahsilat ve onay var', S[1] > 1 && S[3] > 1, true);
-    tut('aylık üretim Özet\'le aynı', (await kutu('aylikUretim')).includes(await E('fmt(Math.round(ozetUretimKovala(function(g){ return g.slice(0, 7); }, "2026-12-01", "")["2026-12"].adet))')), true);
-    await tikla('#anaGoz');
-
-    // Her kutu, her boyda: hata yok, yazı kutudan taşmaz (PC ve telefon). Ödemesi, vergisi, sevkiyatı çok bir güne bakılır.
-    await E('(errorLog.length = 0, 0)');
-    for (const [w, h] of [[1440, 900], [390, 844], [320, 640]]){
-      await p.setViewportSize({ width: w, height: h }); await bekle(80);
-      for (const b of ['s', 'w', 'b']){
-        const x = K.filter(k => k[1].includes(b)); await duzen(x.map(k => k[0] + ':' + b).join(' '));
-        const r = await p.evaluate(() => [document.querySelectorAll('#anaIzgara .ana-k').length, document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('#anaIzgara .ana-g')].filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 || /Gösterilemedi/.test(e.textContent)).map(e => e.parentElement.dataset.anak + ' ' + e.scrollWidth + '×' + e.scrollHeight + ' / ' + e.clientWidth + '×' + e.clientHeight)]);
-        tut(w + ' px, boy ' + b, r, [x.length, 0, []]);
-      }
-    }
-    tut('kutular hatasız çizildi', await E('errorLog.slice()'), []);
-    await p.setViewportSize({ width: 1440, height: 900 }); await bekle(80);
-
-    // Kutular nereye götürür
-    await duzen('ozet:s kesilen:s hafta:w tahsil:b onay:b ara:w not:w');
-    const sayfa = () => E('aktifSekme()'), pencere = () => p.evaluate(() => document.getElementById('formOverlay').classList.contains('open') ? document.getElementById('formTitle').textContent : ''), kapat = () => p.evaluate(() => { if (document.querySelector('#formOverlay.open')) document.getElementById('formIptal').click(); });
-    await tikla('[data-anak="ozet"] button'); tut('Özet kutusu', await sayfa(), 'ozet'); await E('(gitSekme("ana"), 0)');
-    await tikla('[data-anak="kesilen"] button'); tut('tutar kutusu kendi sayfasını açar', await sayfa(), 'faturalar'); await E('(gitSekme("ana"), 0)');
-    await tikla('[data-anak="hafta"] [data-anagun="2026-12-13"]'); await bekle(250); tut('gün Takvim\'de açılır', [await sayfa(), await E('_tkGun')], ['takvim', '2026-12-13']); await E('(gitSekme("ana"), 0)');
-    await tikla('[data-anak="ara"] button'); tut('Arama kutusu', await p.evaluate(() => document.activeElement.id), 'globalArama');
-    await tikla('[data-anak="onay"] [data-onayac]'); await bekle(150); tut('onay penceresi yerinde açılır', [await sayfa(), !!(await pencere())], ['ana', true]); await kapat();
-    await tikla('[data-anak="tahsil"] .ana-bas'); await bekle(120); tut('listenin tamamı', await pencere(), 'Tahsil edilecek · ' + S[1]);
+    // Bekleyen işler: sayılar Sabah özeti ve Özet'le aynı; liste pencerede açılır, tutarlar gizli başlar
+    const S = await E('(function(){ var S = sabahOzetiVeri(); return [S.odeme.length, S.tahBugun.length + S.tahGecmis.length, onayIsleri().length, sevkFaturaVerisi().durum.faturasiz.length]; })()');
+    tut('bekleyen iş sayıları Özet\'le aynı', await p.$$eval('#anaBek .ana-kart b', x => x.map(e => Number(e.textContent))), S); tut('örnek veride tahsilat ve onay var', S[1] > 1 && S[2] > 1, true);
+    await tikla('[data-anatum="tahsil"]'); await bekle(120); tut('listenin tamamı', await pencere(), 'Tahsil edilecek · ' + S[1]);
     const govde = () => p.evaluate(() => [document.querySelectorAll('.ana-tum .ana-sat').length, (document.querySelector('.ana-tum').innerText.match(/₺\s?[\d.]+/g) || []).length]);
-    tut('pencerede de tutarlar gizli', await govde(), [S[1], 0]); await tikla('.ana-tum [data-anagoz]'); tut('pencerede tutarları göster', await govde(), [S[1], S[1]]);
+    tut('pencerede tutarlar gizli', await govde(), [S[1], 0]); await tikla('.ana-tum [data-anagoz]'); tut('pencerede tutarları göster', await govde(), [S[1], S[1]]);
+    await p.keyboard.press('Escape'); await bekle(80); await tikla('[data-anatum="tahsil"]'); await bekle(80); tut('yeniden açınca tutarlar yine gizli', await govde(), [S[1], 0]);
     const no = await p.evaluate(() => document.querySelector('.ana-tum [data-git]').dataset.git); await tikla('.ana-tum [data-git]'); await bekle(500);
     tut('satır kaydı açar', [await sayfa(), await pencere(), await p.evaluate(id => !!document.querySelector('#panel-faturalar [data-rid="' + id + '"]'), no.split('|')[1])], ['faturalar', '', true]);
+    await E('(gitSekme("ana"), 0)'); await tikla('[data-anatum="onay"]'); await bekle(100); await tikla('.ana-tum [data-onayac]'); await bekle(200); tut('onay penceresi yerinde açılır', [await sayfa(), !!(await pencere())], ['ana', true]); await p.keyboard.press('Escape'); await bekle(80);
 
-    // Düzenleme: düğmeler, geri al, klavye, fare ile taşıma, hazır düzenler
-    await duzen('ozet:s kar:s hafta:w kasa:s'); await tikla('#anaDuzenle'); await bekle(80);
+    // Arama: tek kutu; Ana Sayfa'da ortada, başka sayfada üst çubukta
+    const ara = () => p.evaluate(() => { const i = document.getElementById('globalArama'); return [document.querySelectorAll('#globalArama').length, i.closest('.topbar') ? 'üst çubuk' : i.closest('#anaAra') ? 'orta' : '?', /Ara…/.test(i.placeholder)]; });
+    tut('arama ortada', await ara(), [1, 'orta', false]); await E('(gitSekme("stok"), 0)'); tut('başka sayfada arama üst çubukta', [await ara(), await p.evaluate(() => document.querySelector('main > .topbar').children[1].className)], [[1, 'üst çubuk', true], 'arama-wrap']); await E('(gitSekme("ana"), 0)'); tut('dönünce yine ortada', await ara(), [1, 'orta', false]);
+    await p.keyboard.press('Control+k'); await p.keyboard.type('stok kart'); await bekle(150); tut('Ctrl+K ortadaki kutuya yazar', await p.evaluate(() => [document.activeElement.id, document.querySelector('#anaAra .arama-sonuc').classList.contains('acik')]), ['globalArama', true]);
+    await p.keyboard.press('Enter'); await bekle(200); tut('aramadan sayfa açılır, kutu yerine döner', [await sayfa(), await ara(), await p.$eval('#globalArama', i => i.value)], ['stok', [1, 'üst çubuk', true], '']); await E('(gitSekme("ana"), 0)');
+
+    // Simgeler: açma ve düzenleme (kaldır, ekle, başa döndür, klavye, fare)
+    await tikla('[data-simge="ozet"] .ana-b'); tut('Özet simgesi', await sayfa(), 'ozet');
+    await duzen('ozet kardurumu takvim kasabanka stok'); await tikla('#anaDuzenle'); await bekle(80);
     tut('düzenlemede tek ana düğme', await p.evaluate(() => [...document.querySelectorAll('#panel-ana .btn:not(.secondary)')].filter(b => b.offsetParent).map(b => b.textContent)), ['Bitti']);
-    await tikla('#anaBoy-hafta'); tut('boyut', await oku(), 'ozet:s kar:s hafta:b kasa:s'); await tikla('[data-anasil="kar"]'); tut('kaldır', await oku(), 'ozet:s hafta:b kasa:s');
-    await tikla('#anaGeri'); await tikla('#anaGeri'); tut('geri al', [await oku(), await p.$eval('#anaGeri', b => b.disabled)], ['ozet:s kar:s hafta:w kasa:s', true]);
-    await tikla('#anaEkle'); await tikla('[data-anakat="stok"]'); tut('kutu ekle', await oku(), 'ozet:s kar:s hafta:w kasa:s stok:s'); await tikla('[data-anakat="ozet"]'); tut('listeden kaldır', await oku(), 'kar:s hafta:w kasa:s stok:s');
-    tut('katalogda bütün kutular', await p.$$eval('#anaKatalog button', b => b.length), 27);
-    await p.focus('#anaTut-stok'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowUp'); tut('ok tuşuyla taşıma, odak kalır', [await oku(), await p.evaluate(() => document.activeElement.id)], ['kar:s stok:s hafta:w kasa:s', 'anaTut-stok']);
-    const orta = k => p.evaluate(k => { const r = document.querySelector('#anaIzgara [data-anak="' + k + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, k);
-    await p.keyboard.press('Escape'); await p.evaluate(() => scrollTo(0, 0)); await bekle(250);
-    const a = await orta('kasa'), b = await orta('kar'); await p.mouse.move(a[0], a[1]); await p.mouse.down(); await p.mouse.move(a[0] - 20, a[1] - 5); await p.mouse.move(b[0], b[1], { steps: 8 }); await bekle(300);
-    tut('taşırken yeri görünür', await p.evaluate(() => [!!document.querySelector('.ana-ucan'), document.querySelector('.ana-k.yer').dataset.anak]), [true, 'kasa']); await p.mouse.up(); await bekle(80);
-    tut('fareyle taşıma', [await oku(), await p.evaluate(() => [!!document.querySelector('.ana-ucan'), document.body.className.includes('ana-suru')])], ['kasa:s kar:s stok:s hafta:w', [false, false]]);
-    tut('düzenlerken sağ tık menüsü açılmaz', await p.evaluate(() => { document.querySelector('#anaIzgara .ana-k').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); return !!document.querySelector('.islem-menu'); }), false);
-    await tikla('[data-anahazir="muhasebe"]'); tut('hazır düzen', [await oku(), await p.$eval('[data-anahazir="muhasebe"]', b => b.classList.contains('aktif'))], [hazir[1], true]);
-    await E('(gitSekme("stok"), 0)'); await E('(gitSekme("ana"), 0)'); tut('sayfadan çıkınca düzenleme biter, düzen kalır', [await E('ANA.duzen'), await oku()], [false, hazir[1]]);
-    await duzen(''); tut('bütün kutular kaldırılmışsa', [await p.$$eval('#anaIzgara .ana-k', x => x.length), await p.$eval('.ana-bos', x => x.textContent)], [0, 'Ana sayfanız boşKutu ekle']);
+    await tikla('[data-simge="stok"] .ana-b'); tut('düzenlerken simge sayfa açmaz', await sayfa(), 'ana');
+    await tikla('[data-anasil="kardurumu"]'); tut('kaldır', [await oku(), await cizili()], ['ozet takvim kasabanka stok', 'ozet takvim kasabanka stok']);
+    await tikla('#anaEkle'); await bekle(100); tut('simge ekle penceresinde her sayfa var', await p.evaluate(() => { const v = [...document.querySelectorAll('.ana-kat [data-anakat]')].map(b => b.dataset.anakat), m = [...document.querySelectorAll('.sidebar .navbtn[data-tab]:not(.yetkisiz)')].map(b => b.dataset.tab).filter(t => t !== 'ana'); return m.filter(t => !v.includes(t)).concat(v.filter((t, i) => v.indexOf(t) !== i)); }), []);
+    await tikla('[data-anakat="raporlar"]'); await tikla('[data-anakat="mizan"]'); await tikla('[data-anakat="ozet"]'); tut('pencereden ekle ve kaldır', [await oku(), await p.$eval('[data-anakat="mizan"]', b => [b.textContent.slice(-6), b.getAttribute('aria-pressed')])], ['takvim kasabanka stok raporlar mizan', ['Kaldır', 'true']]);
+    await p.keyboard.press('Escape'); await bekle(80); tut('Esc pencereyi kapatır, düzenleme sürer', [await pencere(), await E('ANA.duzen')], ['', true]);
+    await p.focus('#anaEkle'); await p.keyboard.press('Enter'); await bekle(100); await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press('Escape'); await bekle(80); tut('odak pencerede değilken de Esc yalnız pencereyi kapatır', [await pencere(), await E('ANA.duzen')], ['', true]);
+    tut('kendi çizimi olmayan sayfa menüdeki simgesiyle', await p.evaluate(() => { const s = document.querySelector('[data-simge="mizan"] svg'); return s.innerHTML.length > 10 && s.getBoundingClientRect().width > 20; }), true);
+    await p.focus('#anaTut-stok'); await p.keyboard.press('ArrowLeft'); tut('ok tuşuyla taşıma, odak kalır', [await oku(), await p.evaluate(() => document.activeElement.id)], ['takvim stok kasabanka raporlar mizan', 'anaTut-stok']);
+    await p.keyboard.press('Delete'); tut('Delete ile kaldırma, odak yandakine geçer', [await oku(), await p.evaluate(() => document.activeElement.id)], ['takvim kasabanka raporlar mizan', 'anaTut-kasabanka']);
+    const orta = k => p.evaluate(k => { const r = document.querySelector('#anaSimge [data-simge="' + k + '"] .ana-ik').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, k);
+    await p.evaluate(() => scrollTo(0, 0)); await bekle(250); const a = await orta('mizan'), b = await orta('takvim'); await p.mouse.move(a[0], a[1]); await p.mouse.down(); await p.mouse.move(a[0] - 20, a[1] + 5); await p.mouse.move(b[0], b[1], { steps: 8 }); await bekle(300);
+    tut('taşırken yeri görünür, Ekle sonda kalır', await p.evaluate(() => [!!document.querySelector('.ana-ucan'), document.querySelector('.ana-s.yer').dataset.simge, document.querySelector('.ana-s.ekle').style.order]), [true, 'mizan', '999']); await p.mouse.up(); await bekle(80);
+    tut('fareyle taşıma', [await oku(), await cizili(), await p.evaluate(() => [!!document.querySelector('.ana-ucan'), document.body.className.includes('ana-suru')])], ['mizan takvim kasabanka raporlar', 'mizan takvim kasabanka raporlar', [false, false]]);
+    tut('düzenlerken sağ tık menüsü açılmaz', await p.evaluate(() => { document.querySelector('#anaSimge .ana-s .ana-b').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); return !!document.querySelector('.islem-menu.acik, .islem-menu:not([hidden]) button'); }), false);
+    await tikla('#anaIlk'); tut('baştaki hâline döndür', [await oku(), await p.$eval('#anaIlk', b => b.hidden)], [ILK.yonetici, true]);
+    await tikla('[data-anasil="ozet"]'); await E('(gitSekme("stok"), 0)'); await E('(gitSekme("ana"), 0)'); tut('sayfadan çıkınca düzenleme biter, düzen kalır', [await E('ANA.duzen'), await oku()], [false, ILK.yonetici.replace('ozet ', '')]);
+    await duzen(''); tut('bütün simgeler kaldırılabilir', [await cizili(), await p.$eval('#anaDuzenle', b => b.offsetParent !== null)], ['', true]);
 
-    // Not: yazarken sayfa yenilense de yazı ve odak bozulmaz
-    await duzen('not:w'); await p.focus('#anaNotKutu'); await p.keyboard.type('takım <b>al</b>'); await E('(renderAllNow(), 0)'); await p.keyboard.type('!');
-    tut('not', [await p.evaluate(() => [document.activeElement.id, document.activeElement.value]), await E('ANA.yerel.anaNot')], [['anaNotKutu', 'takım <b>al</b>!'], 'takım <b>al</b>!']);
-    await p.evaluate(() => document.activeElement.blur()); await E('(gitSekme("ozet"), gitSekme("ana"), 0)'); tut('not yerinde', await p.$eval('#anaNotKutu', x => x.value), 'takım <b>al</b>!');
+    // Yetki: göremediği sayfanın simgesi, kartı, Atölye'si yok; düzeni saklı kalır
+    const rol = (izin, is) => p.evaluate(([izin, is]) => window.__ozerp.hesapla('(function(){ var e = sekmeIzinli, m = maliyetGorur, r = aktifRol; aktifRol = function(){ return "Deneme"; }; maliyetGorur = function(){ return false; }; sekmeIzinli = function(t){ return ' + JSON.stringify(izin) + '.indexOf(t) > -1; }; try { return ' + is + '; } finally { sekmeIzinli = e; maliyetGorur = m; aktifRol = r; } })()'), [izin, is]);
+    await duzen('ozet kasabanka stok kardurumu takvim');
+    tut('yetkisiz simge çizilmez, düzende saklıdır', await rol(['ana', 'ozet', 'takvim', 'stok'], '(anaCiz(), [anaGorunen().join(" "), anaListesi().join(" "), document.querySelectorAll("#anaSimge [data-simge]").length, byId("anaBekBlok").hidden, byId("anaSec").hidden])'), ['ozet stok takvim', 'ozet kasabanka stok kardurumu takvim', 3, true, true]);
+    tut('yetkisiz sayfa eklenemez', await rol(['ana', 'ozet', 'stok'], '(anaDuzenle(), anaEkleAc(), (function(){ var r = Array.prototype.map.call(document.querySelectorAll(".ana-kat [data-anakat]"), function(x){ return x.dataset.anakat; }).sort().join(" "); byId("formOverlay").querySelector(".ana-kat"); anaBitir(true); return r; })())'), 'ozet stok'); await p.keyboard.press('Escape'); await bekle(80);
+    tut('tutar görmeyen, tutarı pencerede de göremez', await rol(['ana', 'ozet', 'faturalar'], '(anaTum("tahsil"), [!!document.querySelector(".ana-tum [data-anagoz]"), /₺/.test(document.querySelector(".ana-tum").textContent), document.querySelectorAll(".ana-tum .ana-sat").length > 1])'), [false, false, true]); await p.keyboard.press('Escape'); await bekle(80);
+    tut('Özet yetkisi yoksa Ana Sayfa da yok', await E('(function(){ var e = rolSekmeleri; rolSekmeleri = function(){ return ["operator", "stok"]; }; var r = aktifRol; aktifRol = function(){ return "Operatör"; }; try { return [sekmeIzinli("ana"), sekmeIzinli("stok")]; } finally { rolSekmeleri = e; aktifRol = r; } })()'), [false, true]);
+    tut('rolün başlangıç düzeni ve görünümü', await E('["Muhasebe", "Kalite", "Yönetici"].map(function(x){ var r = aktifRol; aktifRol = function(){ return x; }; try { return [anaVarsayilan(), anaGorunum()]; } finally { aktifRol = r; } })'), [[ILK.muhasebe, 'ofis'], [ILK.uretim, 'atolye'], [ILK.yonetici, 'ofis']]);
 
-    // Yetki: göremediği sayfanın kutusu ne sayfada ne listede; düzeni saklı kalır
-    const rol = (izin, is) => p.evaluate(([izin, is]) => window.__ozerp.hesapla('(function(){ var e = sekmeIzinli, m = maliyetGorur, r = aktifRol; aktifRol = function(){ return "Deneme"; }; maliyetGorur = function(){ return false; }; sekmeIzinli = function(t){ return ' + JSON.stringify(izin) + '.indexOf(t === "takvim" || t === "ana" ? "ozet" : t) > -1; }; try { return ' + is + '; } finally { sekmeIzinli = e; maliyetGorur = m; aktifRol = r; anaCiz(); } })()'), [izin, is]);
-    await duzen('ozet:s kasa:s kesilen:s faturalar:s kar:s odenecek:s onay:s stok:s hafta:w');
-    tut('yetkisiz kutu çizilmez, düzende saklıdır', await rol(['ozet', 'stok'], '(anaCiz(), [anaMetin(anaGorunen()), anaMetin(anaListesi()), Array.prototype.map.call(document.querySelectorAll("#anaIzgara .ana-k"), function(x){ return x.dataset.anak; }).join(" "), byId("anaGoz").hidden])'), ['ozet:s stok:s hafta:w', 'ozet:s kasa:s kesilen:s faturalar:s kar:s odenecek:s onay:s stok:s hafta:w', 'ozet stok hafta', true]);
-    tut('katalog ve hazır düzenler yetkiye göre', await rol(['ozet', 'stok'], '(anaDuzenle(), anaDolap(true), (function(){ var r = [Array.prototype.map.call(document.querySelectorAll("#anaKatalog button"), function(x){ return x.dataset.anakat; }).join(" "), Array.prototype.map.call(document.querySelectorAll("#anaHazir button"), function(x){ return x.dataset.anahazir; }).join(" ")]; anaBitir(true); return r; })())'),
-      ['ozet takvim stok hafta makineler aylikUretim plan ara not doviz son', 'atolye']);
-    tut('Özet yetkisi yoksa Ana Sayfa da yok', await E('(function(){ var e = rolSekmeleri; rolSekmeleri = function(){ return ["operator", "stok"]; }; var r = aktifRol; aktifRol = function(){ return "Operatör"; }; try { return [sekmeIzinli("ana"), sekmeIzinli("ozet"), sekmeIzinli("stok"), ilkIzinliSekme() === "ana"]; } finally { rolSekmeleri = e; aktifRol = r; } })()'), [false, false, true, false]);
-    tut('rolün başlangıç düzeni', await E('["Muhasebe", "Kalite", "Yönetici"].map(function(x){ var r = aktifRol; aktifRol = function(){ return x; }; try { return anaVarsayilan(); } finally { aktifRol = r; } })'), [hazir[1], hazir[2], hazir[0]]);
+    // Atölye: iş emri yokken son üretim; varken Üretim Planı'ndaki sıra, kalan adet, gecikme, duruş
+    await duzen(ILK.yonetici); await atolye(); const metin = () => p.$eval('#anaAtolye', e => e.innerText.replace(/\s+/g, ' ')), sutun = i => p.evaluate(i => { const e = document.querySelectorAll('#anaAtolye .ana-sutun')[i]; return e ? [e.querySelector('h2').textContent].concat([...e.querySelectorAll('.ana-is')].map(x => x.innerText.replace(/\s+/g, ' ').trim())) : null; }, i);
+    tut('iş emri yokken', [await p.$$eval('#anaAtolye .ana-sutun', x => x.length), (await metin()).match(/Sırada iş yok/g).length, /Açık iş emri yok/.test(await metin())], [await E('state.makineler.length'), await E('state.makineler.length'), true]);
+    await E(`(function(){ var u = state.uretim.find(function(k){ return k.makineId === "m1"; }), I = function(id, m, bas, plan, ek){ return Object.assign({ id: id, isEmriNo: "İE-" + id, stokId: "s1", urunAdi: "Parça " + id, planlanan: plan, planMakineId: m, planBaslangic: bas, termin: "2026-12-30", durum: "Açık", oncelik: "Normal", gerekliOperasyonlar: [] }, ek); };
+      state.isemirleri = [I("3", "m1", "2026-12-10", 300), I("1", "m1", "2026-12-01", 1000, { termin: "2026-12-05" }), I("2", "m1", "2026-12-10", 200, { oncelik: "Acil" }), I("4", "m1", "2026-12-12", 50), I("5", "m1", "2026-12-13", 60), I("6", "m2", "2026-12-02", 100, { durum: "İptal" }), I("7", "", "", 700), I("8", "m2", "2026-12-03", 40)];
+      state.uretim = state.uretim.concat([Object.assign({}, u, { id: "az1", isEmriId: "1", adet: 400, tarih: "2026-12-07" }), Object.assign({}, u, { id: "az2", isEmriId: "8", adet: 40, tarih: "2026-12-07" })]);
+      state.duruslar = state.duruslar.concat([{ id: "az", makineId: "m3", tarih: "2026-12-08", baslangic: "09:10", bitis: "" }]); anaCiz(); return 0; })()`);
+    const m1 = await sutun(0); tut('makinenin sırası Üretim Planı\'yla aynı', m1.slice(1), ['Sıradaki iş Parça 1 İE-1 · 3 gün gecikti 600 kaldı', 'Parça 2 İE-2 · kalan 200 · acil', 'Parça 3 İE-3 · kalan 300']); tut('kalanı sayıyla', await p.$eval('#anaAtolye .ana-daha', b => b.textContent), '+2 iş daha');
+    tut('ilerleme çubuğu', await p.$eval('#anaAtolye .ana-yol i', i => i.style.width), '40%'); tut('iptal ve biten iş sırada değil', /^Sırada iş yok/.test((await sutun(1))[1]), true); tut('duruştaki makine', /duruşta/.test(await p.$$eval('#anaAtolye .ana-sutun p', x => x[2].textContent)), true);
+    tut('makinesi seçilmemiş işler ayrı sütunda', await sutun(3), ['Makinesi seçilmemiş', 'Parça 7 İE-7 · kalan 700']);
+    tut('görünüm hatırlanır', [await E('anaGorunum()'), await p.$eval('#anaOfis', e => e.hidden)], ['atolye', true]); await tikla('#anaAtolye .ana-is.ilk'); await bekle(300); tut('iş kartı iş emrini açar', await sayfa(), 'isemirleri'); await E('(gitSekme("ana"), 0)');
+    tut('İş Emirleri yetkisi yoksa kart düğme değil', await rol(['ana', 'ozet', 'kayitlar'], '(anaCiz(), document.querySelectorAll("#anaAtolye button").length)'), 0);
 
-    // Makineler: son üretim kaydı; köprü bağlıysa canlı durum; köprü susarsa "Veri gelmiyor"
-    await duzen('makineler:b'); const mk = await kutu('makineler');
-    const sonGun = await E('state.makineler.map(function(m){ return [m.ad, tumUretimKayitlari().filter(function(k){ return k.makineId === m.id; }).map(function(k){ return k.tarih; }).sort().pop()]; })'); // CNC denemesi bugüne kayıt eklemiş olabilir: beklenen, kayıtlardan
-    tut('son üretim kaydı', [/^Makineler son üretim kaydı /.test(mk), sonGun.length, sonGun.filter(x => { const g = Math.round((Date.parse('2026-12-08') - Date.parse(x[1])) / 864e5); return !mk.includes(x[0] + ' ' + (g ? g + ' gün önce' : 'bugün') + ' '); })], [true, 3, []]);
-    await p.evaluate(() => { const T = window.__anaT = { cnc_kopru: [{ id: 'k', son: '2026-12-08T09:59:50+03:00' }], cnc_canli: [{ makine_id: 'm1', kopru: 'k', durum: 'calisiyor', durum_bas: '2026-12-08T09:18:00+03:00', program: 'O9', sayac: 120, hedef: 300 }, { makine_id: 'm3', kopru: 'k', durum: 'alarm', durum_bas: '2026-12-08T09:40:00+03:00', program: '', sayac: null, hedef: null }] }; window.__anaSb = { from: a => ({ select: () => Promise.resolve({ data: T[a], error: null }) }) }; });
-    const eskiCnc = 'window.__anaE = window.__anaE || { sb: cncSb, k: CNC.kurulu, o: CNC.ornek, y: state.makineler.map(function(m){ return m.cncYontem; }) }';
-    await E('(' + eskiCnc + ', cncSb = window.__anaSb, CNC.kurulu = null, CNC.ornek = null, CNC.farklar = [], CNC.kayma = 0, state.makineler.forEach(function(m){ m.cncYontem = "focas"; }), ANA.okundu = 0, anaCncOku(), 0)'); await bekle(100);
-    const m = await kutu('makineler'); tut('canlı durum, alarm önce', [/^Makineler canlı/.test(m), m.indexOf('Dik işlem merkezi Alarm') > 0 && m.indexOf('Dik işlem merkezi Alarm') < m.indexOf('CNC Torna 1 Çalışıyor'), /120 \/ 300/.test(m), /CNC Torna 2 1 gün önce/.test(m)], [true, true, true, true]);
-    await p.evaluate(() => { window.__anaT.cnc_kopru[0].son = '2026-12-08T09:40:00+03:00'; }); await E('(ANA.okundu = 0, anaCncOku(), 0)'); await bekle(100); tut('köprü susunca çalışıyor demez', /CNC Torna 1 Veri gelmiyor/.test(await kutu('makineler')), true);
+    // Canlı makine: köprü bağlıysa durumu; köprü susarsa "Veri gelmiyor"
+    await p.evaluate(() => { const T = window.__anaT = { cnc_kopru: [{ id: 'k', son: '2026-12-08T09:59:50+03:00' }], cnc_canli: [{ makine_id: 'm1', kopru: 'k', durum: 'calisiyor', durum_bas: '2026-12-08T09:18:00+03:00', program: 'O9', sayac: 120, hedef: 300 }, { makine_id: 'm3', kopru: 'k', durum: 'alarm', durum_bas: '2026-12-08T09:50:00+03:00' }] }; window.__anaSb = { from: ad => ({ select: () => Promise.resolve({ data: T[ad], error: null }) }) }; });
+    await E('(window.__anaE = { sb: cncSb, k: CNC.kurulu, o: CNC.ornek, y: state.makineler.map(function(m){ return m.cncYontem; }) }, cncSb = window.__anaSb, CNC.kurulu = null, CNC.ornek = null, CNC.farklar = [], CNC.kayma = 0, state.makineler.forEach(function(m){ m.cncYontem = "focas"; }), ANA.okundu = 0, anaCiz(), anaCncOku(), 0)'); await bekle(120);
+    const durum = () => p.$$eval('#anaAtolye .ana-sutun p', x => x.slice(0, 3).map(e => e.textContent)); const d1 = await durum(); tut('canlı durum', [/^Çalışıyor · 120 \/ 300$/.test(d1[0]), /^Alarm/.test(d1[2])], [true, true]);
+    await p.evaluate(() => { window.__anaT.cnc_kopru[0].son = '2026-12-08T09:40:00+03:00'; }); await E('(ANA.okundu = 0, anaCncOku(), 0)'); await bekle(120); tut('köprü susunca çalışıyor demez', /^Veri gelmiyor/.test((await durum())[0]), true);
     await E('(cncSb = window.__anaE.sb, CNC.kurulu = window.__anaE.k, CNC.ornek = window.__anaE.o, CNC.farklar = [], CNC.kayma = 0, CNC.kopru = {}, state.makineler.forEach(function(m, i){ if (window.__anaE.y[i] === undefined) delete m.cncYontem; else m.cncYontem = window.__anaE.y[i]; }), ANA.canli = null, 0)');
-  } finally { await p.setViewportSize(boy); await E('(ANA.duzen && anaBitir(true), ANA.yerel = {}, ANA.goster = false, anaCiz(), 0)'); if (giris) await p.evaluate(() => document.getElementById('userGateOverlay').classList.add('open')); }
+
+    // Her boyda sığar (ofis, düzenleme, atölye)
+    for (const [w, h] of [[1440, 900], [960, 800], [390, 844], [320, 640]]){
+      await p.setViewportSize({ width: w, height: h }); await bekle(100); const r = [], olc = () => p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('#panel-ana :is(.ana-ad, .ana-kart, .ana-is, h2, .ana-sec button, .btn)')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.slice(0, 20))]);
+      await atolye(); r.push(await olc()); await ofis(); r.push(await olc()); await tikla('#anaDuzenle'); await bekle(40); r.push(await olc()); await tikla('#anaBitti'); tut(w + ' px sığar', r, [[0, []], [0, []], [0, []]]);
+    }
+  } finally {
+    await p.setViewportSize(boy); await E('(state.isemirleri = window.__anaS.ie, state.duruslar = window.__anaS.du, state.uretim = window.__anaS.ur, ANA.duzen && anaBitir(true), ANA.yerel = {}, localStorage.removeItem("ozerp_ana_gorunum"), anaCiz(), 0)');
+    if (giris) await p.evaluate(() => document.getElementById('userGateOverlay').classList.add('open'));
+  }
   return { l, n: tut.n };
 }
 
@@ -119,41 +112,41 @@ async function acilisDene(tarayici, saat){
     const C = { p: null }; C.sayfa = async adres => { if (C.p) await C.p.close(); C.p = await ctx.newPage(); if (!C.gercekSaat) await C.p.clock.setFixedTime(new Date(saat)); C.p.on('pageerror', e => hatalar.push('sayfa hatası: ' + e.message)); await C.p.goto(ADRES + (adres || '')); };
     C.bekle = (f, a) => C.p.waitForFunction(f, a, { timeout: 20000 }); C.hazir = () => C.bekle(() => !document.getElementById('acilisEkrani') && /bağlı/.test(document.getElementById('statusBox').textContent) && document.getElementById('guncelNot').hidden);
     C.giris = async (id, sifre) => { await C.bekle(() => document.querySelector('#userGateOverlay.open') && !document.getElementById('acilisEkrani')); await C.p.click('[data-gateuser="' + id + '"]'); await C.p.fill('#gatePw1', sifre); await C.p.click('#gateGirisBtn'); await C.bekle(() => !document.querySelector('#userGateOverlay.open')); await C.p.waitForTimeout(250); };
-    C.yer = () => C.p.evaluate(() => [document.querySelector('section.panel.active').id.slice(6), location.hash]); C.kutular = () => C.p.$$eval('#anaIzgara .ana-k', x => x.map(e => e.dataset.anak + ':' + e.className.split(' ')[1]).join(' ')); C.kapat = () => ctx.close(); return C;
+    C.yer = () => C.p.evaluate(() => [document.querySelector('section.panel.active').id.slice(6), location.hash]); C.simgeler = () => C.p.$$eval('#anaSimge [data-simge]', x => x.map(e => e.dataset.simge).join(' ')); C.kapat = () => ctx.close(); return C;
   }
   const yeni = () => { const v = veriKur(); v['kullanicilar/k4'] = Object.assign({ ad: 'Muhasebe Dört', rol: 'Muhasebe' }, parola('4444')); return sahteBulut(v); };
   const isler = [
     async function acilisAdresi(){
       const C = await cihaz(yeni()); C.gercekSaat = true; // sabit saat, tarayıcının "bu sayfa nasıl açıldı" bilgisini (performance) boşaltıyor
       await C.sayfa(); await C.giris('k1', '1111'); await C.hazir(); await C.p.waitForTimeout(400);
-      tut('program Ana Sayfa ile açılır', await C.yer(), ['ana', '#ana']); tut('ada göre selam', await C.p.$eval('#anaSelam', e => /^(Günaydın|İyi günler|İyi akşamlar|İyi geceler), Yönetici$/.test(e.textContent)), true);
+      tut('program Ana Sayfa ile açılır', await C.yer(), ['ana', '#ana']); tut('açılışta tutar yok', await C.p.evaluate(() => /[₺€]/.test(document.getElementById('panel-ana').innerText)), false);
       tut('açılışta Özet çizilmez', await C.p.$$eval('#ozetCards .card', x => x.length), 0);
       for (const [adres, yer] of [['#ozet', ['ana', '#ana']], ['#/ozet', ['ozet', '#/ozet']], ['#faturalar', ['faturalar', '#faturalar']], ['#yokboyle', ['ana', '#ana']]]){ await C.sayfa(adres); await C.hazir(); await C.p.waitForTimeout(300); tut('adres ' + adres, await C.yer(), yer); }
-      await C.sayfa(); await C.hazir(); await C.p.waitForTimeout(200); await C.p.click('[data-anak="ozet"] button'); await C.p.waitForTimeout(200); tut('Özet kutusu Özet\'i açar', await C.yer(), ['ozet', '#ozet']);
+      await C.sayfa(); await C.hazir(); await C.p.waitForTimeout(200); await C.p.click('[data-simge="ozet"] button'); await C.p.waitForTimeout(200); tut('Özet simgesi Özet\'i açar', await C.yer(), ['ozet', '#ozet']);
       await C.p.reload(); await C.hazir(); await C.p.waitForTimeout(300); tut('yenileyince Özet\'te kalır', await C.yer(), ['ozet', '#ozet']);
       await C.p.goBack(); await C.p.waitForTimeout(300); tut('Geri Ana Sayfa\'ya döner', (await C.yer())[0], 'ana');
       const sekmede = s => C.p.evaluate(s => { let ac = ''; window.open = x => { ac = x; }; document.querySelector(s).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 })); [...document.querySelectorAll('.islem-menu button')].find(b => /Yeni sekmede aç/.test(b.textContent)).click(); return ac.slice(ac.indexOf('#')); }, s);
-      tut('yeni sekmede aç: menüden ve kutudan', [await sekmede('.sidebar .navbtn[data-tab="ozet"]'), await sekmede('[data-anak="ozet"] button'), await sekmede('.sidebar .navbtn[data-tab="stok"]')], ['#/ozet', '#/ozet', '#stok']); await C.kapat();
+      tut('yeni sekmede aç: menüden ve simgeden', [await sekmede('.sidebar .navbtn[data-tab="ozet"]'), await sekmede('[data-simge="ozet"] button'), await sekmede('.sidebar .navbtn[data-tab="stok"]')], ['#/ozet', '#/ozet', '#stok']); await C.kapat();
     },
     async function duzenKayitta(){
       const B = yeni(), C = await cihaz(B); await C.sayfa(); await C.giris('k1', '1111'); await C.hazir(); await C.p.waitForTimeout(800); B.yazma.length = 0;
-      await C.p.click('#anaDuzenle'); await C.p.click('[data-anahazir="sade"]'); await C.p.click('[data-anasil="ara"]'); await C.p.click('#anaBitti'); await C.bekle(() => /Ana sayfanız kaydedildi/.test(document.getElementById('toast').textContent));
-      const D = 'ozet:s kar:s takvim:s faturalar:s onay:s odenecek:s'; tut('düzen kullanıcı kaydında', [B.docs['kullanicilar/k1'].anaDuzen, B.docs['kullanicilar/k1'].rol, !!B.docs['kullanicilar/k1'].parolaHash, B.docs['kullanicilar/k3'].anaDuzen], [D, 'Yönetici', true, undefined]);
+      await C.p.click('#anaDuzenle'); for (const t of ['stok', 'uretim', 'isemirleri', 'alisfatura', 'sevkiyat', 'siparisler', 'takvim']) await C.p.click('[data-anasil="' + t + '"]'); await C.p.click('#anaBitti'); await C.bekle(() => /Ana sayfanız kaydedildi/.test(document.getElementById('toast').textContent));
+      const D = 'ozet faturalar carihesap kasabanka kardurumu'; tut('düzen kullanıcı kaydında', [B.docs['kullanicilar/k1'].anaDuzen, B.docs['kullanicilar/k1'].rol, !!B.docs['kullanicilar/k1'].parolaHash, B.docs['kullanicilar/k3'].anaDuzen], [D, 'Yönetici', true, undefined]);
       tut('yalnız kendi kaydı yazılır, işlem geçmişine girmez', Array.from(new Set(B.yazma.map(y => y[1]))), ['kullanicilar/k1']);
-      const T = await cihaz(B, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await T.sayfa(); await T.giris('k1', '1111'); await T.hazir(); await T.p.waitForTimeout(300); tut('telefonda aynı düzen', await T.kutular(), D);
+      const T = await cihaz(B, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await T.sayfa(); await T.giris('k1', '1111'); await T.hazir(); await T.p.waitForTimeout(300); tut('telefonda aynı düzen', await T.simgeler(), D);
       for (const w of [390, 320]){ await T.p.setViewportSize({ width: w, height: 700 }); await T.p.waitForTimeout(100); tut(w + ' px alt çubuk', await T.p.evaluate(() => { const c = document.getElementById('altCubuk'), b = [...c.children]; return [b.map(x => x.textContent.replace(/\d+$/, '')).join(' '), b.every(x => x.scrollWidth <= x.clientWidth + 1 && x.offsetHeight >= 44 && x.offsetHeight <= 56), c.scrollWidth <= innerWidth, document.querySelector('#altCubuk .active').dataset.alt]; }), ['Ana Sayfa Özet Takvim Ara Favoriler Menü', true, true, 'ana']); }
-      // parmakla taşıma: tutamaktan
+      // parmakla taşıma
       await T.p.setViewportSize({ width: 390, height: 844 }); await T.p.tap('#anaDuzenle'); await T.p.waitForTimeout(150);
-      const s = await T.p.context().newCDPSession(T.p), yer = q => T.p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, q), a = await yer('#anaTut-kar'), b = await yer('[data-anak="takvim"]');
+      const s = await T.p.context().newCDPSession(T.p), yer = q => T.p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, q), a = await yer('#anaTut-kardurumu .ana-ik'), b = await yer('#anaTut-faturalar .ana-ik');
       await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a] }); for (let i = 1; i <= 8; i++) await s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + (b.x - a.x) * i / 8, y: a.y + (b.y - a.y) * i / 8 }] });
       await T.p.waitForTimeout(250); await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await T.p.tap('#anaBitti'); await T.p.waitForTimeout(500);
-      tut('telefonda taşınan düzen kaydedilir', B.docs['kullanicilar/k1'].anaDuzen, 'ozet:s takvim:s kar:s faturalar:s onay:s odenecek:s'); await T.kapat(); await C.kapat();
+      tut('telefonda taşınan düzen kaydedilir', B.docs['kullanicilar/k1'].anaDuzen, 'ozet kardurumu faturalar carihesap kasabanka'); await T.kapat(); await C.kapat();
     },
     async function roller(){
       const B = yeni(), C = await cihaz(B); await C.sayfa(); await C.giris('k4', '4444'); await C.hazir(); await C.p.waitForTimeout(300);
-      const M = await C.kutular(); tut('muhasebe kendi düzeniyle açılır', [(await C.yer())[0], M.split(' ').slice(0, 3)], ['ana', ['ozet:s', 'faturalar:s', 'odenecek:b']]);
-      await C.p.click('#anaGoz'); tut('tutarlar görünür', await C.p.evaluate(() => /₺[\d.]+/.test(document.getElementById('anaIzgara').innerText)), true);
-      await C.p.evaluate(() => document.querySelector('#activeUserBox button').click()); await C.giris('k4', '4444'); tut('çıkıp girince tutarlar yine gizli', await C.p.evaluate(() => /₺[\d.]+/.test(document.getElementById('anaIzgara').innerText)), false);
+      tut('muhasebe kendi düzeniyle açılır', [(await C.yer())[0], (await C.simgeler()).split(' ').slice(0, 3)], ['ana', ['ozet', 'faturalar', 'alisfatura']]);
+      await C.p.click('#anaDuzenle'); await C.p.click('[data-anasil="bordro"]'); await C.p.waitForTimeout(100); await C.p.evaluate(() => document.querySelector('#activeUserBox button').click()); await C.p.waitForTimeout(300);
+      tut('çıkınca yarım düzenleme kapanır', await C.p.$eval('#anaBitti', b => b.hidden), true); await C.giris('k4', '4444'); await C.p.waitForTimeout(400); tut('yapılan değişiklik kaydedilmiştir', [/bordro/.test(await C.simgeler()), /bordro/.test(B.docs['kullanicilar/k4'].anaDuzen), !!B.docs['kullanicilar/k4'].anaDuzen], [false, false, true]);
       await C.p.evaluate(() => document.querySelector('#activeUserBox button').click()); await C.giris('k2', '2222'); await C.p.waitForTimeout(300);
       tut('Özet\'i görmeyen Operatör kendi sayfasıyla açar', await C.p.evaluate(() => [document.querySelector('section.panel.active').id, document.querySelector('.sidebar .navbtn[data-tab="ana"]').classList.contains('yetkisiz')]), ['panel-isemirleri', true]);
       await C.sayfa(); await C.hazir(); await C.p.waitForTimeout(300); tut('Operatör yeniden açınca da', (await C.yer())[0], 'isemirleri'); await C.kapat();
@@ -169,7 +162,7 @@ if (require.main === module) (async () => {
   const { chromium } = require('playwright'), { baslat } = require('./sunucu'), { ornekVeri } = require('./ornek-veri'), SAAT = '2026-12-08T10:00:00+03:00';
   const s = await baslat(ornekVeri(), 0), b = await chromium.launch(), t = Date.now(), ctx = await b.newContext({ timezoneId: 'Europe/Istanbul', locale: 'tr-TR', serviceWorkers: 'block' }), hata = [];
   await ctx.route(u => u.hostname !== '127.0.0.1', r => r.fulfill({ status: 200, body: '' })); const p = await ctx.newPage(); await p.clock.setFixedTime(new Date(SAAT)); p.on('pageerror', e => hata.push('sayfa hatası: ' + e.message));
-  await p.goto('http://127.0.0.1:' + s.port + '/'); await p.waitForFunction(() => window.__ozerp && window.__ozerp.state().config && document.querySelector('#anaIzgara .ana-k')); await p.waitForTimeout(500);
+  await p.goto('http://127.0.0.1:' + s.port + '/'); await p.waitForFunction(() => window.__ozerp && window.__ozerp.state().config && document.querySelector('#anaSimge .ana-s')); await p.waitForTimeout(500);
   const r = await Promise.all([anaDene(p), acilisDene(b, SAAT)]), l = r[0].l.concat(r[1].l, hata);
   console.log((r[0].n + r[1].n) + ' denetim, ' + l.length + ' hata, ' + (Date.now() - t) + ' ms\n' + l.join('\n')); await b.close(); s.sunucu.close(); process.exit(l.length ? 1 : 0);
 })();
