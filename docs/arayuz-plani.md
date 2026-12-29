@@ -265,3 +265,17 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Çeşidi "Sabit kıymet alımı" olup hiçbir kalemi yatırım türünde olmayan fatura eskisi gibi ne gidere ne amortismana girer: çeşit ile kalemin türü çelişir, hangisinin
   doğru olduğu bilinemez.
 - `test/kardurumu.js` sekiz fatura örneğiyle denetler; Özet kazancı ile gelir tablosu arasındaki farkın değişmediğine de bakar.
+
+### r491: "Kasa, alacak, borç"ta devreden KDV
+
+- Kullanıcının sorusu: "Kâr Durumu'nda devreden KDV'ler dikkate alınıyor mu, onları geri alıyor muyuz, hesap doğru mu?" Net kâr KDV hariçtir ve doğrudur; devreden de KDV
+  Beyanı zincirinde sonraki ayların KDV'sinden düşülüyordu. Eksik olan bu bölümdü: müşteri alacağı ve borçlar KDV dahil olduğu halde yalnız geçmiş ayların ödenecek
+  KDV'si düşülüyordu. Makine alınan ayda toplam devreden KDV kadar düşük, satışı çok olan ayda bu ayın KDV'si kadar yüksek çıkıyordu. Kullanıcı "Devreden KDV'yi ekle" dedi.
+- Üç satır (yalnız tutarı varsa yazılır): **+ Devreden KDV**, **− Bu ayın KDV'si**, **− Bu ayın KDV-2'si** (`kzKdv`). Rakamlar KDV Beyanı ve Vergi & SGK Ödemeleri'nin
+  hesabıdır, yeni hesap yoktur. Ay bitince bu ayın KDV'si "Vergi ve SGK borcu"na geçer, toplam değişmez.
+- **Kural:** KDV'li her belge toplamı yalnız KDV hariç tutarı kadar değiştirir. `test/kardurumu.js` bunu denetler.
+- Net kâr, elde kalan ve Özet değişmedi. Devreden KDV para olarak gelmez, sonraki satışların KDV'sinden düşülür; (i) balonu ve hesap penceresi bunu yazar.
+- **Kontrolde bulunanlar** (değiştirilmedi, kullanıcının kararına bırakıldı):
+  - Alış iadesi (eksi tutarlı alış faturası) "Tedarikçi ve gider borcu"nu azaltmaz: `nakitDonusum` ve `k:kbf:odemebek` yalnız artı faturaları toplar, Cari Hesap
+    (`cariDagitim`) ise iadeyi borçtan düşer. İadenin KDV'si zincire girdiği için toplam iadeyle artacağına KDV'si kadar azalır.
+  - Zincir ilk kayıtlı aydan sıfırla başlar: programdan önceki aylardan devreden KDV'yi girecek yer yoktur.
