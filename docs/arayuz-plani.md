@@ -277,5 +277,14 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Net kâr, elde kalan ve Özet değişmedi. Devreden KDV para olarak gelmez, sonraki satışların KDV'sinden düşülür; (i) balonu ve hesap penceresi bunu yazar.
 - **Kontrolde bulunanlar** (değiştirilmedi, kullanıcının kararına bırakıldı):
   - Alış iadesi (eksi tutarlı alış faturası) "Tedarikçi ve gider borcu"nu azaltmaz: `nakitDonusum` ve `k:kbf:odemebek` yalnız artı faturaları toplar, Cari Hesap
-    (`cariDagitim`) ise iadeyi borçtan düşer. İadenin KDV'si zincire girdiği için toplam iadeyle artacağına KDV'si kadar azalır.
+    (`cariDagitim`) ise iadeyi borçtan düşer. İadenin KDV'si zincire girdiği için toplam iadeyle artacağına KDV'si kadar azalır. r492'de düzeltildi.
   - Zincir ilk kayıtlı aydan sıfırla başlar: programdan önceki aylardan devreden KDV'yi girecek yer yoktur.
+
+### r492: alış iadesi tedarikçi borcunu azaltır
+
+- Kullanıcı r491 kontrolünde çıkan hata için "Alış iadesini düzelt" dedi. Tedarikçiye iade, eksi tutarlı alış faturasıdır; Cari Hesap (`cariDagitim`) onu borçtan
+  düşüyordu, borcu toplayan üç yer ise yalnız artı tutarlı faturaları topluyordu: `nakitDonusum` (Kâr Durumu'ndaki "Tedarikçi ve gider borcu" ve borç günü),
+  `ozetKasaFaturalar` (Kasa & banka ayrıntısı) ve `KAYNAK.kbf` (hesap sayfası). Üçü de artık `alisIadeleri` ve `alisIadeTL` kullanır.
+- İade varsa Kasa & banka ayrıntısında ve hesap sayfasında "− Alış iadeleri" satırı çıkar, tıklayınca iadeler listelenir. İade borçtan büyükse satır "Tedarikçi avansı" olur.
+- Borç günü ve nakit dönüşüm süresi de iade kadar değişir; son 90 günün alışı (akış) satış tarafındaki gibi iade düşülmeden kalır. İadesi olmayan işletmede hiçbir
+  rakam değişmez. Net kâr değişmedi: iade gideri zaten azaltıyordu.
