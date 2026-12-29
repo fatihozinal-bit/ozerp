@@ -280,7 +280,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
     (`cariDagitim`) ise iadeyi borçtan düşer. İadenin KDV'si zincire girdiği için toplam iadeyle artacağına KDV'si kadar azalır. r492'de düzeltildi.
   - Zincir ilk kayıtlı aydan sıfırla başlar: programdan önceki aylardan devreden KDV'yi girecek yer yoktur.
 
-### r492: alış iadesi tedarikçi borcunu azaltır
+### r492: alış iadesi tedarikçi borcunu azaltır — 29.12.2026'da yayınlandı
 
 - Kullanıcı r491 kontrolünde çıkan hata için "Alış iadesini düzelt" dedi. Tedarikçiye iade, eksi tutarlı alış faturasıdır; Cari Hesap (`cariDagitim`) onu borçtan
   düşüyordu, borcu toplayan üç yer ise yalnız artı tutarlı faturaları topluyordu: `nakitDonusum` (Kâr Durumu'ndaki "Tedarikçi ve gider borcu" ve borç günü),
