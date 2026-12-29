@@ -2,6 +2,7 @@
 // ayın sonu "Ay sonu tahmini"yle, plan Aylık Kapasite'yle aynı olmalı; kartta, tabloda ve listede satırlar toplanınca son rakam çıkmalı; her rakam kendi hesap
 // sayfasında geçmeli; bugün kesilen fatura Güncel'e hemen girmeli, geçen ay sonunu değiştirmemeli; grafik fareyle, klavyeyle ve dokunarak çalışmalı;
 // maliyet yetkisi olmayan sayfayı görmemeli; geçmişi kısa, ekside ya da boş işletmede de aynı düzen kalmalı.
+// r487: amortisman varsa elde kalan = net kâr + amortisman (kartta, tabloda, grafikte ve hesap sayfasında); Özet ve Aylık Kapasite ile aynı.
 'use strict';
 
 async function karDene(p){
@@ -44,14 +45,20 @@ async function karDene(p){
   // ---------- Ekranda görünen ----------
   // kart: ad, alt yazı, net kâr, satırlar (işaretli), hesap sayfasının anahtarı
   const say = t => (/^[−-]/.test(t.trim()) ? -1 : 1) * Number(t.replace(/\D/g, ''));
-  const kartlar = async () => (await p.$$eval('#kzKarar .kz-kartlar .card', c => c.map(e => [e.querySelector('.label b').textContent, e.querySelector('.kz-alt').textContent, e.querySelector('.value').textContent, Array.from(e.querySelectorAll('.sub b')).map(b => b.textContent), e.dataset.kaynak, e.className])))
-    .map(k => ({ ad: k[0], alt: k[1], net: say(k[2]), s: k[3].map(say), k: k[4], cls: k[5] }));
+  const kartlar = async () => (await p.$$eval('#kzKarar .kz-kartlar .card', c => c.map(e => [e.querySelector('.label b').textContent, e.querySelector('.kz-alt').textContent, e.querySelector('.value').textContent, Array.from(e.querySelectorAll('.sub .oz-kirilim')).map(b => [b.children[0].textContent, b.children[1].textContent]), e.dataset.kaynak, e.className])))
+    .map(k => { const elde = k[3].filter(x => x[0] === 'Elde kalan').map(x => say(x[1])); return { ad: k[0], alt: k[1], net: say(k[2]), s: k[3].filter(x => x[0] !== 'Elde kalan').map(x => say(x[1])), elde: elde.length ? elde[0] : null, son: k[3][k[3].length - 1][0], k: k[4], cls: k[5] }; });
+  // kartın bütün rakamları kendi hesap sayfasında: net kâr ve elde kalan formülde, satırlar sayfada
+  const kartSayfada = async (ad, kart) => { for (const k of kart){
+    const x = await p.evaluate(k => { const x = window.__ozerp.hesapla('kaynakSayfa(' + JSON.stringify(k) + ')'), d = document.createElement('div'); d.innerHTML = x.h; return [d.querySelector('.oz-formul').textContent, d.textContent]; }, k.k), tam = v => '₺' + Math.abs(v).toLocaleString('tr-TR');
+    tut(ad + 'kart ' + k.ad + ' ' + k.alt + ': rakamları hesap sayfasında', [x[0].indexOf(tam(k.net)) > -1, k.elde == null || x[0].indexOf(tam(k.elde)) > -1, k.s.filter(v => v && x[1].indexOf(tam(v)) < 0)], [true, true, []]); } };
+  // ay ay tablo: başlıklar ve satırlar (sınıf, ad, rakamlar)
+  const tablo = async () => { const t = await p.evaluate(() => ({ acik: document.getElementById('kzTabloKat').open, bas: Array.from(document.querySelectorAll('.kz-aylar thead th')).map(h => h.textContent), sat: Array.from(document.querySelectorAll('.kz-aylar tbody tr')).map(r => [r.className, Array.from(r.cells).map(c => c.textContent.trim())]) }));
+    t.rs = t.sat.filter(r => r[1].length > 1).map(r => ({ cls: r[0], ad: r[1][0], v: r[1].slice(1).map(say) })); return t; };
   const kart = await kartlar(), P12 = V.P[V.P.length - 1].toplam;
   tut('beş kart: güncel, geçen ay sonu, bu ay sonu, 12 ay sonrası iki yoldan', kart.map(k => k.ad + ' · ' + k.alt), ['Güncel · 08.12.2026', 'Kasım sonu · gerçekleşen', 'Aralık sonu · tahmin', 'Aralık 2027 sonu · bugünkü hızla', 'Aralık 2027 sonu · plana göre']);
   [V.guncel, V.T, V.B.toplam, V.sonuc, P12].forEach((v, i) => { yakin('kart ' + kart[i].ad + ' ' + kart[i].alt, kart[i].net, v, 1); yakin('kart ' + kart[i].ad + ' ' + kart[i].alt + ': satırlar toplanınca net kâr', topla(kart[i].s.map(x => ['', x])), kart[i].net, 3); });
-  for (const k of kart){ // kartın bütün rakamları kendi hesap sayfasında
-    const x = await p.evaluate(k => { const x = window.__ozerp.hesapla('kaynakSayfa(' + JSON.stringify(k) + ')'), d = document.createElement('div'); d.innerHTML = x.h; return [d.querySelector('.oz-formul').textContent, d.textContent]; }, k.k), tam = v => '₺' + Math.abs(v).toLocaleString('tr-TR');
-    tut('kart ' + k.ad + ' ' + k.alt + ': rakamları hesap sayfasında', [x[0].indexOf(tam(k.net)) > -1, k.s.filter(v => v && x[1].indexOf(tam(v)) < 0)], [true, []]); }
+  await kartSayfada('', kart);
+  tut('amortisman yokken elde kalan yazılmaz (net kârla aynıdır)', [V.G.concat(V.L).some(x => x.amort > 0), /Elde kalan/.test(await yazi('#karDurumuIcerik'))], [false, false]);
   const D = await satirlar('#kzDurum .kz-tablo'), ara = D.findIndex(x => /^=/.test(x[0]));
   yakin('durum: satırların toplamı', topla(D.slice(0, ara)), D[ara][1], D.length); yakin('durum: kasa = Özet', D[0][1], await E('ozetDonemIcin(thisMonthKey(), ozetKasa).nakit'), 1);
   tut('durum: bugünün tarihi yazar', /güncel · 08\.12\.2026/.test(await yazi('#kzDurum .block-head')), true); yakin('durum: kredi düşülünce', D[ara][1] + D[ara + 1][1], D[ara + 2][1], 2);
@@ -105,14 +112,44 @@ async function karDene(p){
   await p.focus('#kzGrafik svg'); tut('klavye: bu aydan başlar', /^Aralık 2026/.test(await ipucu()), true); await p.keyboard.press('ArrowRight'); tut('klavye: sonraki ay', /^Ocak 2027/.test(await ipucu()), true);
   await p.keyboard.press('End'); tut('klavye: son ay', /^Aralık 2027/.test(await ipucu()), true); await p.keyboard.press('Escape'); tut('klavye: Esc kapatır', await ipucu(), '');
   await p.keyboard.press('Home'); await p.keyboard.press('Enter'); await bekle(150); tut('klavye: Enter ayın hesabını açar', await pencere(), 'Kasım 2025 · net kâr'); await kapat(); await p.evaluate(() => document.activeElement.blur());
-  // tablo açık gelir: aylar, bu ay güncel, tahmin; satır yana doğru toplanınca net kâr, "Toplam" yürüyen toplam; kapatılınca yeniden çizimde kapalı kalır
-  const tb = await p.evaluate(() => ({ acik: document.getElementById('kzTabloKat').open, bas: Array.from(document.querySelectorAll('.kz-aylar thead th')).map(h => h.textContent), sat: Array.from(document.querySelectorAll('.kz-aylar tbody tr')).map(r => [r.className, Array.from(r.cells).map(c => c.textContent.trim())]) }));
-  const ni = tb.bas.indexOf('Net kâr'), rs = tb.sat.filter(r => r[1].length > 1).map(r => ({ cls: r[0], ad: r[1][0], v: r[1].slice(1).map(say) }));
-  tut('tablo: açık gelir, başlıklar, satır sayısı, sıra', [tb.acik, tb.bas[0], tb.bas.slice(-2), rs.length, tb.sat[V.G.length][1][0], tb.sat[V.G.length + 1][1]], [true, 'Ay', ['Net kâr', 'Toplam'], V.G.length + 14, 'Aralık 2026 güncel', ['Tahmin']]);
+  // tablo açık gelir: aylar, bu ay güncel, tahmin; satır yana doğru toplanınca net kâr, "Toplam net kâr" yürüyen toplam; kapatılınca yeniden çizimde kapalı kalır
+  const tb = await tablo(), ni = tb.bas.indexOf('Net kâr'), rs = tb.rs;
+  tut('tablo: açık gelir, başlıklar, satır sayısı, sıra', [tb.acik, tb.bas[0], tb.bas.slice(-2), rs.length, tb.sat[V.G.length][1][0], tb.sat[V.G.length + 1][1]], [true, 'Ay', ['Net kâr', 'Toplam net kâr'], V.G.length + 14, 'Aralık 2026 güncel', ['Tahmin']]);
   tut('tablo: her satır yana doğru toplanınca net kâr', rs.filter(r => Math.abs(r.v.slice(0, ni - 1).reduce((a, x) => a + x, 0) - r.v[ni - 1]) > 3).map(r => r.ad), []);
   tut('tablo: toplamlar', [rs[V.G.length - 1], rs[V.G.length], rs[V.G.length + 1], rs[rs.length - 1]].map(r => r.v[ni]), [V.T, V.guncel, V.B.toplam, V.sonuc].map(Math.round));
   await p.evaluate(() => { document.getElementById('kzTabloKat').open = false; }); await bekle(80); await p.selectOption('#kzDonem', donemler[3]); await bekle(120); tut('tablo: kapatılınca kapalı kalır', await p.$eval('#kzTabloKat', e => e.open), false);
   await p.evaluate(() => { document.getElementById('kzTabloKat').open = true; }); await bekle(80); await p.selectOption('#kzDonem', 'bugun'); await bekle(120); tut('tablo: açılınca açık kalır', await p.$eval('#kzTabloKat', e => e.open), true);
+
+  // ---------- Amortisman varken elde kalan: net kâr + amortisman (önce makine kartından, sonra Sabit Kıymet kartından) ----------
+  await E('(window.__m = [state.makineler, state.tanimKayitlari], 0)');
+  const eldeDene = async ad => {
+    const X = await E('(function(){ var V = kzVeri(), k = function(x){ return { ay: x.ay, net: x.net, am: x.amort }; }, F = ozetDonemIcin("genel", ozetNakit).f; return { G: V.G.map(k), simdi: k(V.simdi), B: k(V.B), L: V.L.map(k), P: V.P.map(k), guncel: V.guncel, ozet: F.kar - F.amort - F.vergi, oz: V.R.kasa - V.R.kdv.kasada, nakit: V.P.map(function(x){ return kpHesap(x.ay, kpPlan()).nakit; }) }; })()');
+    const e = x => x.net + x.am, top = l => l.reduce((a, x) => a + e(x), 0), once = X.G.concat([X.B]), c = await kartlar();
+    tut(ad + 'geçmişte, bu ay ve ileride amortisman var', [X.G.some(x => x.am > 0), X.simdi.am > 0, X.B.am > 0, X.L.every(x => x.am > 0)], [true, true, true, true]);
+    tut(ad + 'kartların son satırı elde kalan', c.map(k => k.son), Array(5).fill('Elde kalan'));
+    [X.G.concat([X.simdi]), X.G, once, once.concat(X.L), once.concat(X.P)].forEach((l, i) => { yakin(ad + 'kart ' + c[i].ad + ' ' + c[i].alt + ': elde kalan', c[i].elde, top(l), 1); yakin(ad + 'kart ' + c[i].ad + ' ' + c[i].alt + ': öteki satırlar toplanınca net kâr', topla(c[i].s.map(x => ['', x])), c[i].net, 3); });
+    await kartSayfada(ad, c);
+    yakin(ad + 'bu ay = Özet › Ay sonu tahmini › Elde kalan (KDV\'den kalan hariç)', e(X.B), X.oz); X.P.forEach((x, i) => yakin(ad + x.ay + ' plan = Aylık Kapasite › Kasaya kalan nakit', e(x), X.nakit[i]));
+    const t = await tablo(), k = n => t.bas.indexOf(n) - 1, ay = X.G.concat([X.simdi, X.B], X.L);
+    tut(ad + 'tablo başlıkları', t.bas.slice(-4), ['Vergi', 'Net kâr', 'Elde kalan', 'Toplam net kâr']);
+    tut(ad + 'tablo: her ay elde kalan = net kâr + amortisman', t.rs.filter((r, i) => Math.abs(r.v[k('Elde kalan')] - e(ay[i])) > 1 || Math.abs(r.v[k('Net kâr')] - r.v[k('Amortisman')] - r.v[k('Elde kalan')]) > 2).map(r => r.ad), []);
+    for (const [a, x] of [['net~' + X.G[X.G.length - 1].ay, X.G[X.G.length - 1]], ['net~' + X.simdi.ay, X.simdi], ['ileri:' + X.L[2].ay, X.L[2]], ['proj', { net: X.L.reduce((q, y) => q + y.net, 0), am: X.L.reduce((q, y) => q + y.am, 0) }]])
+      tut(ad + a + ': elde kalan hesap sayfasında', (await E('kaynakSayfa("k:kz:' + a + '").h.replace(/<[^>]+>/g, "")')).indexOf('= elde kalan ' + tl(e(x))) > 0, true);
+    await fare('pointermove', son); const ip = await ipucu(); tut(ad + 'grafik kutusunda iki tahminin elde kalanı', ip.indexOf('Elde kalan ' + tl(e(X.L[11])) + ' ' + tl(e(X.P[11]))) > 0, true); await fare('pointerout', son);
+    tut(ad + 'yine cümle yok', await cumle(), []); return X;
+  };
+  try {
+    await E('(state.makineler = window.__m[0].map(function(m, i){ return i ? m : Object.assign({}, m, { alisBedeliTl: 3600000, alisTarihi: "2026-02-15", amortismanAy: 60 }); }), renderAllNow(), 0)'); await bekle(150);
+    const X = await eldeDene('makine kartı: '); yakin('makine kartı: ayda bedel ÷ süre', X.L[0].am, 60000);
+    const dar = p.viewportSize(); // telefonda net kâr, elde kalan ve toplam yana kaydırmadan görünür
+    try { await p.setViewportSize({ width: 390, height: 844 }); await E('(renderAllNow(), 0)'); await bekle(400);
+      tut('telefonda ilk üç rakam: net kâr, elde kalan, toplam; ekrana sığar', await p.evaluate(() => { const b = Array.from(document.querySelectorAll('.kz-aylar thead th')).slice(1, 4), w = b[0].closest('.tablewrap').getBoundingClientRect(); return [b.map(x => x.textContent), b[2].getBoundingClientRect().right <= w.right + 1]; }), [['Net kâr', 'Elde kalan', 'Toplam net kâr'], true]);
+      tut('telefonda elde kalan satırı taşmaz', await p.$$eval('#kzKarar .kz-kartlar .oz-kirilim', l => [l.length, l.filter(e => e.scrollWidth > e.clientWidth + 1).length]), [25, 0]);
+    } finally { await p.setViewportSize(dar); await E('(renderAllNow(), 0)'); await bekle(400); }
+    await E('(state.makineler = window.__m[0], state.tanimKayitlari = window.__m[1].concat([{ id: "skG1", tur: "sabitKiymet", ad: "Deneme tezgâhı", bedel: 1200000, omurYil: 10, yontem: "Normal", alisTarihi: "2026-03-10", hesap: "253" }]), renderAllNow(), 0)'); await bekle(150);
+    const Y = await eldeDene('sabit kıymet kartı: '); yakin('sabit kıymet kartı: gelecek yıl ayda bedel ÷ ömür ÷ 12', Y.L[0].am, 10000); yakin('sabit kıymet kartı: Güncel = Özet › Genel toplam', Y.guncel, Y.ozet, 0.02);
+  } finally { await E('(state.makineler = window.__m[0], state.tanimKayitlari = window.__m[1], renderAllNow(), 0)'); await bekle(150); }
+  yakin('amortisman kalkınca aynı sonuç', await E('kzVeri().sonuc'), V.sonuc);
 
   // ---------- Özet'te başka ay seçiliyken "Ay sonu tahmini" yine bu ayın hesabı ----------
   await E('(window.__d = _ozetDonem, _ozetDonem = "2026-10", 0)');

@@ -220,3 +220,13 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Dört bölüm: "Net kâr" (beş kart: Güncel, geçen ay sonu, bu ay sonu tahmini, 12 ay sonrası bugünkü hızla ve plana göre; hepsi başından beri toplam, kartın
   satırları toplanınca net kâr çıkar), "Kasa, alacak, borç", "Gelen ve giden" (açılışta Güncel; önceki aylar seçilir), "Ay ay ve 12 aylık tahmin"
   (grafikte Güncel noktası, altında açık duran rakam tablosu).
+
+### r487: "Elde kalan"
+
+- Kullanıcının sorusu: "Tahminlerde vs amortismanlar eksi, aslında o para geri cebe gelmiyor mu?" Evet: amortisman kasadan çıkan para değildir, makinenin
+  parası alırken çıkmıştır. Kullanıcı "Elde kalanı ekle" dedi.
+- **Elde kalan = net kâr + amortisman, KDV hariç.** Beş kartın son satırı, ay ay tablonun sütunu; grafik kutusunda ve hesap pencerelerinde de yazar.
+  Amortisman yoksa yazılmaz (net kârla aynıdır). Net kâr ve hesabı değişmedi.
+- Aylık Kapasite'deki "Kasaya kalan nakit" ile aynı hesaptır; Özet'teki "Elde kalan" (r451) buna KDV'den kalanı da ekler. Kredi anaparası ve makine alımı
+  düşülmez, bu paradan ödenir. Test üç sayfayı karşılaştırır.
+- Tablodaki "Toplam" sütunu "Toplam net kâr" oldu: yanına elde kalan gelince neyin toplamı olduğu belli olsun.

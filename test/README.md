@@ -66,9 +66,11 @@ Test şunlara bakar:
    ara operasyon ve birkaç günlük kayıtla da denenir. Süzülen listenin adedi ve firesi grafiğin toplamıyla tutmalı. Çubuğa tıklayınca liste o döneme
    süzülmeli, yeniden tıklayınca önceki seçime dönmeli. Ürün rengi süzgeçle değişmemeli, tutar yetkisi olmayan ₺ görmemeli. Duruş Kayıtları'nda toplam
    süre kayıtlarla aynı olmalı. Klavye ve telefonda iki dokunuş da denenir.
-18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485, r486) Tamamlanan her ay ve bu ayın bugüne kadarı Özet'in kazanç ve vergi hesabıyla ("Güncel" = Özet ›
+18. **Kâr Durumu doğru mu?** (`kardurumu.js`, r485–r487) Tamamlanan her ay ve bu ayın bugüne kadarı Özet'in kazanç ve vergi hesabıyla ("Güncel" = Özet ›
    Genel toplam), bu ayın sonu "Ay sonu tahmini"yle, plan Aylık Kapasite'yle aynı olmalı. Kartlar, listeler ve ay ay tablo ekranda göründüğü gibi
    toplanınca son rakamı vermeli, her rakam kendi hesap sayfasında geçmeli. Bugün kesilen fatura Güncel'e hemen girmeli, geçen ay sonunu değiştirmemeli.
+   Amortisman varken (makine kartından ve Sabit Kıymet kartından denenir) elde kalan = net kâr + amortisman olmalı, Özet'teki ve Aylık Kapasite'deki rakamı
+   vermeli.
    Sayfada (i) balonları dışında cümle ve hüküm ("zarardayız" gibi) olmamalı. Grafik fareyle, klavyeyle ve dokunarak denenir. Maliyet yetkisi olmayan
    sayfayı görmemeli, Kasa & Banka'yı görmeyen kasa bölümlerini görmemeli. Geçmişi bir ay olan, ekside başlayan, yalnız bu ayı olan ve hiç kaydı olmayan
    işletmeyle de denenir. Yalnız Hesap Defteri'ne yazılan harcama ve oradaki Virgo borcu rakamları değiştirmemeli; Giderler'e girilen ortak harcaması
