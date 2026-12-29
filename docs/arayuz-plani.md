@@ -241,7 +241,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   belgesi girilmemiş ayın maaşı ve kirası Özet'teki gibi personel kartından ve kira kaleminden gelir (r355 ve r357, kullanıcı kararı).
 - "Faturası kesilmemiş sevk" kendi penceresini açar, "Ay sonu tahmini"ne gitmez. Özet'teki "Ay sonu tahmini" kartı ve Aylık Kapasite değişmedi.
 
-### r489: elde kalan kartta büyük, net kârın sağında
+### r489: elde kalan kartta büyük, net kârın sağında — 29.12.2026'da yayınlandı
 
 - Kullanıcının isteği: "amortisman bizim cepten çıkmadığı halde neden çıkmış gibi, elde kalanı da büyük olarak sağda göster, altına + amortisman yaz ve hesaplar
   doğru mu kontrol et".
