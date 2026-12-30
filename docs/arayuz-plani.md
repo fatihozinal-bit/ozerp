@@ -313,7 +313,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - r493'ten sonra GitHub testi 320 px'te "Ana Sayfa" yazısının düğmesinden 2 px taştığını buldu; orada yazı tipi daha geniş. 360 px ve altında
   "Ana Sayfa" düğmesi öbürlerinden biraz geniştir, Özet'in sayısı simgeye yakın durur. `test/anasayfa.js` artık 320 px'i geniş yazı tipiyle de dener.
 
-### r495: Geri en fazla Ana Sayfa'ya kadar gider, logo Ana Sayfa'yı açar
+### r495: Geri en fazla Ana Sayfa'ya kadar gider, logo Ana Sayfa'yı açar — 30.12.2026'da yayınlandı
 
 - Kullanıcı: "Geri tuşu çok geri gidebiliyor, en fazla Ana Sayfa'ya gelince bitsin; logoya tıklayınca da Ana Sayfa gelsin". Ana Sayfa'ya dönmek geçmişe yalnız yeni bir
   satır ekliyordu; Geri onu geçip önceki sayfalara iniyordu.
