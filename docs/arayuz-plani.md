@@ -288,3 +288,22 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - İade varsa Kasa & banka ayrıntısında ve hesap sayfasında "− Alış iadeleri" satırı çıkar, tıklayınca iadeler listelenir. İade borçtan büyükse satır "Tedarikçi avansı" olur.
 - Borç günü ve nakit dönüşüm süresi de iade kadar değişir; son 90 günün alışı (akış) satış tarafındaki gibi iade düşülmeden kalır. İadesi olmayan işletmede hiçbir
   rakam değişmez. Net kâr değişmedi: iade gideri zaten azaltıyordu.
+
+### r493: Ana Sayfa, programın açılış sayfası — 30.12.2026'da yayınlandı
+
+- Kullanıcının isteği: "ekran açılır açılmaz dan diye her şey görünüyor, bir açılış ekranı olsun, Özet'e basınca Özet çıksın". Kutularını herkesin dizdiği ilk hâli
+  beğenmedi (yayınlanmadı); diğer ERP'lerin açılış ekranlarını görüp "sen bunlardan miksle" dedi, denemeden sonra "yap bir deneyelim, olmadı alırız geri" dedi.
+- **Karışım:** boş zemin ve ortada ad (metasfresh), büyük arama ve renkli sayfa simgeleri (Odoo), yalnız sayı yazan dört bekleyen iş kartı (SAP), makine sütunları
+  (Carbon). Bu sayfada tutar yazmaz; kartın penceresinde tutarlar gizli açılır. Özet sayfası ve hiçbir hesap değişmedi.
+- Kod: `m28_ana.js`. Simgeler `ANA_SIMGE` (çizim ve renk; olmayan sayfa menüdeki simgesiyle gri durur), rolün ilk düzeni `ANA_ILK`, kartlar `ANA_BEK` ve `ANA_LISTE`.
+- **Arama tektir:** üst çubuktaki kutu Ana Sayfa'da ortaya (`#anaAra`) taşınır, başka sayfada yerine döner (`anaAramaYeri`). Ctrl+K, barkod okuyucu ve telefonun Ara düğmesi aynı kutudur.
+- **Simgeler** kullanıcının kendi `kullanicilar` kaydında durur: `anaDuzen: 'ozet faturalar stok'` (boş metin "hepsini kaldırdım" demektir, alan yoksa rolün ilk düzeni
+  gelir). İşlem geçmişine yazılmaz. Yetkisi olmayan sayfanın simgesi görünmez, düzende saklı kalır.
+- **Atölye:** her makine bir sütun; açık iş emirleri `planMakineId` ve `planSiraKarsilastir` ile, yani Üretim Planı ve Operatör ekranıyla aynı sırada. Makinesi seçilmemiş
+  işler ayrı sütundadır. Köprü bağlı makinede canlı durum, değilse duruş, bugünkü adet ya da son üretim yazar. Son bakılan görünüm cihazda hatırlanır (`ozerp_ana_gorunum`).
+- **Yetki:** Ana Sayfa'yı Özet yetkisi olan görür. Yetkisi olmayan (Operatör gibi) eskisi gibi kendi ilk sayfasıyla açar.
+- **Adres:** adres boşsa ya da tam `#ozet` ise (eski yer imi) yeni açılışta Ana Sayfa gelir. Yenileyince bulunulan sayfa kalır. Özet'i doğrudan açan bağlantı `#/ozet`'tir;
+  "Yeni sekmede aç" ve "Sayfanın bağlantısını kopyala" bunu verir (`adresDis`, `yeniAcilis`).
+- Üst menü: yeni düğmeye yer açmak için 1200 px'in altında Ana Sayfa yalnız simgesiyle durur, 980 px'in altında aralıklar daralır. Telefonun alt çubuğunda altı düğme var.
+- **Geri almak için:** r493 değişikliği geri çevrilir (`git revert`), sürüm numarası bir artırılır. Kullanıcı kayıtlarındaki `anaDuzen` alanı eski sürümde okunmaz, zararı yoktur.
+- `test/anasayfa.js` denetler; `test/calistir.js` ve `test/kopya.js` açılışta Özet yerine Ana Sayfa'yı bekler.

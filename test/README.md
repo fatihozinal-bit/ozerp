@@ -78,6 +78,10 @@ Test şunlara bakar:
    görmemeli, Kasa & Banka'yı görmeyen kasa bölümlerini görmemeli. Geçmişi bir ay olan, ekside başlayan, yalnız bu ayı olan ve hiç kaydı olmayan
    işletmeyle de denenir. Yalnız Hesap Defteri'ne yazılan harcama ve oradaki Virgo borcu rakamları değiştirmemeli; Giderler'e girilen ortak harcaması
    kârdan düşmeli.
+19. **Ana Sayfa doğru mu?** (`anasayfa.js`, r493) Sayfada tutar yazmamalı; bekleyen iş sayıları Özet'le aynı olmalı, penceredeki tutarlar gizli açılmalı. Arama kutusu tek
+   olmalı: Ana Sayfa'da ortada, başka sayfada üst çubukta. Simgelerde kaldır, ekle, başa döndür, ok tuşu, Delete, Esc, fare ve parmakla taşıma denenir. Yetkisiz simge, kart ve
+   Atölye görünmemeli. Atölye'de sıra Üretim Planı'yla aynı, kalan adet doğru olmalı. Düzen yalnız kişinin kendi kaydına yazılmalı ve başka cihazda aynı gelmeli. Boş adres
+   ve `#ozet` Ana Sayfa'yı, `#/ozet` Özet'i açmalı; yenileyince sayfa değişmemeli. Özet'i görmeyen Operatör kendi sayfasıyla açmalı.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve
