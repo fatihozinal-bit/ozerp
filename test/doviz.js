@@ -1,4 +1,4 @@
-// r497: ₺ / $ / € sipariş → fatura, irsaliye, iade ve cari risk. Sipariş tutarı kendi para biriminden çevrilmeli (önceden ₺180'lik sipariş €180 sayılıp
+// r498: ₺ / $ / € sipariş → fatura, irsaliye, iade ve cari risk. Sipariş tutarı kendi para biriminden çevrilmeli (önceden ₺180'lik sipariş €180 sayılıp
 // kurla yeniden çarpılıyordu). Üç sipariş de 1000 adet: ₺180, $4, €3. Tek başına: node test/doviz.js
 'use strict';
 const { baslat } = require('./sunucu');

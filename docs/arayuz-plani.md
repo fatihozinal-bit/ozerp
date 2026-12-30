@@ -343,7 +343,19 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   düzen gelir; sonradan eklenen makine sona gelir. Gizlenen makine üstteki sayılara girmeye devam eder.
 - `test/anasayfa.js` denetler.
 
-### r497: ₺/$ siparişin faturası, iki cihazda kaybolan kayıt, 2027 maaşı — yayın onayı bekliyor
+### r497: Aylık Kapasite'nin sonunda elde kalan; KDV ve amortisman düzeltmeleri — 30.12.2026'da yayınlandı
+
+- Kullanıcı: "Aylık kapasitede hesap doğru mu, amortisman ve KDV'den gelen üzerine ekleniyor mu, bunlar yazılıyor mu?" Kontrolde çıkanlar için "Hepsini düzelt" dedi.
+- **Tablonun sonu:** Net kâr, + Amortisman, + KDV'den kalan, = Elde kalan ("Kasaya kalan nakit" satırının yerine). Neden eklendiği satırda kısa yazar, hesabı "!" balonunda.
+- **KDV'den kalan** = hesaplanan − indirilecek − devlete ödenecek (Özet'teki gibi). Devreden yokken 0'dır. Geçen aydan devreden (KDV Beyanı'ndan) yalnız içinde bulunulan ayda
+  eklenir; başka ayda satırda "devreden KDV eklenmedi" yazar. Giderin KDV'si satışınkinden fazlaysa eksidir; önceden bu fark hiç düşülmüyordu.
+- **Adet başı gider** hep ₺ sayılır. Kutuda ₺ yazdığı halde € fiyatlı üründe tutar kurla çarpılıyordu (40 → ₺2.214). O kutuya € yazılmış ürün varsa ₺ olarak yeniden yazılmalı.
+- Adet başı giderin KDV'si (%20, `KP_DEGISKEN_KDV`) indirilecek KDV'ye girer; önceden ödenecek KDV o kadar fazla görünüyordu.
+- **Amortisman** Özet ve Kâr Durumu ile aynı kaynaktan (`ozetAySonuAmortisman`): önce sabit kıymetler, hiç yoksa makine kartları. Bir sabit kıymet varsa makine kartındaki
+  alış bedeli sayılmaz. `ozetAySonuAmortisman` da artık sabit kıymet varken o ay payı yoksa makine kartına dönmez (Kâr Durumu'ndaki `kzAmort` gibi).
+- `test/kapasite.js` denetler.
+
+### r498: ₺/$ siparişin faturası, iki cihazda kaybolan kayıt, 2027 maaşı — yayın onayı bekliyor
 
 - Kullanıcı: "İlk üç hatayı düzelt" (piyasadaki ERP'lerle karşılaştırma raporunun ilk üç maddesi).
 - **₺ / $ sipariş:** siparişin birim fiyatı kendi para birimindedir ama program onu € sayıp faturada yeniden kurla çarpıyordu (₺180.000'lik sipariş ₺ faturada ₺9.963.216).
@@ -354,8 +366,8 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   birinin satırı kayboluyordu. Şimdi satır satır yazılır: `docRef.degistir(fn)` belgeyi okur, değişikliği uygular, "arada başkası yazmadıysa" koşuluyla kaydeder, yazdıysa
   yeniden dener (belgenin içindeki rastgele iz `_s`, son sekiz iz `_sg`). Stok adedi ve ortalama maliyet de böyle: iki cihazın çıkışı ikisi de düşer. Yeni SQL gerekmez.
   Canlı bağlantı kopunca ekranda yazar; bağlanınca ve uykudan uyanınca yalnız değişen belgeler yeniden okunur (`xmin`).
-- **Kapsamadığı:** aynı cari / sipariş kartını iki kişi aynı anda düzenlerse eskisi gibi sorulur ya da son kaydeden geçer. Düzeltme, bütün cihazlar r497'yi yükleyince tamamdır:
-  r496'da açık kalan cihaz eski yolla yazar.
+- **Kapsamadığı:** aynı cari / sipariş kartını iki kişi aynı anda düzenlerse eskisi gibi sorulur ya da son kaydeden geçer. Düzeltme, bütün cihazlar r498'yi yükleyince tamamdır:
+  r497'de açık kalan cihaz eski yolla yazar.
 - **Maaş:** asgari ücret, vergi dilimleri ve asgari ücret desteği yıl yıl tutulur (`YIL_DEGER`, elle yazılan `config.sirket.yillar`). Önceden tek kutuydu: 2027 tutarı yazılınca 2026
   bordroları değişiyor, 2027 bunun %25 fazlasıyla hesaplanıyordu. Tanımlar › Vergi ve mevzuat › "Yıllık değerler"den düzeltilir; boşaltılan kutu programın değerine döner.
   2027: brüt ₺42.966 ve destek ₺2.270 açıklandı (desteğin şartları henüz yayımlanmadı); dilimler (240 / 500 / 1.900 / 6.700 bin) **tahmindir**, Resmî Gazete'de çıkınca yazılacak.

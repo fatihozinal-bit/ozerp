@@ -1,4 +1,4 @@
-// r497: iki cihaz aynı anda yazınca kayıt kaybolmaz (stok, lot, puantaj, işlem geçmişi) ve canlı bağlantı kesilip gelince kaçan değişiklikler alınır.
+// r498: iki cihaz aynı anda yazınca kayıt kaybolmaz (stok, lot, puantaj, işlem geçmişi) ve canlı bağlantı kesilip gelince kaçan değişiklikler alınır.
 'use strict';
 const fs = require('fs');
 const path = require('path');

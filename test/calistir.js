@@ -26,6 +26,7 @@ const { geceDene } = require('./gece');
 const { grafikDene } = require('./grafik');
 const { karDene } = require('./kardurumu');
 const { anaDene, acilisDene } = require('./anasayfa');
+const { kapasiteDene } = require('./kapasite');
 const { ikiCihazDene } = require('./ikicihaz');
 const { dovizDene } = require('./doviz');
 const { maasDene } = require('./maas');
@@ -391,10 +392,16 @@ async function sagTikTara(p, sekmeler){
     if (kayit19.length) l19.push('ekrandaki hata kaydı: ' + kayit19.join(' | '));
     console.log((l19.length ? '✗' : '✓') + ' ana sayfa: ' + (an[0].n + an[1].n) + ' denetim' + (l19.length ? ', ' + l19.length + ' hata:\n  ' + l19.join('\n  ') : '; sayılar Özet\'le aynı, tutar yazmaz, sıra Üretim Planı\'yla aynı, düzen kişinin kaydında'));
     if (l19.length) sonuc = 1;
-    // 20-22) r497: iki cihazda aynı anda kayıt, ₺ / $ sipariş faturası, yıl yıl maaş hesabı (kendi pencerelerinde, birlikte)
-    const r497 = await Promise.all([ikiCihazDene(tarayici, SAAT), dovizDene(tarayici, SAAT), maasDene(tarayici)]);
+    // 20) r497: Aylık Kapasite: net kâr + amortisman + KDV'den kalan = elde kalan
+    const ak = await kapasiteDene(p), l20 = ak.l.concat(hatalar.splice(0));
+    const kayit20 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit20.length) l20.push('ekrandaki hata kaydı: ' + kayit20.join(' | '));
+    console.log((l20.length ? '✗' : '✓') + ' aylık kapasite: ' + ak.n + ' denetim' + (l20.length ? ', ' + l20.length + ' hata:\n  ' + l20.join('\n  ') : '; elle hesapla aynı, tablonun sonu toplanınca elde kalan'));
+    if (l20.length) sonuc = 1;
+    // 21-23) r498: iki cihazda aynı anda kayıt, ₺ / $ sipariş faturası, yıl yıl maaş hesabı (kendi pencerelerinde, birlikte)
+    const r498 = await Promise.all([ikiCihazDene(tarayici, SAAT), dovizDene(tarayici, SAAT), maasDene(tarayici)]);
     [['iki cihazda kayıt', '; ikisinin satırı da kalır, stok ikisini de sayar'], ['₺ / $ / € sipariş', '; fatura, irsaliye, iade ve risk kendi para biriminden çevrilir'], ['maaş hesabı', '; her ay kendi yılının asgari ücreti ve dilimleriyle']].forEach(([ad, son], i) => {
-      const x = r497[i]; console.log((x.l.length ? '✗ ' : '✓ ') + ad + ': ' + x.n + ' denetim' + (x.l.length ? ', ' + x.l.length + ' hata:\n  ' + x.l.join('\n  ') : son)); if (x.l.length) sonuc = 1;
+      const x = r498[i]; console.log((x.l.length ? '✗ ' : '✓ ') + ad + ': ' + x.n + ' denetim' + (x.l.length ? ', ' + x.l.length + ' hata:\n  ' + x.l.join('\n  ') : son)); if (x.l.length) sonuc = 1;
     });
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));

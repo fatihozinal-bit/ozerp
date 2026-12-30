@@ -1,4 +1,4 @@
-// r497: maaş hesabı yıl yıl: 2026 bordrosu 2026'nın, 2027 bordrosu 2027'nin asgari ücreti ve vergi dilimleriyle; bir yılın değerini yazmak diğerini değiştirmez.
+// r498: maaş hesabı yıl yıl: 2026 bordrosu 2026'nın, 2027 bordrosu 2027'nin asgari ücreti ve vergi dilimleriyle; bir yılın değerini yazmak diğerini değiştirmez.
 // Beklenen 2027 rakamları açıklanan asgari ücret tablosundan: brüt 42.966, net 36.521,10, işverene 53.170,43 (teşviksiz), 51.022,13 (5 puan imalat teşviki).
 // Tek başına: node test/maas.js
 'use strict';

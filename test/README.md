@@ -85,12 +85,15 @@ Test şunlara bakar:
    Geri en fazla Ana Sayfa'ya kadar gitmeli (menüden, logodan, bağlantıyla, 60 sayfa gezdikten sonra); logo Ana Sayfa'yı açmalı (r495).
    Atölye panosunda (r496) sayılar Özet'le, çubuklar üretim kayıtlarıyla aynı olmalı; birkaç günlük kayıt günlere bölünmeli. Makine penceresi, gecikme, duruş ve yetki denenir.
    Düzenlemede sayı ve makine kaldırılır, eklenir, taşınır (fare, ok tuşu, telefonda yalnız tutamaktan), başa döndürülür; bozuk kayıt sayfayı bozmamalı.
-20. **İki cihaz birbirinin kaydını siliyor mu?** (`ikicihaz.js`, r497) Aynı taklit buluta bağlı iki pencere aynı anda stok hareketi, puantaj ve işlem geçmişi yazar:
+20. **Aylık Kapasite doğru mu?** (`kapasite.js`, r497) Net kâr, KDV ve elde kalan burada ayrıca elle hesaplanır ve ekrandaki tabloyla karşılaştırılır. Tablonun son
+   satırları toplanınca elde kalan çıkmalı: net kâr + amortisman + KDV'den kalan. Adet başı gider € fiyatlı üründe de ₺ sayılmalı, KDV'si indirilecek KDV'ye girmeli.
+   Amortisman Özet ve Kâr Durumu'yla aynı olmalı. Geçen aydan devreden KDV yalnız içinde bulunulan ayda eklenmeli, başka ayda eklenmediği satırda yazmalı.
+21. **İki cihaz birbirinin kaydını siliyor mu?** (`ikicihaz.js`, r498) Aynı taklit buluta bağlı iki pencere aynı anda stok hareketi, puantaj ve işlem geçmişi yazar:
    bütün satırlar kalmalı, stok adedi iki hareketi de saymalı. Yanıtı kaybolan istek iki kez sayılmamalı, kart yazılamazsa hareket de kalmamalı. Canlı bağlantı
    kopup gelince ve uykudan uyanınca kaçan değişiklikler gelmeli, yalnız değişen belgeler indirilmeli. Tek senaryo: `SENARYO=<ad> node test/ikicihaz.js`.
-21. **₺ ve $ sipariş doğru faturalanıyor mu?** (`doviz.js`, r497) Aynı siparişin ₺, $ ve € hâli; listede, hızlı faturada (üç para biriminde), editörde, irsaliyede, iadede ve
+22. **₺ ve $ sipariş doğru faturalanıyor mu?** (`doviz.js`, r498) Aynı siparişin ₺, $ ve € hâli; listede, hızlı faturada (üç para biriminde), editörde, irsaliyede, iadede ve
    kaydedilen faturada (belge, € ve ₺ karşılığı) denenir.
-22. **Maaş kendi yılının değerleriyle mi?** (`maas.js`, r497) 2027 asgari ücretlinin brütü ve işveren maliyeti açıklanan tabloyla aynı olmalı; Tanımlar'da 2027'yi değiştirmek
+23. **Maaş kendi yılının değerleriyle mi?** (`maas.js`, r498) 2027 asgari ücretlinin brütü ve işveren maliyeti açıklanan tabloyla aynı olmalı; Tanımlar'da 2027'yi değiştirmek
    2026 bordrosunu değiştirmemeli, eski sürümün tek kutusuna yazılmış tutar doğru yıla sayılmalı, SGK primi tavanı aşmamalı.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
