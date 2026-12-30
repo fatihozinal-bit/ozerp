@@ -307,3 +307,8 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Üst menü: yeni düğmeye yer açmak için 1200 px'in altında Ana Sayfa yalnız simgesiyle durur, 980 px'in altında aralıklar daralır. Telefonun alt çubuğunda altı düğme var.
 - **Geri almak için:** r493 değişikliği geri çevrilir (`git revert`), sürüm numarası bir artırılır. Kullanıcı kayıtlarındaki `anaDuzen` alanı eski sürümde okunmaz, zararı yoktur.
 - `test/anasayfa.js` denetler; `test/calistir.js` ve `test/kopya.js` açılışta Özet yerine Ana Sayfa'yı bekler.
+
+### r494: en dar telefonda alt çubuk — hazır, yayın için kullanıcının onayı bekleniyor
+
+- r493'ten sonra GitHub testi 320 px'te "Ana Sayfa" yazısının düğmesinden 2 px taştığını buldu; orada yazı tipi daha geniş. 360 px ve altında
+  "Ana Sayfa" düğmesi öbürlerinden biraz geniştir, Özet'in sayısı simgeye yakın durur. `test/anasayfa.js` artık 320 px'i geniş yazı tipiyle de dener.
