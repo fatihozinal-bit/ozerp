@@ -355,7 +355,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   alış bedeli sayılmaz. `ozetAySonuAmortisman` da artık sabit kıymet varken o ay payı yoksa makine kartına dönmez (Kâr Durumu'ndaki `kzAmort` gibi).
 - `test/kapasite.js` denetler.
 
-### r498: ₺/$ siparişin faturası, iki cihazda kaybolan kayıt, 2027 maaşı — yayın onayı bekliyor
+### r498: ₺/$ siparişin faturası, iki cihazda kaybolan kayıt, 2027 maaşı — 30.12.2026'da yayınlandı
 
 - Kullanıcı: "İlk üç hatayı düzelt" (piyasadaki ERP'lerle karşılaştırma raporunun ilk üç maddesi).
 - **₺ / $ sipariş:** siparişin birim fiyatı kendi para birimindedir ama program onu € sayıp faturada yeniden kurla çarpıyordu (₺180.000'lik sipariş ₺ faturada ₺9.963.216).
