@@ -82,6 +82,7 @@ Test şunlara bakar:
    olmalı: Ana Sayfa'da ortada, başka sayfada üst çubukta. Simgelerde kaldır, ekle, başa döndür, ok tuşu, Delete, Esc, fare ve parmakla taşıma denenir. Yetkisiz simge, kart ve
    Atölye görünmemeli. Atölye'de sıra Üretim Planı'yla aynı, kalan adet doğru olmalı. Düzen yalnız kişinin kendi kaydına yazılmalı ve başka cihazda aynı gelmeli. Boş adres
    ve `#ozet` Ana Sayfa'yı, `#/ozet` Özet'i açmalı; yenileyince sayfa değişmemeli. Özet'i görmeyen Operatör kendi sayfasıyla açmalı.
+   Geri en fazla Ana Sayfa'ya kadar gitmeli (menüden, logodan, bağlantıyla, 60 sayfa gezdikten sonra); logo Ana Sayfa'yı açmalı (r495).
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

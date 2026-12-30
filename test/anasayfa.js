@@ -1,6 +1,6 @@
 // r493: Ana Sayfa — programın açılış sayfası: arama, sayfa simgeleri, bekleyen işler, Atölye. İki bölüm:
 //   anaDene(p)           örnek verili sayfada: sayılar Özet'le aynı, tutar yazmaz, arama tek ve yerinde, simge düzenleme, yetki, makinelerin sırası, canlı makine
-//   acilisDene(tarayici) taklit bulutta: hangi adres hangi sayfayı açar, simgeler kullanıcı kaydında durur ve başka cihaza gelir, rolün düzeni, çıkış
+//   acilisDene(tarayici) taklit bulutta: hangi adres hangi sayfayı açar, simgeler kullanıcı kaydında durur ve başka cihaza gelir, rolün düzeni, çıkış, Geri'nin Ana Sayfa'da bitmesi, logo
 'use strict';
 const { sahteBulut, ADRES, OTURUM } = require('./bulut');
 const { veriKur, parola } = require('./kopya');
@@ -108,7 +108,7 @@ async function acilisDene(tarayici, saat){
   const l = [], tut = denetim(l), hatalar = [];
   async function cihaz(B, boy){
     const ctx = await tarayici.newContext(Object.assign({ viewport: { width: 1400, height: 900 }, timezoneId: 'Europe/Istanbul', locale: 'tr-TR', serviceWorkers: 'block' }, boy)); await B.kur(ctx);
-    await ctx.addInitScript(a => { if (!localStorage.getItem('deneme')){ localStorage.setItem('deneme', '1'); localStorage.setItem(a[0], JSON.stringify(a[1])); } }, [OTURUM, B.oturumNesnesi()]);
+    await ctx.addInitScript(a => { if (location.protocol === 'about:') return; if (!localStorage.getItem('deneme')){ localStorage.setItem('deneme', '1'); localStorage.setItem(a[0], JSON.stringify(a[1])); } }, [OTURUM, B.oturumNesnesi()]);
     const C = { p: null }; C.sayfa = async adres => { if (C.p) await C.p.close(); C.p = await ctx.newPage(); if (!C.gercekSaat) await C.p.clock.setFixedTime(new Date(saat)); C.p.on('pageerror', e => hatalar.push('sayfa hatası: ' + e.message)); await C.p.goto(ADRES + (adres || '')); };
     C.bekle = (f, a) => C.p.waitForFunction(f, a, { timeout: 20000 }); C.hazir = () => C.bekle(() => !document.getElementById('acilisEkrani') && /bağlı/.test(document.getElementById('statusBox').textContent) && document.getElementById('guncelNot').hidden);
     C.giris = async (id, sifre) => { await C.bekle(() => document.querySelector('#userGateOverlay.open') && !document.getElementById('acilisEkrani')); await C.p.click('[data-gateuser="' + id + '"]'); await C.p.fill('#gatePw1', sifre); await C.p.click('#gateGirisBtn'); await C.bekle(() => !document.querySelector('#userGateOverlay.open')); await C.p.waitForTimeout(250); };
@@ -150,6 +150,34 @@ async function acilisDene(tarayici, saat){
       await C.p.evaluate(() => document.querySelector('#activeUserBox button').click()); await C.giris('k2', '2222'); await C.p.waitForTimeout(300);
       tut('Özet\'i görmeyen Operatör kendi sayfasıyla açar', await C.p.evaluate(() => [document.querySelector('section.panel.active').id, document.querySelector('.sidebar .navbtn[data-tab="ana"]').classList.contains('yetkisiz')]), ['panel-isemirleri', true]);
       await C.sayfa(); await C.hazir(); await C.p.waitForTimeout(300); tut('Operatör yeniden açınca da', (await C.yer())[0], 'isemirleri'); await C.kapat();
+    },
+    // r495: Geri en fazla Ana Sayfa'ya kadar gider; logo Ana Sayfa'yı açar
+    async function geriDibi(){
+      const C = await cihaz(yeni()), bekle = ms => C.p.waitForTimeout(ms), git = async (...s) => { for (const t of s) await C.p.evaluate(t => document.querySelector('.sidebar .navbtn[data-tab="' + t + '"]').click(), t); await bekle(200); };
+      const geri = async () => { await C.p.goBack(); await bekle(250); }, sayfa = async () => (await C.yer())[0], bildirim = () => C.p.evaluate(() => /Bir kez daha Geri/.test(document.getElementById('toast').textContent)), dugme = () => C.p.$eval('#geriBtn', b => [b.disabled, !!b.offsetParent]);
+      const dipte = async ad => { tut(ad + ': Geri düğmesi yok', [await C.yer(), await dugme()], [['ana', '#ana'], [true, false]]); await geri(); tut(ad + ': tarayıcının Geri\'si Ana Sayfa\'da kalır', [await C.yer(), await bildirim()], [['ana', '#ana'], true]); };
+      await C.sayfa(); await C.giris('k1', '1111'); await C.hazir(); await bekle(300);
+      await C.p.click('[data-simge="stok"] button'); await git('faturalar', 'carihesap'); await geri(); tut('Geri önceki sayfaya döner', await C.yer(), ['faturalar', '#faturalar']);
+      await C.p.click('#geriBtn'); await bekle(250); await C.p.click('#geriBtn'); await bekle(250); await dipte('Geri ile gelinen Ana Sayfa');
+      await C.p.goForward(); await bekle(250); await C.p.goForward(); await bekle(250); tut('İleri', await sayfa(), 'stok');
+      await git('faturalar', 'carihesap', 'giderler', 'ana'); await dipte('menüden');
+      await C.p.click('[data-simge="faturalar"] button'); await git('stok'); await C.p.click('.sidebar .brand'); await bekle(200); await dipte('logodan');
+      await C.p.click('#anaDuzenle'); await C.p.click('#anaEkle'); await bekle(100); await geri(); tut('açık pencerede Geri yalnız pencereyi kapatır', [await sayfa(), await C.p.$eval('#formOverlay', e => e.classList.contains('open'))], ['ana', false]); await C.p.click('#anaBitti'); await dipte('pencereden sonra');
+      await C.p.reload(); await C.hazir(); await bekle(300); tut('dipte yenileyince', await C.yer(), ['ana', '#ana']);
+      // Ana Sayfa'dan hemen başka sayfaya geçilirse o sayfa kalır, Geri Ana Sayfa'ya döner
+      await git('stok', 'faturalar', 'ana', 'giderler'); tut('hızlı geçiş', [await C.yer(), await dugme()], [['giderler', '#giderler'], [false, true]]); await C.p.click('#geriBtn'); await bekle(250); await C.p.click('#anaDuzenle'); await C.p.click('#anaBitti'); await dipte('hızlı geçişten sonra');
+      // sayfa içindeki bağlantı (href="#stok"): satırı tarayıcı ekler, Geri düğmesi çalışır, sıra bozulmaz
+      await git('faturalar'); await C.p.evaluate(() => { location.hash = '#stok'; }); await bekle(250); tut('bağlantıyla açılan sayfada Geri', [await sayfa(), await dugme()], ['stok', [false, true]]); await C.p.click('#geriBtn'); await bekle(250); tut('bağlantıdan Geri', await sayfa(), 'faturalar');
+      await C.p.evaluate(() => { location.hash = '#stok'; }); await bekle(250); await git('ana'); await dipte('bağlantıdan sonra');
+      // tarayıcı en çok 50 satır tutar: ilk satır düşmüş olsa da Geri eski sayfalara inmez
+      for (let i = 0; i < 30; i++) await C.p.evaluate(() => ['stok', 'faturalar'].forEach(t => document.querySelector('.sidebar .navbtn[data-tab="' + t + '"]').click())); await git('ana'); await dipte('60 sayfadan sonra');
+      await C.sayfa('#faturalar'); await C.hazir(); await bekle(300); await git('stok'); await C.p.click('.sidebar .brand'); await bekle(200); await dipte('bağlantıyla açılan programda');
+      await C.p.goBack(); await C.p.waitForTimeout(300); tut('ikinci Geri programdan çıkar', C.p.url(), 'about:blank'); await C.kapat();
+      const T = await cihaz(yeni(), { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await T.sayfa('#faturalar'); await T.giris('k1', '1111'); await T.hazir(); await T.p.waitForTimeout(300);
+      await T.p.tap('#altCubuk [data-alt="menu"]'); await T.p.tap('#telPanel [data-tpev]'); await T.p.waitForTimeout(250); tut('telefonda menüdeki logo', [await T.yer(), await T.p.$eval('#telPanel', e => e.classList.contains('acik'))], [['ana', '#ana'], false]);
+      await T.p.tap('#altCubuk [data-alt="menu"]'); await T.p.waitForTimeout(100); await T.p.goBack(); await T.p.waitForTimeout(250); tut('telefonda Geri önce menüyü kapatır', [await T.yer(), await T.p.$eval('#telPanel', e => e.classList.contains('acik'))], [['ana', '#ana'], false]); await T.kapat();
+      const O = await cihaz(yeni()); await O.sayfa(); await O.giris('k2', '2222'); await O.hazir(); await O.p.waitForTimeout(300); await O.p.evaluate(() => { const b = [...document.querySelectorAll('.sidebar .navbtn[data-tab]')].filter(b => !b.classList.contains('yetkisiz') && !b.classList.contains('active')); b[b.length - 1].click(); }); await O.p.waitForTimeout(150); const once = (await O.yer())[0];
+      await O.p.click('.sidebar .brand'); await O.p.waitForTimeout(200); tut('Ana Sayfa\'yı görmeyen Operatörde logo kendi ilk sayfasını açar', [once !== 'isemirleri', (await O.yer())[0]], [true, 'isemirleri']); await O.kapat();
     }
   ];
   await Promise.all(isler.map(async f => { try { await f(); } catch (e){ l.push(f.name + ' çalışamadı: ' + String(e && e.message || e).slice(0, 400)); } }));
