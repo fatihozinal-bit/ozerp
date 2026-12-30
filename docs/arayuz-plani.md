@@ -342,3 +342,23 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - **Kayıt:** kişinin kendi `kullanicilar` kaydında `anaSayi`, `anaMakine` (`m3 m1 -m2`: sıra, eksi gizli demektir) ve `anaParca`. İşlem geçmişine yazılmaz. Alan yoksa ilk
   düzen gelir; sonradan eklenen makine sona gelir. Gizlenen makine üstteki sayılara girmeye devam eder.
 - `test/anasayfa.js` denetler.
+
+### r497: ₺/$ siparişin faturası, iki cihazda kaybolan kayıt, 2027 maaşı — yayın onayı bekliyor
+
+- Kullanıcı: "İlk üç hatayı düzelt" (piyasadaki ERP'lerle karşılaştırma raporunun ilk üç maddesi).
+- **₺ / $ sipariş:** siparişin birim fiyatı kendi para birimindedir ama program onu € sayıp faturada yeniden kurla çarpıyordu (₺180.000'lik sipariş ₺ faturada ₺9.963.216).
+  Fatura (hızlı form ve editör), irsaliyeden fatura, iade, cari risk, iş emri kârı, Raporlar, listeler ve CSV artık `belgePB` ile çevirir (`pbDonustur`, `belgeEuro`,
+  `siparisKalanEuro`). Hızlı fatura siparişin para birimini önerir. Sipariş formuna Para birimi alanı geldi. € siparişlerde hiçbir rakam değişmez.
+  Daha önce kesilmiş faturalar değiştirilmez.
+- **İki cihaz:** stok hareketleri, işlem geçmişi, puantaj ve makine kontrolleri aylık tek belgede durur; her kayıt bütün ayı yeniden yazıyordu, aynı anda yazan iki cihazdan
+  birinin satırı kayboluyordu. Şimdi satır satır yazılır: `docRef.degistir(fn)` belgeyi okur, değişikliği uygular, "arada başkası yazmadıysa" koşuluyla kaydeder, yazdıysa
+  yeniden dener (belgenin içindeki rastgele iz `_s`, son sekiz iz `_sg`). Stok adedi ve ortalama maliyet de böyle: iki cihazın çıkışı ikisi de düşer. Yeni SQL gerekmez.
+  Canlı bağlantı kopunca ekranda yazar; bağlanınca ve uykudan uyanınca yalnız değişen belgeler yeniden okunur (`xmin`).
+- **Kapsamadığı:** aynı cari / sipariş kartını iki kişi aynı anda düzenlerse eskisi gibi sorulur ya da son kaydeden geçer. Düzeltme, bütün cihazlar r497'yi yükleyince tamamdır:
+  r496'da açık kalan cihaz eski yolla yazar.
+- **Maaş:** asgari ücret, vergi dilimleri ve asgari ücret desteği yıl yıl tutulur (`YIL_DEGER`, elle yazılan `config.sirket.yillar`). Önceden tek kutuydu: 2027 tutarı yazılınca 2026
+  bordroları değişiyor, 2027 bunun %25 fazlasıyla hesaplanıyordu. Tanımlar › Vergi ve mevzuat › "Yıllık değerler"den düzeltilir; boşaltılan kutu programın değerine döner.
+  2027: brüt ₺42.966 ve destek ₺2.270 açıklandı (desteğin şartları henüz yayımlanmadı); dilimler (240 / 500 / 1.900 / 6.700 bin) **tahmindir**, Resmî Gazete'de çıkınca yazılacak.
+  Bordro ekranları tahmini söyler. SGK primi artık tavana kadar (brüt asgari ücretin 9 katı) hesaplanır.
+- `beklenen.json`'da yalnız 13 haftalık nakit tahmini değişti: Ocak ve Şubat 2027 maaşı doğru değerlerle.
+- `test/doviz.js`, `test/ikicihaz.js`, `test/maas.js` denetler.

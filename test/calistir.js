@@ -26,6 +26,9 @@ const { geceDene } = require('./gece');
 const { grafikDene } = require('./grafik');
 const { karDene } = require('./kardurumu');
 const { anaDene, acilisDene } = require('./anasayfa');
+const { ikiCihazDene } = require('./ikicihaz');
+const { dovizDene } = require('./doviz');
+const { maasDene } = require('./maas');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
 const SAAT = '2026-12-08T10:00:00+03:00';
@@ -388,6 +391,11 @@ async function sagTikTara(p, sekmeler){
     if (kayit19.length) l19.push('ekrandaki hata kaydı: ' + kayit19.join(' | '));
     console.log((l19.length ? '✗' : '✓') + ' ana sayfa: ' + (an[0].n + an[1].n) + ' denetim' + (l19.length ? ', ' + l19.length + ' hata:\n  ' + l19.join('\n  ') : '; sayılar Özet\'le aynı, tutar yazmaz, sıra Üretim Planı\'yla aynı, düzen kişinin kaydında'));
     if (l19.length) sonuc = 1;
+    // 20-22) r497: iki cihazda aynı anda kayıt, ₺ / $ sipariş faturası, yıl yıl maaş hesabı (kendi pencerelerinde, birlikte)
+    const r497 = await Promise.all([ikiCihazDene(tarayici, SAAT), dovizDene(tarayici, SAAT), maasDene(tarayici)]);
+    [['iki cihazda kayıt', '; ikisinin satırı da kalır, stok ikisini de sayar'], ['₺ / $ / € sipariş', '; fatura, irsaliye, iade ve risk kendi para biriminden çevrilir'], ['maaş hesabı', '; her ay kendi yılının asgari ücreti ve dilimleriyle']].forEach(([ad, son], i) => {
+      const x = r497[i]; console.log((x.l.length ? '✗ ' : '✓ ') + ad + ': ' + x.n + ' denetim' + (x.l.length ? ', ' + x.l.length + ' hata:\n  ' + x.l.join('\n  ') : son)); if (x.l.length) sonuc = 1;
+    });
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

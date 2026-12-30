@@ -1154,6 +1154,9 @@ try { if (localStorage.getItem('ozerp_tema') === 'koyu') document.documentElemen
   .edit-tablo input, .edit-tablo select { width:100%; padding:4px 6px; font-size:var(--y2); }
   .edit-tablo td { padding:4px; }
   .edit-tablo th { font-size:var(--y1); }
+  /* r497: Tanımlar › yıllık değerler (asgari ücret, vergi dilimleri): telefonda da tablo kalır, yıllar yan yana okunur */
+  .yil-tablo { font-variant-numeric:tabular-nums; } .yil-tablo td:first-child { white-space:normal; } .yil-tablo th.num, .yil-tablo td.num { text-align:right; padding-right:11px; }
+  .yil-tablo td input { text-align:right; min-width:84px; } .yil-tablo td div { font-size:var(--y1); text-align:right; padding-right:7px; } .yil-tahmin { color:var(--warn-strong); }
   /* r481: Kaç günlük işimiz var — solda yazılan kutular, sağda hesap (günlük hız rakamın altında) */
   .kd-is th, .kd-is th.num { white-space:normal; line-height:1.25; vertical-align:bottom; } .kd-is .kd-son { background:var(--surface-alt); white-space:nowrap; } .kd-is .kd-alt { display:block; font-size:var(--y1); font-weight:400; color:var(--ink-soft); } .kd-cift { display:flex; gap:3px; }
   .sekme-bar { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:12px; }
@@ -3173,7 +3176,7 @@ try { if (localStorage.getItem('ozerp_tema') === 'koyu') document.documentElemen
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-30-r496</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-30-r497</div>
     </div>
   </nav>
   <main>
@@ -22987,7 +22990,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function bordroOtoHesap(ay){
     var P = kvParam(), yil = Number(ay.slice(0, 4)), ayNo = Number(ay.slice(5, 7)), yp = KV_MODEL.yilParam(P, yil), MH = aylikMesaiHarita();
     var onceki = {}; bordrolar().forEach(function(b){ if (b.ay && b.ay.slice(0, 4) === ay.slice(0, 4) && b.ay < ay) onceki[b.ay] = b; });
-    var kisiler = [], uyari = [];
+    var kisiler = [], uyari = [bordroTahminNotu(yp)].filter(Boolean);
     (state.personel || []).forEach(function(p){
       var eh = personelEksikHarita(p), kist = function(a){ return KV_MODEL.kistOran(a, p.iseGiris, p.istenCikis, eh[a] ? eh[a].gun : 0); };
       var tam = KV_MODEL.kistOran(ay, p.iseGiris, p.istenCikis, 0); if (!(tam > 0)) return; // bu ay kadroda değil
@@ -23299,10 +23302,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   // r428: teşvik / destek işaretleri: kayıtlı bordroda kendi işareti (tesvikVar / destekVar), yoksa Tanımlar › Vergi & bordro
   function bkBaglam(ay, b){
-    var P = kvParam(), yil = Number(ay.slice(0, 4)), bayrak = !!(b && b.tesvikVar != null);
-    return { ay: ay, ayNo: Number(ay.slice(5, 7)), yp: KV_MODEL.yilParam(P, yil), kayitBayrak: bayrak,
+    var P = kvParam(), yp = KV_MODEL.yilParam(P, Number(ay.slice(0, 4))), bayrak = !!(b && b.tesvikVar != null);
+    return { ay: ay, ayNo: Number(ay.slice(5, 7)), yp: yp, kayitBayrak: bayrak,
       tesvik: bayrak ? !!b.tesvikVar : !!P.imalatTesvik, destekVar: bayrak ? !!b.destekVar : !!P.asgariDestekVar,
-      destekTutar: yil <= (Number(P.asgariDestekSonYil) || 0) ? Number(P.asgariDestek) || 0 : 0 };
+      destekTutar: yp.destekTutar };
+  }
+  // Yılın vergi dilimi / asgari ücreti henüz resmî değilse bordro ekranlarında yazar
+  function bordroTahminNotu(yp){
+    var K = yp.kaynak || {}, l = [K.asgariBrut === 'tahmin' ? 'asgari ücreti' : '', K.dilimler === 'tahmin' ? 'gelir vergisi dilimleri' : ''].filter(Boolean);
+    return l.length ? yp.yil + ' ' + l.join(' ve ') + ' henüz tahmini; yayımlanınca Tanımlar › Vergi ve mevzuat\'taki yıllık değerlere yazın.' : '';
   }
   // Önceki ayların GV matrahı: o yılın önceki bordrolarındaki kişi satırından; olmayan ay aylık netten tahmin (bordroOtoHesap'taki gibi)
   function bkKum(pid, ay, netAylik){
@@ -23339,12 +23347,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // Teşvik / destek tahmini (ücret pusulasında yok, SGK tahakkukunda işveren payından düşülür): imalat teşviki 5 puan (Tanımlar'da açıksa) +
   // asgari ücret desteği (gün payı). s.tesT / s.destekT: SGK tutarı elle yazılınca dağıtım ağırlığı
   function bkIndirimTahmin(s, C){
-    var b = Number(s.brut) || 0, gp = Math.min(1, Math.max(0, (Number(s.gun) || 0) / 30));
+    var b = Math.min(Number(s.brut) || 0, C.yp.tavan), gp = Math.min(1, Math.max(0, (Number(s.gun) || 0) / 30));
     s.tesT = C.tesvik ? muhR2(b * 0.05) : 0;
     s.destekT = C.destekVar ? muhR2(Math.max(0, Math.min((C.destekTutar || 0) * gp, (Number(s.isvBrut) || 0) - s.tesT))) : 0;
     return muhR2(s.tesT + s.destekT);
   }
-  function bkIsveren(s, C){ var b = Number(s.brut) || 0; s.isvBrut = muhR2(b * BK_ISV_ORAN / 100); s.isvIssiz = muhR2(b * 0.02); s.indirim = bkIndirimTahmin(s, C); }
+  function bkIsveren(s, C){ var b = Math.min(Number(s.brut) || 0, C.yp.tavan); s.isvBrut = muhR2(b * BK_ISV_ORAN / 100); s.isvIssiz = muhR2(b * 0.02); s.indirim = bkIndirimTahmin(s, C); }
   function bkNettenHesapla(s, C){
     s.elle = {}; s.kaynak = 'net'; bkNetKur(s);
     var net = muhR2(Math.max(0, s.net));
@@ -23407,7 +23415,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       s.maas = k.maas != null ? n('maas') : muhR2(n('net') - s.mesaiNet - s.prim); s.maasElle = k.maasElle != null ? !!k.maasElle : true;
       ['brut', 'sgkIsci', 'issizIsci', 'gv', 'dv', 'isvIssiz'].forEach(function(f){ s[f] = n(f); });
       if (k.isvBrut != null){ s.isvBrut = n('isvBrut'); s.indirim = n('indirim'); }
-      else { s.isvBrut = muhR2(s.brut * BK_ISV_ORAN / 100); s.indirim = muhR2(s.isvBrut - (n('isvSgk') - n('destek'))); }
+      else { s.isvBrut = muhR2(Math.min(s.brut, C.yp.tavan) * BK_ISV_ORAN / 100); s.indirim = muhR2(s.isvBrut - (n('isvSgk') - n('destek'))); }
       if (k.kumOnce != null) s.kumOnce = n('kumOnce');
       else { var kk = bkKum(s.personelId, b.ay, bkAylik(s)); s.kumOnce = kk.kum; s.kumBilgi = kk; }
       var ib = KV_MODEL.bordroBrut(s.brut, s.kumOnce, s.iAy || C.ayNo, C.yp, C.tesvik); s.istGV = muhR2(ib.istisnaGV); s.istDV = muhR2(ib.istisnaDV);
@@ -23583,6 +23591,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       '<label>Bordro / icmal no<input type="text" data-bk="belgeNo" placeholder="isteğe bağlı"></label></div>' +
       '<div data-bkuyari></div>' +
       '<div class="helper" style="margin:0 0 8px">Ücret hesap pusulasındaki gibi girin: <b>Maaş</b> (normal gün + hafta tatili tutarı; kartta aylık net varsa kendiliğinden gelir), <b>Mesai saat</b> ya da <b>Fazla mesai</b> tutarı, <b>Prim</b> ve <b>Avans</b>. Brüt, SGK, gelir / damga vergisi ve işveren payı hesaplanır; <b>Net ödenen</b> pusuladakiyle aynı çıkmalı. Pusulada farklı olan rakamı o kutuya yazın: kutu <span class="bk-elle-ornek">sarı</span> olur. Gelir vergisi tutmuyorsa önce <b>Önceki ay matrahı</b>\'nı karşılaştırın. İşareti kaldırılan kişi bu aya girmez.</div>' +
+      (bordroTahminNotu(C.yp) ? '<div class="helper" style="margin:0 0 8px;color:var(--warn-strong)">' + esc(bordroTahminNotu(C.yp)) + '</div>' : '') +
       '<div class="onay-ozet" data-bkozet></div>' +
       '<div class="tablewrap"><table class="bk-tablo"><thead><tr><th>Personel</th>' + BK_SUTUN.map(function(c){ return '<th class="num" title="' + escAttr(bkIpucu(c)) + '">' + esc(c[1]) + '</th>'; }).join('') + '<th class="num" title="Brüt + işveren payı − teşvik / destek (şirkete maliyet, gider)">Maliyet</th></tr></thead>' +
       '<tbody data-bkgovde></tbody><tfoot><tr data-bktoplam></tr></tfoot></table></div>' +
@@ -23595,10 +23604,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       '<label class="bk-karta"><input type="checkbox" data-bk="kartaYaz" checked> Kartında aylık net maaş olmayan personelin kartına aylık neti yaz (maaş × 30 ÷ gün; sonraki aylar ve mesai oradan hesaplanır)</label></div>' +
       '<details class="oz-detay-nasil"><summary>Nasıl hesaplanıyor</summary><div>' +
         '<b>Net</b> = maaş + fazla mesai + prim; avans düşülünce net ödenen. Fazla mesai = aylık net ÷ 225 × ' + fmt2(1 + z / 100) + ' (%' + fmt2(z) + ' zam) × saat. ' +
-        'SGK işçi payı brütün %14\'ü, işsizlik %1\'i. <b>Gelir vergisi</b> matrahı brüt − SGK − işsizlik; yıl başından birikimli matrahla dilim dilim hesaplanır, asgari ücretin vergisi istisna olarak düşülür. <b>Damga vergisi</b> asgari ücreti aşan brütün binde 7,59\'u. ' +
+        'SGK işçi payı brütün %14\'ü, işsizlik %1\'i (en çok SGK tavanı ₺' + muhTutar(C.yp.tavan) + ' üzerinden). <b>Gelir vergisi</b> matrahı brüt − SGK − işsizlik; yıl başından birikimli matrahla dilim dilim hesaplanır, asgari ücretin vergisi istisna olarak düşülür. <b>Damga vergisi</b> asgari ücreti aşan brütün binde 7,59\'u. ' +
         'Eksik gün (30\'dan az) varsa ayın neti doğrudan brüte çevrilir; asgari ücret istisnası gün oranında azaltılmaz. Yıl içinde işe girende istisna giriş ayından sayılır (giriş ayı 1. ay, ilk dilim %15). ' +
         '<b>İşveren payı</b> pusuladaki gibi SGK %21,75 + işsizlik %2. 5 puan SGK teşviki ve asgari ücret desteği (kişi başı ₺' + muhTutar(C.destekTutar) + ', gün payı) pusulada görünmez, SGK tahakkuk fişinde düşülür: şirket alıyorsa tablonun altında işaretleyin (Tanımlar › Vergi & bordro\'ya da kaydedilir); işaretsizse düşülmez. SGK tahakkuk fişindeki ödenecek tutar farklıysa <b>SGK\'ya ödenecek</b> kutusuna yazın. ' +
-        'Oranlar ve asgari ücret (brüt ₺' + muhTutar(C.yp.asgari) + ') Tanımlar › Vergi & bordro\'dan. Kaydedince Bordro Özeti\'ne işlenir, muhasebe fişi oluşur; net maaş, muhtasar ve SGK ödemeleri oradan / onay listesinden yapılır.</div></details>' +
+        C.yp.yil + ' oranları ve asgari ücreti (brüt ₺' + muhTutar(C.yp.asgari) + ') Tanımlar › Vergi & bordro\'dan. Kaydedince Bordro Özeti\'ne işlenir, muhasebe fişi oluşur; net maaş, muhtasar ve SGK ödemeleri oradan / onay listesinden yapılır.</div></details>' +
       '</div>';
     modalAc({ title: 'Kişi kişi bordro', genislik: 'tam', kaydetEtiket: 'Bordroyu işle', html: html,
       onOpen: function(fe){
@@ -30003,6 +30012,30 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       '2029-05-01':1,'2029-08-30':1,'2029-10-29':1
     };
     var TATIL_AD = { '10-29':'Cumhuriyet Bayramı', '10-28':'Cumhuriyet Bayramı arifesi', '01-01':'Yılbaşı', '04-23':'23 Nisan', '05-01':'1 Mayıs', '05-19':'19 Mayıs', '07-15':'15 Temmuz', '08-30':'30 Ağustos' };
+    // r497: asgari ücret, ücret vergi dilimleri ve asgari ücret desteği yıl yıl tutulur. Önceden 2026 değeri tekti: 2027 tutarı yazılınca 2026 bordroları
+    // değişiyor, 2027 de yazılanın %25 fazlasıyla hesaplanıyordu. Tanımlar › Vergi ve mevzuat'ta elle yazılan yıl (P.yillar) bunların önüne geçer.
+    // 2027: asgari ücret ve destek Aralık 2026'da açıklandı (desteğin şartları henüz yayımlanmadı); dilimler Resmî Gazete'de yayımlanmadı, %27,83 yeniden
+    // değerlemeyle beklenen tutarlar (tahmin). Listede olmayan yıl son bilinen yıldan tahmin edilir (asgariArtisOcak, dilimArtisOcak).
+    var ILK_YIL = 2026, YIL_DEGER = {
+      2026: { asgariBrut: 33030, dilimler: [190000, 400000, 1500000, 5300000], destek: 1270 },
+      2027: { asgariBrut: 42966, dilimler: [240000, 500000, 1900000, 6700000], destek: 2270, tahmin: { dilimler: 1 } }
+    };
+    var SGK_TAVAN_KAT = 9; // prime esas kazanç üst sınırı: brüt asgari ücretin 9 katı (2026'dan beri; 2026 ₺297.270, 2027 ₺386.694)
+    // Yılın geçerli değerleri ve nereden geldiği: 'elle' (Tanımlar), 'resmi', 'tahmin'
+    function yilDeger(P, yil){
+      var o = { kaynak: {} }, elle = P.yillar || {};
+      function bul(f, artis){
+        for (var y = Math.max(yil, ILK_YIL); y >= ILK_YIL; y--){
+          var e = elle[y] && elle[y][f], R = YIL_DEGER[y] || {}, v = e != null ? e : R[f]; if (v == null) continue;
+          if (f === 'destek' && y !== yil) break; // destek her yıl kanunla verilir; açıklanmayan yılda yok sayılır
+          var k = Math.pow(1 + artis / 100, yil - y); o[f] = Array.isArray(v) ? v.map(function(x){ return x * k; }) : v * k;
+          o.kaynak[f] = y !== yil ? 'tahmin' : e != null ? 'elle' : (R.tahmin || {})[f] ? 'tahmin' : 'resmi'; return;
+        }
+        o[f] = 0; o.kaynak[f] = 'yok';
+      }
+      bul('asgariBrut', P.asgariArtisOcak); bul('dilimler', P.dilimArtisOcak); bul('destek', 0);
+      return o;
+    }
     // Şirkete özel değerler (makine, adet, fiyat, personel, gider, yatırım) 0 başlar, Varsayımlar'dan elle girilir.
     // Vergi / SGK oranları, yasal vardiya süreleri ve amortisman ömrü mevzuattan gelir, dolu kalır.
     function varsayilan(){ return {
@@ -30015,11 +30048,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       fiyat: 0, fiyatArtisOcak: 0, talasGeliriAylik: 0, ekGelirAylik: 0, tahsilatGun: 0, kdvTevkifat: 0,
       // Personel (net ₺/ay)
       personel: [],
-      maasArtisOcak: 0, imalatTesvik: false, asgariDestekVar: false, asgariDestek: 1270, asgariDestekSonYil: 2026, // r428: teşvik / destek varsayılan yok (alınıyorsa Tanımlar'da ya da bordroda işaretlenir)
+      maasArtisOcak: 0, imalatTesvik: false, asgariDestekVar: false, // r428: teşvik / destek varsayılan yok (alınıyorsa Tanımlar'da ya da bordroda işaretlenir)
       kidemKarsilik: true, maasOdemeGunu: 5, yemekServisKisi: 0, servisKisi: 0,
       // Vergi parametreleri
-      asgariBrut: 33030, asgariArtisOcak: 25,
-      dilimler: [190000, 400000, 1500000, 5300000], dilimOran: [15, 20, 27, 35, 40], dilimArtisOcak: 25,
+      yillar: {}, asgariArtisOcak: 25, dilimOran: [15, 20, 27, 35, 40], dilimArtisOcak: 25, // yillar: elle yazılan yıllar (yilDeger)
       kdvOrani: 20, kvOrani: 25,
       // Giderler (₺/ay, KDV hariç)
       kira: 0, kiraVerenSirket: true, kiraArtisOcak: 0, kiraOdemeGunu: 5,
@@ -30093,12 +30125,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       return v;
     }
     function yilParam(P, yil){
-      var k = yil - 2026;
-      var asg = P.asgariBrut * Math.pow(1 + P.asgariArtisOcak/100, k);
-      var dil = P.dilimler.map(function(d){ return d * Math.pow(1 + P.dilimArtisOcak/100, k); });
-      // Asgari ücret desteği (5510 geç. 112. md.): kişi başı aylık sabit tutar, SGK prim borcundan düşülür; kanun yalnız 2026'yı kapsar
-      var destek = P.asgariDestekVar && yil <= (Number(P.asgariDestekSonYil) || 0) ? Number(P.asgariDestek) || 0 : 0; // r428: yalnız "alınıyor" işaretliyse
-      return { asgari: asg, asgariNet: asg * 0.85, dil: dil, oran: P.dilimOran, destek: destek };
+      var Y = yilDeger(P, yil), asg = Y.asgariBrut;
+      // Asgari ücret desteği: kişi başı aylık sabit tutar, SGK prim borcundan düşülür. r428: yalnız "alınıyor" işaretliyse (destekTutar: işaretlense ne kadar)
+      return { yil: yil, asgari: asg, asgariNet: asg * 0.85, dil: Y.dilimler, oran: P.dilimOran, destek: P.asgariDestekVar ? Y.destek : 0, destekTutar: Y.destek, tavan: asg * SGK_TAVAN_KAT, kaynak: Y.kaynak };
     }
     // Bir ay için brütten nete: işçi kesintileri (asgari ücret istisnası + kümülatif matrah dahil)
     // r426: ayNo, asgari ücret istisnasının kaçıncı ayı (yıl içinde işe girende işe girdiği ay 1; istisnaAy). İstisna kuruşa yuvarlanır
@@ -30106,7 +30135,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     function bordroKesinti(brut, kumMatrah, ayNo, yp){
       var asgMatrah = yp.asgari * 0.85;
       var istisnaGV = Math.round((vergiHesap(asgMatrah * ayNo, yp.dil, yp.oran) - vergiHesap(asgMatrah * (ayNo-1), yp.dil, yp.oran)) * 100) / 100;
-      var sgkIsci = brut * 0.14, issizIsci = brut * 0.01, matrah = brut - sgkIsci - issizIsci;
+      var spek = Math.min(brut, yp.tavan), sgkIsci = spek * 0.14, issizIsci = spek * 0.01, matrah = brut - sgkIsci - issizIsci;
       var gv = Math.max(0, vergiHesap(kumMatrah + matrah, yp.dil, yp.oran) - vergiHesap(kumMatrah, yp.dil, yp.oran) - istisnaGV);
       var dv = Math.max(0, (brut - yp.asgari) * 0.00759);
       return { brut: brut, sgkIsci: sgkIsci, issizIsci: issizIsci, matrah: matrah, gv: gv, dv: dv, net: brut - sgkIsci - issizIsci - gv - dv,
@@ -30115,7 +30144,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     // İşveren payı (SGK teşvikli / teşviksiz + işsizlik %2 − asgari ücret desteği) ve şirkete maliyet
     // destekOran: asgari ücret desteğinin ayın çalışılan gün payı (verilmezse tam)
     function bordroIsveren(r, yp, tesvik, destekOran){
-      var isvSgk = r.brut * ((tesvik ? 16.75 : 21.75)/100), isvIssiz = r.brut * 0.02; // 2026: işveren toplam %23,75 (işsizlik %2 dahil), imalatta 5 puan teşvik → %18,75
+      var spek = Math.min(r.brut, yp.tavan), isvSgk = spek * ((tesvik ? 16.75 : 21.75)/100), isvIssiz = spek * 0.02; // prim, SGK tavanına kadar. 2026: işveren toplam %23,75 (işsizlik %2 dahil), imalatta 5 puan teşvik → %18,75
       r.destek = Math.min((yp.destek || 0) * (destekOran == null ? 1 : Math.max(0, Math.min(1, destekOran))), isvSgk); // destek işveren primini aşamaz
       r.isvSgk = isvSgk; r.isvIssiz = isvIssiz; r.maliyet = r.brut + isvSgk + isvIssiz - r.destek;
       r.sgkToplam = r.sgkIsci + r.issizIsci + isvSgk + isvIssiz - r.destek; // SGK'ya ödenecek (destek mahsup edilmiş)
@@ -30651,7 +30680,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       });
       function kvAyKisa(ay){ return ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'][Number(ay.slice(5,7))-1]+' '+ay.slice(2,4); }
     }
-    return { varsayilan: varsayilan, hesapla: hesapla, ozetle: ozetle, senaryolar: senaryolar, makineKarsilastir: makineKarsilastir, GIDER_SECIM: GIDER_SECIM, SABIT_KALEMLER: SABIT_KDVLI.concat(SABIT_KDVSIZ), TEK_KALEMLER: TEK_KALEMLER.map(function(x){ return x[0]; }), GIDER_AD: GIDER_AD, bordro: bordro, bordroBrut: bordroBrut, istisnaAy: istisnaAy, kistOran: kistOran, yilParam: yilParam, isGunu: isGunu, gunHaritasi: gunHaritasi,
+    return { varsayilan: varsayilan, yilDeger: yilDeger, hesapla: hesapla, ozetle: ozetle, senaryolar: senaryolar, makineKarsilastir: makineKarsilastir, GIDER_SECIM: GIDER_SECIM, SABIT_KALEMLER: SABIT_KDVLI.concat(SABIT_KDVSIZ), TEK_KALEMLER: TEK_KALEMLER.map(function(x){ return x[0]; }), GIDER_AD: GIDER_AD, bordro: bordro, bordroBrut: bordroBrut, istisnaAy: istisnaAy, kistOran: kistOran, yilParam: yilParam, isGunu: isGunu, gunHaritasi: gunHaritasi,
       haftaGunu: haftaGunu, ayGunSayisi: ayGunSayisi, tatilAdi: tatilAdi, tatilOran: tatilOran, tatilListesi: tatilListesi, ayEkle: ayEkle, ayAdiUzun: ayAdiUzun, vergiHesap: vergiHesap, KALICI: KALICI,
       urunNormalize: urunNormalize, urunOlcekle: urunOlcekle, urunIdleri: urunIdleri,
       ESKI_VARSAYILAN: ESKI_VARSAYILAN, VARSAYIM_SURUMU: VARSAYIM_SURUMU };
@@ -34422,7 +34451,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (ids.indexOf('modulBlok') > -1) return 'modul';
     if (ids.indexOf('giderSinifIcerik') > -1) return 'gidersinif'; // r438 (C1)
     if (ids.indexOf('butceIcerik') > -1) return 'butce'; // r439 (D3, D5, D4)
-    if (yol.some(function(x){ return x && x.dataset && x.dataset.sirket; })) return 'sirket';
+    if (yol.some(function(x){ return x && x.dataset && (x.dataset.sirket || x.dataset.sirketyil); })) return 'sirket';
     if (['tdDepolar', 'tdFire', 'tdDurus'].some(function(x){ return ids.indexOf(x) > -1; })) return 'liste';
     if (ids.indexOf('tdDil') > -1 || ids.indexOf('tdLogo') > -1 || yol.some(function(x){ return x && x.dataset && x.dataset.firma; })) return 'firma';
     return '';
@@ -34510,9 +34539,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       ['maasOdemeGunu', 'Maaş ödeme günü', 'num', 'ayın günü'],
       ['cumartesiZam', 'Cumartesi mesai zammı', 'num', '%'],
       ['pazarZam', 'Pazar mesai zammı', 'num', '%'], ['imalatTesvik', 'İmalat SGK 5 puan teşviki alınıyor', 'bool', ''],
-      ['asgariDestekVar', 'Asgari ücret desteği alınıyor', 'bool', ''], ['asgariDestek', 'Asgari ücret desteği tutarı', 'num', '₺/kişi/ay'], ['asgariDestekSonYil', 'Asgari ücret desteği son yılı', 'num', 'yıl']], 'sirketPersonel'],
+      ['asgariDestekVar', 'Asgari ücret desteği alınıyor', 'bool', '']], 'sirketPersonel'],
     ['Vergi ve mevzuat', 'Yasal oranlar; mevzuat değişince güncelleyin.\n\nŞirket kuruluş tarihi: o güne kadar iş Virgo Hidrolik olarak yürür; önceki üretim Virgo hesabında sayılır. Vergi, SGK, muhtasar, bordro ve fatura uyarıları bu tarihten bağımsız her ay görünür. Şirket kurulunca vergi dairesine kayıt (işe başlama) tarihini yazın.', [
-      ['asgariBrut', 'Asgari ücret (brüt)', 'num', '₺/ay'], ['kdvOrani', 'KDV', 'num', '%'], ['kvOrani', 'Kurumlar vergisi', 'num', '%'],
+      ['kdvOrani', 'KDV', 'num', '%'], ['kvOrani', 'Kurumlar vergisi', 'num', '%'],
       ['kurulusTarihi', 'Şirket kuruluş tarihi', 'date', 'öncesi Virgo dönemi']], 'sirketVergi']
   ];
   var SIRKET_ANAHTAR = []; SIRKET_ALANLAR.forEach(function(g){ g[2].forEach(function(f){ SIRKET_ANAHTAR.push(f[0]); }); });
@@ -34520,13 +34549,54 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // r428: imalat teşviki r428 öncesi öneriyle ("Evet") kaydediliyordu; bilerek seçilmediyse (tesvikSecildi yok) sayılmaz, varsayılan: yok
   function sirketGecerli(k){ return k === 'imalatTesvik' && !sirketDeger('tesvikSecildi') ? undefined : sirketDeger(k); }
   function sirketKur(){ return state.config ? Number(state.config.eurTryKuru) || 0 : 0; }
+  // r497: yıl yıl elle yazılan mevzuat değerleri: { 2027: { asgariBrut, dilimler: [4], destek } }. Önceki sürümün tek kutusu (asgariBrut, asgariDestek)
+  // 2026'nın değeriydi; içine yayımlanan 2027 tutarı yazılmış olabilir, o zaman 2026'ya sayılmaz.
+  function sirketYillar(){
+    var s = (state.config && state.config.sirket) || {}; if (s.yillar) return kvKopya(s.yillar);
+    var R = function(y){ return KV_MODEL.yilDeger({ yillar: {} , asgariArtisOcak: 0, dilimArtisOcak: 0 }, y); }, o = {};
+    [['asgariBrut', 'asgariBrut'], ['asgariDestek', 'destek']].forEach(function(x){ var v = Number(s[x[0]]) || 0; if (v > 0 && v !== R(2026)[x[1]] && v !== R(2027)[x[1]]) (o[2026] = o[2026] || {})[x[1]] = v; });
+    return o;
+  }
+  function sirketYilSon(){ return Math.max(2027, Number(todayISO().slice(0, 4)) + 1); }
+  function sirketYilHtml(){
+    var P = KV_MODEL.varsayilan(), yillar = [], ad = { elle: 'elle yazıldı', resmi: 'resmî', tahmin: 'tahmin', yok: 'açıklanmadı' }; P.yillar = sirketYillar();
+    for (var y = 2026; y <= sirketYilSon(); y++) yillar.push(y);
+    if (yillar.length > 4) yillar = yillar.slice(-4);
+    var D = {}; yillar.forEach(function(y){ D[y] = KV_MODEL.yilDeger(P, y); });
+    var kutu = function(y, f, i){
+      var v = i == null ? D[y][f] : D[y][f][i], k = D[y].kaynak[f];
+      return '<td><input type="number" step="any" min="0" data-sirketyil="' + y + '|' + f + (i == null ? '' : '|' + i) + '" value="' + muhR2(v) + '"><div class="' + (k === 'tahmin' ? 'yil-tahmin' : 'muted') + '">' + ad[k] + '</div></td>'; };
+    var satir = function(b, f, i){ return '<tr><td>' + b + '</td>' + yillar.map(function(y){ return kutu(y, f, i); }).join('') + '</tr>'; };
+    return '<div class="form-section">Yıllık değerler ' + infoIco('Bordro ve personel maliyeti her ayı kendi yılının değerleriyle hesaplar; 2027 değerini değiştirmek 2026\'yı etkilemez.\n\n"tahmin" yazan değer henüz yayımlanmamıştır: Resmî Gazete\'de çıkınca doğrusunu yazıp kaydedin. Kutuyu boşaltıp kaydederseniz programın değeri geri gelir.\n\n2027 asgari ücret desteğinin tutarı açıklandı, kimlerin alacağı (şartları) henüz yayımlanmadı.\n\nSGK tavanı, brüt asgari ücretin 9 katıdır: üstündeki kazançtan prim kesilmez.') + '</div>' +
+      '<div class="tablewrap"><table class="edit-tablo yil-tablo" id="sirketYilTablo"><thead><tr><th></th>' + yillar.map(function(y){ return '<th class="num">' + y + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      satir('Asgari ücret, brüt <span class="muted">(₺/ay)</span>', 'asgariBrut') +
+      [0, 1, 2, 3].map(function(i){ return satir('%' + P.dilimOran[i] + ' vergi diliminin üst sınırı <span class="muted">(ücret, ₺/yıl)</span>', 'dilimler', i); }).join('') +
+      satir('Asgari ücret desteği <span class="muted">(₺/kişi/ay)</span>', 'destek') +
+      '<tr><td>SGK tavanı <span class="muted">(₺/ay)</span></td>' + yillar.map(function(y){ return '<td class="num">' + muhTutar(KV_MODEL.yilParam(P, y).tavan) + '</td>'; }).join('') + '</tr></tbody></table></div>';
+  }
+  // Yalnız değiştirilen kutular elle yazılmış sayılır; boşaltılan kutu programın değerine döner
+  function sirketYilOku(){
+    var o = sirketYillar(), dil = {};
+    document.querySelectorAll('#panel-tanimlar [data-sirketyil]').forEach(function(el){
+      if (el.value === el.defaultValue) return;
+      var a = el.dataset.sirketyil.split('|'), y = o[a[0]] = o[a[0]] || {}, v = el.value === '' ? null : Math.max(0, Number(el.value) || 0);
+      if (a[1] === 'dilimler'){ dil[a[0]] = 1; return; }
+      if (v == null || (a[1] === 'asgariBrut' && !v)) delete y[a[1]]; else y[a[1]] = v;
+    });
+    Object.keys(dil).forEach(function(yil){
+      var l = [0, 1, 2, 3].map(function(i){ return Number(document.querySelector('#panel-tanimlar [data-sirketyil="' + yil + '|dilimler|' + i + '"]').value) || 0; });
+      if (l.some(function(x){ return !x; })) delete o[yil].dilimler; else o[yil].dilimler = l;
+    });
+    Object.keys(o).forEach(function(y){ if (!Object.keys(o[y]).length) delete o[y]; });
+    return o;
+  }
   // Tanımlar boşken (ilk açılış) modelin yasal varsayılanları öneri olarak gösterilir; kaydedince Tanımlar'a yazılır
   function sirketOneri(k){ return KV_MODEL.varsayilan()[k]; }
   function sirketCiz(){
     var hostlar = SIRKET_ALANLAR.map(function(g){ return byId(g[3]); }), host = hostlar[0];
     if (!host || TANIM_KIRLI.sirket || hostlar.some(function(h){ return h && h.contains(document.activeElement); })) return;
     if (veriEski() && !(state.config || {}).sirket) return; // r479: öneriler güncel veriyle gelir
-    var c = state.config || {}, imza = JSON.stringify([c.sirket || null, sirketKur()]); if (host.dataset.imza === imza) return; host.dataset.imza = imza;
+    var c = state.config || {}, imza = JSON.stringify([c.sirket || null, sirketKur(), sirketYilSon()]); if (host.dataset.imza === imza) return; host.dataset.imza = imza;
     var bos = !c.sirket;
     var oneri = (bos ? '<div class="helper" style="margin:0 0 10px;color:var(--warn-strong)">Değerler yasal varsayılanlardan öneri olarak getirildi. Kontrol edip üstteki "Değişiklikleri kaydet"e basın.</div>' : '') +
       '';
@@ -34539,7 +34609,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
               : f[2] === 'date' ? '<input type="date" data-sirket="' + f[0] + '" data-tip="date" value="' + escAttr(/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '') + '">' // r414
               : '<input type="number" step="any" min="0" data-sirket="' + f[0] + '" value="' + escAttr(v == null ? '' : v) + '"' + (/^₺/.test(f[3]) ? ' data-para="TRY"' : '') + '>';
             return '<div class="field"><label>' + esc(f[1]) + (f[3] && f[2] !== 'bool' ? ' <span class="muted">(' + esc(f[3]) + ')</span>' : '') + '</label>' + inp + (f[2] === 'bool' && f[3] ? '<div class="muted" style="font-size:var(--y1)">' + esc(f[3]) + '</div>' : '') + '</div>';
-          }).join('') + '</div></div></div>';
+          }).join('') + '</div>' + (g[3] === 'sirketVergi' ? sirketYilHtml() : '') + '</div></div>';
     });
     // öneriyle dolan alanlar henüz kayıtlı değil: kaydet düğmesi açık gelsin
     if (bos && typeof tanimDurumCiz === 'function'){ TANIM_KIRLI.sirket = true; tanimDurumCiz(); }
@@ -34548,6 +34618,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function sirketKayitVerisi(){
     var o = Object.assign({}, (state.config && state.config.sirket) || {}); SIRKET_ANAHTAR.forEach(function(k){ o[k] = sirketFormDeger(k); });
     o.tesvikSecildi = true; // r428: teşvik bilerek seçildi
+    o.yillar = sirketYilOku(); delete o.asgariBrut; delete o.asgariDestek; delete o.asgariDestekSonYil;
     return { sirket: o };
   }
   EK_HER_ZAMAN.push(sirketCiz);
@@ -34606,6 +34677,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     P.ozel = P.ozel && typeof P.ozel === 'object' ? P.ozel : {}; P._ref = {};
     // Plana özel kadro işaretli ama liste boşsa Tanımlar'daki kadro kullanılır (boş kadro planı personelsiz bırakıyordu)
     if (P.ozel.personel && !(Array.isArray(P.personel) && P.personel.length)) delete P.ozel.personel;
+    P.yillar = sirketYillar();
     KV_REF.forEach(function(k){ if (P.ozel[k]) return; var v = kvTanimRef(k); if (v === undefined) return; P[k] = kvKopya(v); P._ref[k] = true; });
     // İK › Puantaj ve izinler: maaştan düşülen günler (kaydedilmez, her açılışta İK kayıtlarından)
     var E = {}; (state.personel || []).forEach(function(p){ var h = personelEksikHarita(p); if (Object.keys(h).length) E[p.id] = h; });
@@ -39346,7 +39418,7 @@ var s = camOkuCevir(o, metin); d.v = null; camOkuBas(d, s.is, { malzeme: s.malze
   // Tablo başlığındaki adlar hücrelere etiket olarak yazılır (data-lbl); kart düzeni CSS'te (767 px ve altı, dokunmatik 768–1100 px).
   // Masaüstünde tablo görünümü değişmez. Kaydetme ve hesap kodu bu sınıflara bakmaz.
   (function(){
-    var MK_HARIC = '.kp-tablo, .kp-gider, .kv-urun-tablo';
+    var MK_HARIC = '.kp-tablo, .kp-gider, .kv-urun-tablo, .yil-tablo';
     var GENIS_RE = /stok|açıklama|gider türü|hesap|kalem|karakteristik|personel|malzeme|operasyon|ürün|^not$/i;
     var GIRIS = 'input:not([type=hidden]), select, textarea';
     function hucreler(t){
