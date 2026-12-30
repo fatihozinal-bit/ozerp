@@ -289,7 +289,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Borç günü ve nakit dönüşüm süresi de iade kadar değişir; son 90 günün alışı (akış) satış tarafındaki gibi iade düşülmeden kalır. İadesi olmayan işletmede hiçbir
   rakam değişmez. Net kâr değişmedi: iade gideri zaten azaltıyordu.
 
-### r493: Ana Sayfa, programın açılış sayfası — hazır, yayın için kullanıcının onayı bekleniyor
+### r493: Ana Sayfa, programın açılış sayfası — 30.12.2026'da yayınlandı
 
 - Kullanıcının isteği: "ekran açılır açılmaz dan diye her şey görünüyor, bir açılış ekranı olsun, Özet'e basınca Özet çıksın". Kutularını herkesin dizdiği ilk hâli
   beğenmedi (yayınlanmadı); diğer ERP'lerin açılış ekranlarını görüp "sen bunlardan miksle" dedi, denemeden sonra "yap bir deneyelim, olmadı alırız geri" dedi.
