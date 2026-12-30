@@ -343,7 +343,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   düzen gelir; sonradan eklenen makine sona gelir. Gizlenen makine üstteki sayılara girmeye devam eder.
 - `test/anasayfa.js` denetler.
 
-### r497: Aylık Kapasite'nin sonunda elde kalan; KDV ve amortisman düzeltmeleri
+### r497: Aylık Kapasite'nin sonunda elde kalan; KDV ve amortisman düzeltmeleri — 30.12.2026'da yayınlandı
 
 - Kullanıcı: "Aylık kapasitede hesap doğru mu, amortisman ve KDV'den gelen üzerine ekleniyor mu, bunlar yazılıyor mu?" Kontrolde çıkanlar için "Hepsini düzelt" dedi.
 - **Tablonun sonu:** Net kâr, + Amortisman, + KDV'den kalan, = Elde kalan ("Kasaya kalan nakit" satırının yerine). Neden eklendiği satırda kısa yazar, hesabı "!" balonunda.
