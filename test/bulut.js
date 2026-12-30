@@ -51,9 +51,10 @@ const KUTUPHANE = '(' + function(){
 } + ')();';
 
 // veri: { 'col/id': data }. Dönen nesne: docs, yazma (gelen yazma istekleri), durum anahtarları (kapali, oturum), dosya (ada göre özel yanıt),
-// xmin (false: satır sürümü verilmez, sunucu hata döndürür), once (istek işlenmeden önce çağrılır), sonra (yazma işlendikten sonra, yanıttan önce)
+// xmin (false: satır sürümü verilmez, sunucu hata döndürür), once (istek işlenmeden önce çağrılır), sonra (yazma işlendikten sonra, yanıttan önce),
+// ret(yol) (true dönerse sunucu yazmayı yetki hatasıyla reddeder)
 function sahteBulut(veri){
-  const B = { docs: Object.assign({}, veri), yazma: [], kapali: false, oturum: true, dosya: {}, okuma: 0, belge: 0, xmin: true, bekle: null, once: null, sonra: null };
+  const B = { docs: Object.assign({}, veri), yazma: [], kapali: false, oturum: true, dosya: {}, okuma: 0, belge: 0, xmin: true, bekle: null, once: null, sonra: null, ret: null };
   B.durdur = () => { let ac; const s = new Promise(r => { ac = r; }); B.bekle = s; return () => { B.bekle = null; ac(); }; };
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
   const yanit = (r, kod, v, ek) => r.fulfill({ status: kod, headers: Object.assign({ 'content-type': 'application/json' }, cors, ek), body: v === undefined ? '' : JSON.stringify(v) });
@@ -82,6 +83,7 @@ function sahteBulut(veri){
       const kimlik = y => { const i = y.lastIndexOf('/'); return { col: y.slice(0, i), id: y.slice(i + 1) }; };
       if (u.pathname === '/rest/v1/rpc/doc_merge'){ const y = govde.p_col + '/' + govde.p_id; B.yazma.push(['merge', y, govde.p_patch]); if (!B.docs[y]) return yanit(r, 200, null); B.docs[y] = Object.assign({}, B.docs[y], govde.p_patch); return yazildi('UPDATE', y, null, 200, null); }
       if (u.pathname !== '/rest/v1/docs') return yanit(r, 200, []);
+      if (B.ret && m !== 'GET' && B.ret(m === 'POST' ? [].concat(govde)[0].col + '/' + [].concat(govde)[0].id : es('col') + '/' + es('id'))) return yanit(r, 403, { code: '42501', details: null, hint: null, message: 'new row violates row-level security policy for table "docs"' });
       if (m === 'POST'){
         const l = [].concat(govde), ustune = /merge-duplicates/.test(q.headers().prefer || '');
         if (!ustune && l.some(x => B.docs[x.col + '/' + x.id])) return yanit(r, 409, { code: '23505', details: null, hint: null, message: 'duplicate key value violates unique constraint "docs_pkey"' });

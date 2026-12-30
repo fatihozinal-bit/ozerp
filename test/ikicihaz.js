@@ -9,7 +9,8 @@ const { veriKur } = require('./kopya');
 const KANCA = 'function testKancasiKur(){';
 const sayfa = () => fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8').replace(KANCA, 'window.__ozerp = { hesapla: function(x){ return eval(x); } };\n  ' + KANCA);
 
-async function ikiCihazDene(tarayici, saat){
+// Aynı buluta bağlı birkaç cihazla senaryo koşturmak için ortak kısım (numara.js de kullanır)
+function ciftCihaz(tarayici, saat){
   const l = [], hatalar = [], html = sayfa(); let n = 0;
   const tut = (ad, bulunan, beklenen) => { n++; if (JSON.stringify(bulunan) !== JSON.stringify(beklenen)) l.push(ad + ': beklenen ' + JSON.stringify(beklenen) + ', bulunan ' + JSON.stringify(bulunan)); };
   // Aynı buluta bağlı cihazlar; her yazma, canlısı açık olan bütün cihazlara bildirilir
@@ -34,6 +35,15 @@ async function ikiCihazDene(tarayici, saat){
     const satirlar = col => Object.keys(B.docs).filter(k => k.startsWith(col + '/')).reduce((t, k) => t.concat(Object.values(B.docs[k].kayitlar || {})), []);
     return { B, C: cihazlar, satirlar, kapat: () => Promise.all(cihazlar.map(c => c.p.context().close())) };
   }
+  async function kos(senaryolar){
+    const sec = process.env.SENARYO; await Promise.all(senaryolar.filter(s => !sec || s.name === sec).map(async s => { try { await s(); } catch (e){ l.push(s.name + ' çalışamadı: ' + (e && e.message || e)); } }));
+    return { l: l.concat(Array.from(new Set(hatalar))), n };
+  }
+  return { kur, tut, kos };
+}
+
+async function ikiCihazDene(tarayici, saat){
+  const { kur, tut, kos } = ciftCihaz(tarayici, saat);
   const Y1 = ['k1', '1111'], Y3 = ['k3', '3333'], OP = ['k2', '2222'];
   const hareket = (m, ac, ek) => "stokHareketi(Object.assign({ stokId: 's1', miktar: " + m + ", tur: 'Düzeltme', aciklama: '" + ac + "' }, " + JSON.stringify(ek || {}) + ')).then(function(r){ return !!r; })';
 
@@ -116,8 +126,7 @@ async function ikiCihazDene(tarayici, saat){
       await S.kapat();
     }
   ];
-  const sec = process.env.SENARYO; await Promise.all(senaryolar.filter(s => !sec || s.name === sec).map(async s => { try { await s(); } catch (e){ l.push(s.name + ' çalışamadı: ' + (e && e.message || e)); } }));
-  return { l: l.concat(Array.from(new Set(hatalar))), n };
+  return kos(senaryolar);
 }
-module.exports = { ikiCihazDene };
+module.exports = { ikiCihazDene, ciftCihaz };
 if (require.main === module) (async () => { const { chromium } = require('playwright'); const b = await chromium.launch(), t = Date.now(); const s = await ikiCihazDene(b, '2026-12-08T10:00:00+03:00'); console.log(s.n + ' denetim, ' + s.l.length + ' hata, ' + (Date.now() - t) + ' ms\n' + s.l.join('\n')); await b.close(); process.exit(s.l.length ? 1 : 0); })();

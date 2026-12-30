@@ -374,3 +374,20 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   Bordro ekranları tahmini söyler. SGK primi artık tavana kadar (brüt asgari ücretin 9 katı) hesaplanır.
 - `beklenen.json`'da yalnız 13 haftalık nakit tahmini değişti: Ocak ve Şubat 2027 maaşı doğru değerlerle.
 - `test/doviz.js`, `test/ikicihaz.js`, `test/maas.js` denetler.
+
+### r499: aynı belge numarası iki kez verilmez — yayın onayı bekliyor
+
+- Kullanıcı: "Belge numarasını düzelt" (karşılaştırma raporundaki beşinci hata).
+- **Sorun:** sıradaki numara her cihazda ekrandaki sayaçtan hesaplanıyordu. İki kişi aynı anda sipariş / fatura / iş emri kaydedince ikisi de aynı numarayı alıyordu. Aynı
+  hata tek cihazda da vardı: birkaç satırlı mal kabulde bütün lotlara ve giriş kontrollerine aynı numara veriliyordu.
+- **Çözüm:** numara kayıt anında sunucuda ayrılır. Her tür için `sayaclar/<tür>` belgesinde son ayrılan numaralar durur; `kodAyir` bunu r498'deki `docRef.degistir` ile (arada başkası
+  yazmadıysa) yazar, başkası aldıysa bir sonrakine geçer. Bütün kayıt yolları `kodluKaydet(tür, kaydet)` kullanır; kayıt yazılamazsa numara geri bırakılır, silinen son faturanın
+  numarası da. Yeni SQL gerekmez. Listede bulunan numara sayaç geride kalsa da verilmez.
+- **Formda görünen numara öneridir:** cari ve stok kartında form açıkken başkası o kodu aldıysa kayıtta sıradaki kod verilir ve bildirimde yazar. Elle yazılan kod olduğu gibi kalır.
+- **Gider pusulası** numarası kayıt sayısından hesaplanıyordu (biri silinince aynı numara yeniden veriliyordu); artık Tanımlar › Kod & numara parametreleri'nde kendi sırası var (`gp`).
+- Tanımlar › Kod & numara parametreleri yalnız değiştirilen kutuyu yazar: sayfa açıkken başka cihazın ilerlettiği sayaç geri alınmaz.
+- Özet › Uyarılar › Veri sağlığı "Mükerrer kayıt" artık bütün numaralı belgelere bakar (önceden fatura ve stok kodu). Eski çift numaralar kendiliğinden değiştirilmez.
+- Sessizce başarısız olan bazı kayıtlar (hızlı iş emri, kritik stok talebi, muhasebe fişi…) artık hatayı söyler; aynı düğmeye çift basmak iki kayıt açmaz.
+- **Kapsamadığı:** r498 ve öncesinde açık kalan cihaz numarayı eski yolla alır; düzeltme bütün cihazlar yeni sürümü yükleyince tamamdır. Bağlantı tam numara ayrılırken koparsa
+  arada bir numara boş kalabilir.
+- `test/numara.js` denetler.

@@ -95,6 +95,9 @@ Test şunlara bakar:
    kaydedilen faturada (belge, € ve ₺ karşılığı) denenir.
 23. **Maaş kendi yılının değerleriyle mi?** (`maas.js`, r498) 2027 asgari ücretlinin brütü ve işveren maliyeti açıklanan tabloyla aynı olmalı; Tanımlar'da 2027'yi değiştirmek
    2026 bordrosunu değiştirmemeli, eski sürümün tek kutusuna yazılmış tutar doğru yıla sayılmalı, SGK primi tavanı aşmamalı.
+24. **Aynı belge numarası iki kez veriliyor mu?** (`numara.js`, r499) Birbirinin kaydını görmeyen iki cihaz aynı anda sipariş, fatura, iş emri, lot, muhasebe fişi ve cari kartı
+   açar: hepsi ayrı numara almalı. Bir mal kabulün her satırı ayrı lot almalı. Kaydedilemeyen ve silinen belgenin numarası yeniden kullanılmalı, elle yazılan numara korunmalı,
+   Tanımlar'da geri alınan sayaç dolu numarayı atlamalı. Tek senaryo: `SENARYO=<ad> node test/numara.js`.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve
