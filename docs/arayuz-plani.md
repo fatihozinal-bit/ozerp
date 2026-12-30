@@ -326,7 +326,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   Firma adı ve logosu girilmemişse yerinde OZerp yazar.
 - `test/anasayfa.js` denetler (`geriDibi`).
 
-### r496: Ana Sayfa'da Atölye panosu ve düzenlemesi
+### r496: Ana Sayfa'da Atölye panosu ve düzenlemesi — 30.12.2026'da yayınlandı
 
 - Kullanıcı: "Ana Sayfa'da Atölye kısmı çok amatör görünüyor, daha mantıklı bir şey yapalım, düzenleme alanı olsun". r493'ün makine sütunları iş emri açılmayan
   makinede boş kalıyordu; adet ve gidişat görünmüyordu.
