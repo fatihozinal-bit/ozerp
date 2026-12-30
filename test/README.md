@@ -85,6 +85,9 @@ Test şunlara bakar:
    Geri en fazla Ana Sayfa'ya kadar gitmeli (menüden, logodan, bağlantıyla, 60 sayfa gezdikten sonra); logo Ana Sayfa'yı açmalı (r495).
    Atölye panosunda (r496) sayılar Özet'le, çubuklar üretim kayıtlarıyla aynı olmalı; birkaç günlük kayıt günlere bölünmeli. Makine penceresi, gecikme, duruş ve yetki denenir.
    Düzenlemede sayı ve makine kaldırılır, eklenir, taşınır (fare, ok tuşu, telefonda yalnız tutamaktan), başa döndürülür; bozuk kayıt sayfayı bozmamalı.
+20. **Aylık Kapasite doğru mu?** (`kapasite.js`, r497) Net kâr, KDV ve elde kalan burada ayrıca elle hesaplanır ve ekrandaki tabloyla karşılaştırılır. Tablonun son
+   satırları toplanınca elde kalan çıkmalı: net kâr + amortisman + KDV'den kalan. Adet başı gider € fiyatlı üründe de ₺ sayılmalı, KDV'si indirilecek KDV'ye girmeli.
+   Amortisman Özet ve Kâr Durumu'yla aynı olmalı. Geçen aydan devreden KDV yalnız içinde bulunulan ayda eklenmeli, başka ayda eklenmediği satırda yazmalı.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

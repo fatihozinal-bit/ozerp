@@ -342,3 +342,15 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - **Kayıt:** kişinin kendi `kullanicilar` kaydında `anaSayi`, `anaMakine` (`m3 m1 -m2`: sıra, eksi gizli demektir) ve `anaParca`. İşlem geçmişine yazılmaz. Alan yoksa ilk
   düzen gelir; sonradan eklenen makine sona gelir. Gizlenen makine üstteki sayılara girmeye devam eder.
 - `test/anasayfa.js` denetler.
+
+### r497: Aylık Kapasite'nin sonunda elde kalan; KDV ve amortisman düzeltmeleri
+
+- Kullanıcı: "Aylık kapasitede hesap doğru mu, amortisman ve KDV'den gelen üzerine ekleniyor mu, bunlar yazılıyor mu?" Kontrolde çıkanlar için "Hepsini düzelt" dedi.
+- **Tablonun sonu:** Net kâr, + Amortisman, + KDV'den kalan, = Elde kalan ("Kasaya kalan nakit" satırının yerine). Neden eklendiği satırda kısa yazar, hesabı "!" balonunda.
+- **KDV'den kalan** = hesaplanan − indirilecek − devlete ödenecek (Özet'teki gibi). Devreden yokken 0'dır. Geçen aydan devreden (KDV Beyanı'ndan) yalnız içinde bulunulan ayda
+  eklenir; başka ayda satırda "devreden KDV eklenmedi" yazar. Giderin KDV'si satışınkinden fazlaysa eksidir; önceden bu fark hiç düşülmüyordu.
+- **Adet başı gider** hep ₺ sayılır. Kutuda ₺ yazdığı halde € fiyatlı üründe tutar kurla çarpılıyordu (40 → ₺2.214). O kutuya € yazılmış ürün varsa ₺ olarak yeniden yazılmalı.
+- Adet başı giderin KDV'si (%20, `KP_DEGISKEN_KDV`) indirilecek KDV'ye girer; önceden ödenecek KDV o kadar fazla görünüyordu.
+- **Amortisman** Özet ve Kâr Durumu ile aynı kaynaktan (`ozetAySonuAmortisman`): önce sabit kıymetler, hiç yoksa makine kartları. Bir sabit kıymet varsa makine kartındaki
+  alış bedeli sayılmaz. `ozetAySonuAmortisman` da artık sabit kıymet varken o ay payı yoksa makine kartına dönmez (Kâr Durumu'ndaki `kzAmort` gibi).
+- `test/kapasite.js` denetler.

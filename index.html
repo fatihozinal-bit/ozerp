@@ -3173,7 +3173,7 @@ try { if (localStorage.getItem('ozerp_tema') === 'koyu') document.documentElemen
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-30-r496</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-30-r497</div>
     </div>
   </nav>
   <main>
@@ -7590,7 +7590,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   //     Üretime göre tabanda (son 90 günde fatura yok) stok eklenmez: mal üretildiği ay gelir sayıldı. Yarı mamul eklenmez (bitince üretime girer).
   //   2 − Gider (Gider kartı: maaş, kira, faiz ayın tamamı) − ayın kalanında beklenen değişken gider = FAVÖK (amortisman öncesi faaliyet kârı)
   //   3 − Amortisman: bu ayın payı (Sabit Kıymet kartları ve kartı açılmamış sabit kıymet belgeleri; hiçbiri yoksa Makine kartlarındaki alış
-  //     bedeli ÷ amortisman süresi, Aylık Kapasite'deki gibi). Kasadan çıkmaz, kârdan ve vergi matrahından düşer. = Vergi öncesi kâr
+  //     bedeli ÷ amortisman süresi; Aylık Kapasite de aynı kaynaktan). Kasadan çıkmaz, kârdan ve vergi matrahından düşer. = Vergi öncesi kâr
   //   4 − Kurumlar vergisi payı: yıl içi birikimli (geçici vergi gibi): yıl başından bu aya matrah × oran − önceki ayların vergisi; yıl zararla
   //     biterse sonraki yıla devreder (Elde kalacak nakit hesabıyla aynı zincir, ozetNakit). Kâr önceki ayların zararını kapatıyorsa vergi çıkmaz,
   //     ay zararlıysa önceki aylarda ayrılan vergiden geri döner (eksi). = Net kâr
@@ -7600,14 +7600,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   //   Elde kalan (r451; eski adı "Kasaya etkisi", bu ayın işinden): net kâr + amortisman + gelen KDV − giden KDV − devlete ödenecek KDV. Tahsilat / ödeme
   //     vadesi, kredi anaparası ve yatırım bu hesaba girmez (zamanlama için Finans raporları › 13 haftalık nakit).
   function ozetTahminStok(){ return ozetStokListesi().filter(function(x){ return x.st.tip === 'Mamul' && !x.fiyatYok; }); }
+  // r497: Aylık Kapasite de bu kaynağı kullanır (kpHesap). Sabit kıymet varsa yalnız onlar sayılır (Kâr Durumu'ndaki kzAmort gibi); o ay payı yoksa makine kartına dönülmez.
   function ozetAySonuAmortisman(ay){
-    var l = [];
-    try { ozetAmortismanKiymetleri().forEach(function(x){ var v = ozetAmortismanAy(x, ay); if (!(v > 0.004)) return;
+    var l = [], kiymet = [];
+    try { kiymet = ozetOnbellek('kzKiymet', ozetAmortismanKiymetleri); kiymet.forEach(function(x){ var v = ozetAmortismanAy(x, ay); if (!(v > 0.004)) return;
       var y = Number(ay.slice(0, 4)), t = String(x.k.alisTarihi), p = x.plan.find(function(p){ return p.yil === y; }); // r445: kaynak sayfası için bedel, ömür, yılın tutarı
       l.push({ ad: x.ad, tl: v, git: x.kart ? 'amortisman' : x.git, not: x.kart ? '' : 'kartı açılmamış sabit kıymet belgesi', bedel: Number(x.k.bedel) || 0, alis: t, omur: Number(x.k.omurYil) || 0,
         yillik: p ? p.amortisman : 0, bolen: Number(t.slice(0, 4)) === y ? 13 - Number(t.slice(5, 7)) : 12 }); }); } catch(e){ renderHatasi('Ay sonu tahmini · amortisman', e); }
-    if (l.length) return { kaynak: 'muhasebe', l: l, tl: toplamla(l, function(x){ return x.tl; }) };
-    try { (kpHesap(ay, kpPlan()).amortMkL || []).forEach(function(m){ var v = makineAlisTl(m) / Number(m.amortismanAy); if (v > 0.004) l.push({ ad: m.ad || 'Makine', tl: v, git: 'tanimlar/' + m.id, not: 'makine kartı: alış bedeli ÷ ' + fmt(Number(m.amortismanAy)) + ' ay', bedel: makineAlisTl(m), sureAy: Number(m.amortismanAy) }); }); } catch(e){ renderHatasi('Ay sonu tahmini · makine amortismanı', e); }
+    if (kiymet.length) return { kaynak: 'muhasebe', l: l, tl: toplamla(l, function(x){ return x.tl; }) };
+    try { kpAmortMakineler(ay).forEach(function(m){ var v = makineAlisTl(m) / Number(m.amortismanAy); if (v > 0.004) l.push({ ad: m.ad || 'Makine', tl: v, git: 'tanimlar/' + m.id, not: 'makine kartı: alış bedeli ÷ ' + fmt(Number(m.amortismanAy)) + ' ay', bedel: makineAlisTl(m), sureAy: Number(m.amortismanAy) }); }); } catch(e){ renderHatasi('Ay sonu tahmini · makine amortismanı', e); }
     return { kaynak: l.length ? 'makine' : '', l: l, tl: toplamla(l, function(x){ return x.tl; }) };
   }
   // Satış faturalarının etkin KDV oranı (son 3 ay + bu ay, kesilen): KDV dahil − KDV hariç ÷ KDV hariç (tevkifatlıda müşteriden alınan kısım)
@@ -21781,7 +21782,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // ---------- Maliyet › Aylık kapasite (r216, r217 giderler): seçilen ay için ne üretebiliriz, ne olur ----------
   // Eski Kârlılık planının ürün tablosu ve gider kalemlerinin sade hali: varsayım / ay ay plan yok, tek liste her aya uygulanır.
   // config.kapasitePlan = {
-  //   urunler: [{ id, ad, pb '₺' | '€', fiyat (KDV hariç), makine, vardiyaAdet (1 makine, 8 saatlik vardiyada), sinir (adet / ay), degisken (adet başı) }],
+  //   urunler: [{ id, ad, pb '₺' | '€', fiyat (KDV hariç), makine, vardiyaAdet (1 makine, 8 saatlik vardiyada), sinir (adet / ay), degisken (adet başı; ₺, KDV hariç — fiyat € olsa da) }],
   //   giderler: [{ id, ad, tur 'ay' | 'kisi' | 'makine', tutar (₺, KDV hariç) }],   // ay: aylık sabit, kisi: personel başı / ay, makine: çalışan makine başı / ay
   //   elektrik: { kwMakine (çalışan makine başı ortalama kW), kwGenel (kompresör, aydınlatma…), fiyat (₺ / kWh, KDV hariç) } }
   // Ayın makine saati = Σ (Tanımlar › Kapasite'deki günlük saat), resmî / dinî tatiller hariç. Adet = makine × (makine saati / 8) × vardiya adedi, satış sınırıyla.
@@ -21803,6 +21804,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // yemek %10, şahıstan (stopajlı) kirada KDV yok. Personel KDV'siz. Elektrik %20.
   var KP_KDV_VARS = { 'Yemek': 10, 'Sigorta': 0, 'Banka masrafı': 0 };
   var KP_ELEKTRIK_KDV = 20;
+  // r497: adet başı giderin (malzeme, kaplama, ürüne özel takım) KDV'si de indirilecek KDV'ye girer
+  var KP_DEGISKEN_KDV = 20;
   function kpGiderKdv(g){
     if (g.tur === 'stopaj') return 0;
     if (g.kdv !== '' && g.kdv != null && !isNaN(Number(g.kdv))) return Math.max(0, Number(g.kdv));
@@ -21886,6 +21889,17 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     l.push('İşveren maliyeti: ' + tl(b.maliyet) + (b.maliyetGirilen ? ' (Tanımlar\'da girilen)' : ''));
     return l.join('\n');
   }
+  // Makine kartlarından ayın amortismanı (hiç sabit kıymet yoksa; ozetAySonuAmortisman). r330: alış ayından başlar, süre (ay) dolunca biter; alış tarihi boşsa her ay
+  function kpAmortMakineler(ay){
+    var ayFark = function(a, b){ return (Number(a.slice(0, 4)) - Number(b.slice(0, 4))) * 12 + Number(a.slice(5, 7)) - Number(b.slice(5, 7)); };
+    return (state.makineler || []).filter(function(m){ if (m.durum === 'Pasif' || !(makineAlisTl(m) > 0) || !(Number(m.amortismanAy) > 0)) return false;
+      var t = String(m.alisTarihi || '').slice(0, 7); if (!/^\d{4}-\d{2}$/.test(t)) return true; var i = ayFark(ay, t); return i >= 0 && i < Number(m.amortismanAy); });
+  }
+  // r497: geçen aydan devreden KDV (KDV Beyanı'ndaki, Özet'teki gibi): yalnız içinde bulunulan ay için; ileriki ayın devredeni henüz belli değil
+  function kpKdvDevreden(ay){
+    if (ay !== thisMonthKey()) return 0;
+    try { return Number(muhKdvDonem(ay).devreden) || 0; } catch(e){ renderHatasi('Aylık kapasite · devreden KDV', e); return 0; }
+  }
   function kpHesap(ay, plan){
     var dz = plan.duzen || KP_DUZEN_VARS, ks = kpAySaat(ay, dz), kur = virgoGunKuru(todayISO()) || 0, tl = function(v, pb){ return pb === '€' ? v * kur : v; };
     // Verimli saat: gündüz + gece × gece verimi; adet = makine × verimli saat × saatlik adet × genel verim × (1 − fire)
@@ -21901,7 +21915,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var ayarSa = Math.max(0, Number(u.ayarDk) || 0) * Math.max(0, Number(u.ayarAy) || 0) / 60, brutSa = mk * etkin, netSa = Math.max(0, brutSa - ayarSa);
       var kap = Math.round(netSa * netSaatlik), sn = Number(u.sinir) || 0, adet = sn > 0 ? Math.min(kap, sn) : kap;
       var fiyat = Number(u.fiyat) || 0, deg = Number(u.degisken) || 0, pb = u.pb === '€' ? '€' : '₺';
-      return { u: u, pb: pb, makine: mk, makineBos: bos, cvSn: cvSn, saatlik: saatlik, netSaatlik: netSaatlik, ayarSa: ayarSa, ayarFazla: ayarSa > brutSa && brutSa > 0, gunluk: isGun ? kap / isGun : 0, kapasite: kap, adet: adet, sinirli: sn > 0 && kap > sn, ciroTl: tl(adet * fiyat, pb), degTl: tl(adet * deg, pb) };
+      return { u: u, pb: pb, makine: mk, makineBos: bos, cvSn: cvSn, saatlik: saatlik, netSaatlik: netSaatlik, ayarSa: ayarSa, ayarFazla: ayarSa > brutSa && brutSa > 0, gunluk: isGun ? kap / isGun : 0, kapasite: kap, adet: adet, sinirli: sn > 0 && kap > sn, ciroTl: tl(adet * fiyat, pb), degTl: adet * deg };
     });
     var top = { makine: 0, adet: 0, ciroTl: 0, degTl: 0 }; satir.forEach(function(x){ top.makine += x.makine; top.adet += x.adet; top.ciroTl += x.ciroTl; top.degTl += x.degTl; });
     // Elektrik ve makine başı giderler çalışan makineyle (seçildiyse o, yoksa ürünlerdeki toplam)
@@ -21931,31 +21945,31 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var ko = kpGiderKdv(g); return { g: g, carpan: k, mk: g.tur === 'makine' ? calisanMk : null, saatOran: g.tur === 'makine' ? mkSaatOran : 1, bo: bo, tl: t * k, kdvOran: ko, kdvTl: t * k * ko / 100 }; });
     var gidTl = gid.reduce(function(a, x){ return a + x.tl; }, 0);
     // r295: KDV kâra girmez (devletin parası): satışta hesaplanan KDV − giderlerde ödenen (indirilecek) KDV = ödenecek KDV; eksiyse devreden.
-    // Giderler KDV hariç yazılır; kurumlar vergisi vergi öncesi kârdan. Gider KDV'si oran oran (kalemin KDV % sütunu; elektrik %20).
+    // Giderler KDV hariç yazılır; kurumlar vergisi vergi öncesi kârdan. Gider KDV'si oran oran (kalemin KDV % sütunu; elektrik ve adet başı gider %20).
     var satisKdv = (kvParam() || {}).kdvOrani; satisKdv = satisKdv == null || satisKdv === '' || isNaN(Number(satisKdv)) ? 20 : Number(satisKdv);
     var kdvOranlar = {}, kdvEkle = function(o, v){ if (o > 0 && v > 0.004) kdvOranlar[o] = (kdvOranlar[o] || 0) + v; };
-    kdvEkle(KP_ELEKTRIK_KDV, elekTl * KP_ELEKTRIK_KDV / 100); gid.forEach(function(x){ kdvEkle(x.kdvOran, x.kdvTl); });
+    kdvEkle(KP_DEGISKEN_KDV, top.degTl * KP_DEGISKEN_KDV / 100); kdvEkle(KP_ELEKTRIK_KDV, elekTl * KP_ELEKTRIK_KDV / 100); gid.forEach(function(x){ kdvEkle(x.kdvOran, x.kdvTl); });
     var kdvInd = Object.keys(kdvOranlar).reduce(function(a, o){ return a + kdvOranlar[o]; }, 0);
     // r257: bir kişinin kişi başı giderleri (yemek, servis…) — çalışmayan kişide bunlar da düşer, satırında gösterilir
     var kisiBasi = plan.giderler.reduce(function(a, g){ return a + (g.tur === 'kisi' ? Number(g.tutar) || 0 : 0); }, 0);
     var aktifMk = (state.makineler || []).filter(function(m){ return m.durum !== 'Pasif'; }).length;
     var katki = top.ciroTl - top.degTl, giderTop = persTl + mesai.tl + elekTl + gidTl;
-    // r219: amortisman (makine kartı alış bedeli € ÷ süre ay, bugünkü kurla) ve kurumlar vergisi (Muhasebe ayarındaki oran, kârsa)
-    // r330: amortisman alış ayından başlar, süre (ay) dolunca biter; alış tarihi boşsa her ay
-    var ayFark = function(a, b){ return (Number(a.slice(0, 4)) - Number(b.slice(0, 4))) * 12 + Number(a.slice(5, 7)) - Number(b.slice(5, 7)); };
-    var amortMk = (state.makineler || []).filter(function(m){ if (m.durum === 'Pasif' || !(makineAlisTl(m) > 0) || !(Number(m.amortismanAy) > 0)) return false;
-      var t = String(m.alisTarihi || '').slice(0, 7); if (!/^\d{4}-\d{2}$/.test(t)) return true; var i = ayFark(ay, t); return i >= 0 && i < Number(m.amortismanAy); });
-    var amortTl = amortMk.reduce(function(a, m){ return a + makineAlisTl(m) / Number(m.amortismanAy); }, 0);
+    // r219: amortisman ve kurumlar vergisi (Muhasebe ayarındaki oran, kârsa). r497: amortisman Özet ve Kâr Durumu'yla aynı kaynaktan (önce sabit kıymetler, hiç yoksa makine kartları)
+    var am = ozetAySonuAmortisman(ay), amortTl = am.tl;
     var faal = katki - giderTop, vOnce = faal - amortTl, kvOran = Number(muhAyar().kvOrani) || 25, vergi = Math.max(0, vOnce) * kvOran / 100, net = vOnce - vergi;
     var kurulus = (kvParam() || {}).kurulusTarihi || '';
+    // r497: KDV'den kalan = alınan KDV − giderlerde ödenen − devlete ödenecek (Özet'teki "KDV'den kalan" gibi). Devreden yokken alınan KDV'nin tamamı çıkar (0); geçen aydan
+    // devreden varsa ödenecek o kadar azalır, para sizde kalır; giderin KDV'si satışınkinden fazlaysa fark cepten çıkar (eksi). Elde kalan = net kâr + amortisman + KDV'den kalan.
+    var kdvHes = top.ciroTl * satisKdv / 100, kdvDev = kpKdvDevreden(ay), kdvOde = kdvHes - kdvInd - kdvDev, kdvKalan = kdvHes - kdvInd - Math.max(0, kdvOde);
     return { ay: ay, ks: ks, dz: dz, etkin: etkin, verim: verim, fireO: fireO, kur: kur, satir: satir, top: top, calisanMk: calisanMk, dzMk: dzMk, kisiBasi: kisiBasi, isGun: isGun, pers: pers, persHepsi: persHepsi, persTl: persTl, mesai: mesai, kwh: kwh, kwM: kwM, kwG: kwG, elekTl: elekTl, gid: gid, gidTl: gidTl, giderTop: giderTop,
-      kdvOranlar: kdvOranlar, kdvInd: kdvInd, satisKdv: satisKdv, kdvHes: top.ciroTl * satisKdv / 100, kdvOde: top.ciroTl * satisKdv / 100 - kdvInd,
-      katki: katki, kalan: faal, amortTl: amortTl, amortMk: amortMk.length, amortMkL: amortMk, vOnce: vOnce, kvOran: kvOran, vergi: vergi, net: net, nakit: net + amortTl, kurulus: kurulus, aktifMk: aktifMk };
+      kdvOranlar: kdvOranlar, kdvInd: kdvInd, satisKdv: satisKdv, kdvHes: kdvHes, kdvDev: kdvDev, kdvOde: kdvOde, kdvKalan: kdvKalan,
+      katki: katki, kalan: faal, amortTl: amortTl, amortL: am.l, amortKaynak: am.kaynak, vOnce: vOnce, kvOran: kvOran, vergi: vergi, net: net, elde: net + amortTl + kdvKalan, kurulus: kurulus, aktifMk: aktifMk };
   }
-  // r329: KDV bölümü (Ay tablosunun sonunda): kâra ve kurumlar vergisine girmez. Hesaplanan KDV ürün ürün, indirilecek KDV kalem kalem,
+  // r329: KDV bölümü (Ay tablosunda net kârın altında): kâra ve kurumlar vergisine girmez. Hesaplanan KDV ürün ürün, indirilecek KDV kalem kalem,
   // KDV'siz kalemler (şahıstan stopajlı kira, sigorta, banka masrafı, personel) ayrıca; ödenecek / devreden KDV.
   function kpKdvSatirlar(h, satir){
     var kalemler = h.gid.filter(function(x){ return x.tl > 0.004; }).map(function(x){ return { ad: x.g.ad || 'Kalem', tur: x.g.tur, matrah: x.tl, oran: x.kdvOran, kdv: x.kdvTl }; });
+    if (h.top.degTl > 0.004) kalemler.push({ ad: 'Adet başı gider', matrah: h.top.degTl, oran: KP_DEGISKEN_KDV, kdv: h.top.degTl * KP_DEGISKEN_KDV / 100 });
     if (h.elekTl > 0.004) kalemler.push({ ad: 'Elektrik', matrah: h.elekTl, oran: KP_ELEKTRIK_KDV, kdv: h.elekTl * KP_ELEKTRIK_KDV / 100 });
     var kdvli = kalemler.filter(function(k){ return k.kdv > 0.004; }).sort(function(a, b){ return b.kdv - a.kdv; }), kdvsiz = kalemler.filter(function(k){ return !(k.kdv > 0.004); });
     var devir = h.kdvOde < -0.004;
@@ -21965,7 +21979,26 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       satir('− İndirilecek KDV', h.kdvInd, { not: 'giderler', bilgi: Object.keys(h.kdvOranlar).map(Number).sort(function(a, b){ return b - a; }).map(function(o){ return '%' + fmt2(o) + ' ₺' + muhTutar(h.kdvOranlar[o]); }).join(' + ') }) +
       kdvli.map(function(k){ return satir(esc(k.ad), k.kdv, { alt: 1, ic: 1, not: '%' + fmt2(k.oran), bilgi: 'Matrah ₺' + muhTutar(k.matrah) + ' × %' + fmt2(k.oran) }); }).join('') +
       (kdvsiz.length ? '<tr class="kp-alt"><td colspan="4" class="muted kp-i1">KDV\'siz: ' + kdvsiz.map(function(k){ return esc(k.ad) + (k.tur === 'stopaj' ? ' (şahıstan kira: KDV yok, %20 stopaj)' : ''); }).join(' · ') + (h.pers.length ? ' · personel' : '') + '</td></tr>' : '') +
-      satir(devir ? 'Devreden KDV' : 'Ödenecek KDV', Math.abs(h.kdvOde), { ara: 1, cls: devir ? 'pos' : '', bilgi: devir ? 'Ödeme yok, sonraki ayın KDV\'sinden düşülür.' : 'Ertesi ayın 28\'ine kadar KDV beyannamesiyle.' });
+      (h.kdvDev > 0.004 ? satir('− Geçen aydan devreden KDV', h.kdvDev, { bilgi: 'KDV Beyanı\'ndaki devreden (ör. makine alışının KDV\'si). Ödenecek KDV\'yi azaltır.' }) : '') +
+      satir(devir ? 'Sonraki aya devreden KDV' : 'Ödenecek KDV', Math.abs(h.kdvOde), { ara: 1, cls: devir ? 'pos' : '', bilgi: devir ? 'Ödeme yok, sonraki ayın KDV\'sinden düşülür.' : 'Ertesi ayın 28\'ine kadar KDV beyannamesiyle.' });
+  }
+  // r497: amortismanın kaynağı ve kalemleri ("!" balonu)
+  function kpAmortBilgi(h){
+    var l = h.amortL, mk = h.amortKaynak !== 'muhasebe';
+    if (!l.length) return mk ? 'Bu ay amortisman yok: Sabit Kıymet kartı yok; makine kartlarında alış bedeli ya da süre yazılmamış, alıştan önceki ay ya da süre dolmuş.' : 'Bu ay amortismanı süren sabit kıymet yok (alıştan önceki ay ya da süre dolmuş).';
+    return (mk ? 'Makine kartlarından: alış bedeli ÷ amortisman süresi (ay). Alış ayından başlar, süre dolunca biter.' : 'Sabit Kıymet & Amortisman sayfasından: yılın amortismanı ÷ 12 (alış yılında alıştan yıl sonuna kalan ay). Makine kartındaki alış bedeli ayrıca sayılmaz.') +
+      ' Vergiden düşer, kasadan çıkmaz; Elde kalan\'da geri eklenir.\n\n' + l.slice(0, 12).map(function(x){ return x.ad + ': ₺' + muhTutar(x.tl); }).join('\n') + (l.length > 12 ? '\n+ ' + (l.length - 12) + ' kalem daha' : '');
+  }
+  // r497 (kullanıcı isteği: "amortisman ve KDV'den gelen üzerine ekleniyor mu, bunlar yazılıyor mu"): tablonun sonu toplanarak okunur: net kâr + amortisman + KDV'den kalan = elde kalan
+  function kpEldeSatirlar(h, satir){
+    var bu = thisMonthKey(), k = h.kdvKalan, not = k < -0.004 ? 'giderin KDV\'si fazla' : k > 0.004 ? 'geçen ayın devredeninden' : 'alınan KDV\'nin tamamı ödenir';
+    if (h.ay !== bu) not = (k < -0.004 ? not + ' · ' : '') + 'devreden KDV eklenmedi';
+    return '<tr class="kp-kdv-bas"><td colspan="4"><b>Elde kalan</b>' + infoIco('Bu ayın işinden elde kalan para: net kâr + amortisman + KDV\'den kalan. Tahsilat ve ödeme günü (vade), kredi anaparası ve makine alımı bu hesaba girmez.') + '</td></tr>' +
+      satir('Net kâr', h.net, { isaret: 1 }) +
+      satir('+ Amortisman', h.amortTl, { not: 'kasadan çıkmaz, geri eklenir', bilgi: 'Yukarıda kârdan düşülen amortisman. Makinenin parası alınırken ödendi; bu ay kasadan çıkmadığı için geri eklenir.' }) +
+      satir('+ KDV\'den kalan', k, { isaret: 1, not: not, bilgi: 'Hesaplanan KDV ₺' + muhTutar(h.kdvHes) + ' − indirilecek KDV ₺' + muhTutar(h.kdvInd) + ' − devlete ödenecek ₺' + muhTutar(Math.max(0, h.kdvOde)) + '. ' +
+        (h.ay === bu ? 'Geçen aydan devreden KDV (ör. makine alışından) varsa ödenecek KDV o kadar azalır, müşteriden alınan KDV sizde kalır.' : 'Devreden KDV yalnız içinde bulunduğumuz ayda eklenir; ' + (h.ay > bu ? 'ileriki ayın devredeni henüz belli değil.' : 'geçmiş ayın gerçek KDV\'si KDV Beyanı sayfasında.')) }) +
+      satir('= Elde kalan', h.elde, { kalin: 1, renkli: 1 });
   }
   // r329: Ay tablosu yalnız plan (r324–r325'teki Virgo faturalarından gerçekleşen / Fark kullanıcı isteğiyle kaldırıldı). Sütunlar: ₺, € (bugünkü kur), adet başı.
   function kpSonucHtml(h){
@@ -21983,7 +22016,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       (h.ks.tatil.length ? '<div class="helper" style="margin:0 0 6px">Tatil: ' + h.ks.tatil.map(esc).join(' · ') + '</div>' : '') +
       '<div class="tablewrap"><table class="vg-tablo kp-sonuc"><thead><tr><th>' + esc(muhAyAdi(h.ay)) + '</th><th class="num">₺</th><th class="num">€ <span class="muted">(bugünkü kur)</span></th><th class="num">Adet başı</th></tr></thead><tbody>' +
       satir('Ciro', h.top.ciroTl, { adetBasi: 1, not: fmt(h.top.adet) + ' adet', bilgi: 'KDV hariç: ürün satırlarındaki adet × fiyat.' }) +
-      satir('− Adet başı gider', h.top.degTl, { adetBasi: 1, bilgi: 'Ürün satırlarındaki adet başı gider (malzeme, kaplama…) × adet.' }) +
+      satir('− Adet başı gider', h.top.degTl, { adetBasi: 1, bilgi: 'Ürün satırlarındaki adet başı gider (malzeme, kaplama…; ₺, KDV hariç) × adet.' }) +
       satir('Katkı', h.katki, { ara: 1, adetBasi: 1, bilgi: 'Ciro − adet başı gider.' }) +
       satir('− Personel', h.persTl, { adetBasi: 1, not: h.pers.length + ' kişi', bilgi: 'Tanımlar › Personel\'deki kişilerin bu ayki işveren maliyeti (bordro kurallarıyla). Kutuyu kaldırınca o kişi bu hesapta çalışmaz; maaşı ve kişi başı giderleri düşer.' }) +
       h.persHepsi.map(function(p){ var ad = '<label class="kp-pers' + (p.kapali ? ' kapali' : '') + '"><input type="checkbox" data-kppers="' + escAttr(p.id) + '"' + (p.kapali ? '' : ' checked') + '> ' + esc(p.ad) + (p.rol ? ' <span class="muted">(' + esc(p.rol) + ')</span>' : '') + '</label> ' + infoIco(p.bilgi);
@@ -22008,12 +22041,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           bilgi: gO ? 'Makine başı tutar gündüz çalışmasına göre yazılır; gece vardiyası makine saatini artırdığı için o oranda artar: (gündüz ' + fmt2(h.ks.gunduz) + ' sa + gece ' + fmt2(h.ks.gece) + ' sa) ÷ gündüz ' + fmt2(h.ks.gunduz) + ' sa = × ' + fmt2(x.saatOran) + '.' : '' }); }).join('') +
       satir('Toplam gider', h.giderTop, { ara: 1, adetBasi: 1 }) +
       satir('Faaliyet kârı', h.kalan, { ara: 1, isaret: 1, adetBasi: 1, bilgi: 'Katkı − toplam gider (amortisman ve vergi öncesi).' }) +
-      satir('− Amortisman', h.amortTl, { adetBasi: 1, bilgi: h.amortMk ? h.amortMk + ' makine: kart alış bedeli ÷ amortisman süresi (ay). Alış ayından başlar, süre dolunca biter. Nakit çıkmaz, vergiden düşer.' : 'Bu ay amortismanı süren makine yok (kartta alış bedeli / süre yok, alıştan önceki ay ya da süre dolmuş).' }) +
+      satir('− Amortisman', h.amortTl, { adetBasi: 1, bilgi: kpAmortBilgi(h) }) +
       satir('Vergi öncesi kâr', h.vOnce, { ara: 1, isaret: 1, adetBasi: 1 }) +
       satir('− Kurumlar vergisi %' + fmt2(h.kvOran), h.vergi, { adetBasi: 1, bilgi: 'Vergi öncesi kârın %' + fmt2(h.kvOran) + '\'i (zararda yok). Geçici vergiyle 3 ayda bir ödenir. Oran Muhasebe ayarlarından.' }) +
       satir('Net kâr', h.net, { kalin: 1, renkli: 1, adetBasi: 1, not: h.top.ciroTl ? 'cironun %' + fmt2(Math.round(h.net / h.top.ciroTl * 1000) / 10) + '\'i' : '' }) +
-      satir('Kasaya kalan nakit', h.nakit, { isaret: 1, bilgi: 'Net kâr + amortisman (amortisman nakit çıkışı değildir).' }) +
-      kpKdvSatirlar(h, satir) +
+      kpKdvSatirlar(h, satir) + kpEldeSatirlar(h, satir) +
       '</tbody></table></div>' +
       '<div class="muted" style="font-size:var(--y1);margin-top:6px">' + (bos ? bos + ' gider kalemine tutar yazılmadı (Aylık giderler). ' : '') + '1 € = ₺' + kurYazi(kur) + ' (bugünkü kur).' +
       (h.kurulus && h.ay < h.kurulus.slice(0, 7) ? ' <b>Şirket kuruluşundan (' + esc(kvTarihTR(h.kurulus)) + ') önceki ay:</b> bu dönemde iş Virgo\'da, vergi Virgo\'nun beyannamesinde; burada şirket kurulmuş gibi gösterilir.' : '') + '</div>';
@@ -22284,7 +22316,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         (acik ? '<tr class="kp-detay" data-kpdetay="' + u.id + '"><td></td><td colspan="10"><div class="kp-det-alan">' +
           '<span class="kp-det-g"><b>Boy</b>' + detAlan(u, 'boyAdet', 'boydan', 'adet', 'Bir boydan (çubuktan) çıkan parça; CNC sayacındaki değer yazılabilir, M1 fazlası ayrıca düşülür') + detAlan(u, 'm1Fazla', 'M1 fazlası', 'adet', 'CNC\'de M1 kodu her boyda sayacı fazla sayar (ör. sayaç 24, gerçek 23 → 1 yazın). Boydan adetten düşülür; boş: 0') + detAlan(u, 'boyDk', 'işleme', 'dk', 'Bir boyun makinede işlenme süresi (dakika). Boydan adetle birlikte yazılırsa süre = işleme × 60 ÷ boydan adet') + detAlan(u, 'boyDegis', 'değiştirme', 'dk', 'Boy değiştirme / bağlama / ölçü için makinenin her boyda durduğu süre (dakika)') + '</span>' +
           '<span class="kp-det-g"><b>Ayar</b>' + detAlan(u, 'ayarDk', 'süre', 'dk', 'İş değişiminde bir kerelik ayar: bağlama, takım, program, ilk parça onayı (dakika)') + detAlan(u, 'ayarAy', 'ayda', 'kez', 'Bu iş ayda kaç kez makineye bağlanıyor (bütün makinelerde toplam)') + '</span>' +
-          '<span class="kp-det-g"><b>Satış</b>' + detAlan(u, 'sinir', 'ayda en çok', 'adet', 'Müşterinin ayda en fazla alacağı adet. Boş: üretilen her şey satılır') + detAlan(u, 'degisken', 'adet başı gider', '₺', 'Adet başına malzeme, kaplama, ürüne özel takım…') + '</span>' +
+          '<span class="kp-det-g"><b>Satış</b>' + detAlan(u, 'sinir', 'ayda en çok', 'adet', 'Müşterinin ayda en fazla alacağı adet. Boş: üretilen her şey satılır') + detAlan(u, 'degisken', 'adet başı gider ₺', '₺', 'Adet başına malzeme, kaplama, ürüne özel takım… ₺, KDV hariç (ürünün fiyatı € olsa da ₺ yazılır). KDV\'si %' + KP_DEGISKEN_KDV + ' sayılır') + '</span>' +
           '<span class="kp-det-sonuc muted" data-kpc="det"></span></div></td></tr>' : '');
     }).join('');
     var kpCol = '<colgroup><col style="width:30px"><col><col style="width:124px"><col style="width:72px"><col style="width:80px"><col style="width:120px"><col style="width:7%"><col style="width:7%"><col style="width:8%"><col style="width:11%"><col style="width:30px"></colgroup>';
@@ -22305,11 +22337,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       dzG('Üretim', dzS('makine', 'Çalışan makine', 'ürünler', aktifMk + ' makine aktif (Tanımlar). Bu ay kaç makine çalışıyor. Boş: ürün satırlarındaki makinelerin toplamı. Yazılırsa elektrik ve makine başı giderler bununla hesaplanır; ürün satırında makine kutusu boş olan işler kalan makineleri eşit paylaşır.') + dzS('verim', 'Genel verim %', '100', 'Duruş, ayar, bakım payı (OEE)') + dzS('fire', 'Fire %', '0', 'Sağlam çıkmayan parça oranı')) +
       dzG('Elektrik', dzE('kwMakine', 'Makine başı kW', kartKw ? fmt2(kartKw) : 'ör. 6,5', 'Çalışan makine başına ortalama güç. Boş: makine kartlarındaki güç ortalaması') + dzE('kwGenel', 'Genel kW', '0', 'Kompresör, aydınlatma, ofis…') + dzE('fiyat', '₺ / kWh', 'KDV hariç', 'Elektrik birim fiyatı, KDV hariç')) +
       '</div></div></div>';
-    var ayHtml = '<div class="block"><div class="block-head"><h3>Ay ' + infoIco('Ay seçince o ayın görüntüsü hesaplanır; hiçbir şey ay ay saklanmaz. Çalışma saatleri Tanımlar › Kapasite\'den, resmî tatiller programdan, personel Tanımlar › Personel\'den gelir. Ürünler ve giderler tek listelerden. Giderler ve kâr KDV hariç; KDV tablonun sonunda ayrı, kâra girmez. Makine alımı gider değil, amortismanla girer. € tutarlar bugünkü kurla.') + '</h3><div class="bh-actions"><button class="btn secondary small" data-kpay="-1" title="Önceki ay">‹</button> <input type="month" id="kpAySec" value="' + kpAy + '"> <button class="btn secondary small" data-kpay="1" title="Sonraki ay">›</button> <button class="btn secondary small" data-kpay="0">Bu ay</button></div></div><div class="block-body" id="kpSonuc"></div></div>';
+    var ayHtml = '<div class="block"><div class="block-head"><h3>Ay ' + infoIco('Ay seçince o ayın görüntüsü hesaplanır; hiçbir şey ay ay saklanmaz. Çalışma saatleri Tanımlar › Kapasite\'den, resmî tatiller programdan, personel Tanımlar › Personel\'den gelir. Ürünler ve giderler tek listelerden. Giderler ve kâr KDV hariç; KDV kâra girmez, net kârın altında ayrı durur. Makine alımı gider değil, amortismanla girer. Tablonun sonu: net kâr + amortisman + KDV\'den kalan = elde kalan. € tutarlar bugünkü kurla.') + '</h3><div class="bh-actions"><button class="btn secondary small" data-kpay="-1" title="Önceki ay">‹</button> <input type="month" id="kpAySec" value="' + kpAy + '"> <button class="btn secondary small" data-kpay="1" title="Sonraki ay">›</button> <button class="btn secondary small" data-kpay="0">Bu ay</button></div></div><div class="block-body" id="kpSonuc"></div></div>';
     var urunHtml = '<div class="block"><div class="block-head"><h3>Ürünler ve çalışan makineler ' + infoIco('Her satır bir ürün ya da iş. Makine: bu işe ayrılan makine sayısı (yarım zamanlı için 0,5; boşsa Çalışma düzeni › Çalışan makine\'den kalan pay). Parça süresi saniyeyle: ya çevrim (sn / adet) yazılır ya da boy bilgisi: boydan çıkan adet ve boyun işlenme süresi (dk). Örnek: bir boydan 12 parça, boy 30 dk → 30 × 60 ÷ 12 = 150 sn. M1 fazlası: CNC\'de M1 kodu her boyda sayacı bir fazla sayar; yazılan değer boydan adetten düşülür (sayaç 24, M1 fazlası 1 → 23 sağlam). Boy değiştirme / bağlama süresi her boyda eklenir. Ayar: iş değişimindeki bir kerelik bağlama, program ve ilk parça onayı; ayar dk × ayda kaç kez ayın makine saatinden düşülür. Saatte = 3600 ÷ süre × genel verim × (1 − fire). Ayda = (makine × verimli saat − ayar saati) × saatte; günde = ayda ÷ çalışılan gün. Verimli saat = gündüz + gece × gece verimi (Çalışma düzeni). Satış sınırı varsa onunla sınırlanır. Ciro = adet × birim fiyat (KDV hariç). Katkı = ciro − adet başı giderler. Liste tektir, her ay için aynı kullanılır; yazdıkça kaydedilir.') + '</h3><div class="bh-actions"><button class="btn small" data-kpekle="1">+ Ürün / iş ekle</button></div></div><div class="block-body">' +
       (plan.urunler.length ? '<div class="tablewrap"><table class="edit-tablo kv-urun-tablo kp-tablo">' + kpCol + '<thead>' + bas + '</thead><tbody>' + satirlar + '</tbody><tfoot><tr class="kv-toplam" data-kptop></tr></tfoot></table></div>'
         : '<div class="kv-urun-bos">Henüz ürün yok. Ürettiğiniz her parça ya da iş için bir satır ekleyin: fiyat, kaç makinede yapıldığı ve bir parçanın süresi (sn) yeterli; boy ve ayar ▸ ayrıntıda.<br><button class="btn" data-kpekle="1" style="margin-top:8px">+ İlk ürünü ekle</button></div>') + '</div></div>';
-    var giderHtml = '<div class="block"><div class="block-head"><h3>Aylık giderler ' + infoIco('Her ay için aynı liste (ay ay plan yok). Tutar ₺, KDV hariç; KDV % sütunu faturadaki oran (boş: kalemin varsayılanı; yemek %10, sigorta ve banka masrafı %0, diğerleri %20). KDV gider değildir: Ay tablosunun sonundaki KDV bölümünde indirilecek KDV olarak satış KDV\'sinden düşülür. Şahıstan kirada KDV yok, Hesap\'ta \'Şahıstan (stopajlı)\' seçin. Aylık sabit: o tutar. Kişi başı / ay: tutar × o ayki personel sayısı (yemek, servis, iş elbisesi). Makine başı / ay: tutar × çalışan makine (uç, yağ); tutar gündüz çalışmasına göre yazılır, gece vardiyası açıksa makine saati oranında artar: × (gündüz + gece saat) ÷ gündüz saat. Şahıstan (stopajlı): şahıstan kiralanan işyeri; ev sahibiyle anlaşılan net kira yazılır, gider brüt = net ÷ 0,80, aradaki %20 stopaj muhtasar beyanla vergi dairesine ödenir. Şirketten / faturalı kirada Aylık sabit seçip KDV hariç tutarı yazın. Elektrik hesaplanır: (çalışan makine × makine başı kW + genel kW) × ayın makine saati × ₺/kWh; makine başı kW boşsa makine kartlarındaki güç ortalaması. Personel maliyeti Tanımlar\'dan gelir, burada yazılmaz. Boş kalem 0 sayılır.') + '</h3><div class="bh-actions"><button class="btn secondary small" data-kpgekle="1">+ Kalem ekle</button></div></div><div class="block-body">' +
+    var giderHtml = '<div class="block"><div class="block-head"><h3>Aylık giderler ' + infoIco('Her ay için aynı liste (ay ay plan yok). Tutar ₺, KDV hariç; KDV % sütunu faturadaki oran (boş: kalemin varsayılanı; yemek %10, sigorta ve banka masrafı %0, diğerleri %20). KDV gider değildir: Ay tablosundaki KDV bölümünde indirilecek KDV olarak satış KDV\'sinden düşülür. Şahıstan kirada KDV yok, Hesap\'ta \'Şahıstan (stopajlı)\' seçin. Aylık sabit: o tutar. Kişi başı / ay: tutar × o ayki personel sayısı (yemek, servis, iş elbisesi). Makine başı / ay: tutar × çalışan makine (uç, yağ); tutar gündüz çalışmasına göre yazılır, gece vardiyası açıksa makine saati oranında artar: × (gündüz + gece saat) ÷ gündüz saat. Şahıstan (stopajlı): şahıstan kiralanan işyeri; ev sahibiyle anlaşılan net kira yazılır, gider brüt = net ÷ 0,80, aradaki %20 stopaj muhtasar beyanla vergi dairesine ödenir. Şirketten / faturalı kirada Aylık sabit seçip KDV hariç tutarı yazın. Elektrik hesaplanır: (çalışan makine × makine başı kW + genel kW) × ayın makine saati × ₺/kWh; makine başı kW boşsa makine kartlarındaki güç ortalaması. Personel maliyeti Tanımlar\'dan gelir, burada yazılmaz. Boş kalem 0 sayılır.') + '</h3><div class="bh-actions"><button class="btn secondary small" data-kpgekle="1">+ Kalem ekle</button></div></div><div class="block-body">' +
       '<div class="tablewrap"><table class="edit-tablo kp-gider"><colgroup><col><col style="width:146px"><col style="width:100px"><col style="width:50px"><col style="width:112px"><col style="width:24px"></colgroup><thead><tr><th>Kalem</th><th>Hesap</th><th class="num">Tutar <span class="muted">₺</span></th><th class="num" title="Faturadaki KDV oranı; KDV giderden ayrı, indirilecek KDV olarak düşülür">KDV %</th><th class="num">Bu ay</th><th></th></tr></thead><tbody>' + gidSatir + '</tbody><tfoot>' + (bosSay || host.__bosGoster ? '<tr><td colspan="6"><button class="btn secondary small" data-kpbos="1">' + (host.__bosGoster ? 'Boş kalemleri gizle' : 'Tutarı yazılmamış ' + bosSay + ' kalemi göster') + '</button></td></tr>' : '') + '<tr class="kv-toplam"><td colspan="4"><b>Toplam (personel hariç)</b> <span class="muted" style="font-size:var(--y1)">KDV hariç</span></td><td class="num" data-kpgtop></td><td></td></tr></tfoot></table></div></div></div>';
     // r256: ürünler en üstte, sonra çalışma düzeni; sonuç ile giderler yan yana (ekran darsa alt alta)
     // r327: ürünler üstte; altında solda Ay tablosu (sonuç), sağda Çalışma düzeni + Aylık giderler (girdiler); dar ekranda alt alta
@@ -28180,7 +28212,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           kaynak(mk ? 'Tanımlar › Makineler (alış bedeli, amortisman süresi); Sabit Kıymet kartı yok' : 'Sabit Kıymet & Amortisman kartları' + (al.some(function(x){ return x.not; }) ? ', kartı açılmamış sabit kıymet faturaları (varsayılan ömür)' : '')) +
           (al.length ? ozetDetayTablo(mk ? ['Makine', 'Alış bedeli', 'Süre', 'Bu ay'] : ['Sabit kıymet', 'Bedel · ömür', 'Bu yıl', 'Bu ay'], as, ['Toplam', '', '', b2(R.amort)])
             : '<div class="helper">Sabit Kıymet kartı ya da makine kartında alış bedeli ve amortisman süresi yok.</div>'),
-        f: 'Makine ve demirbaşın bu aya düşen payı. Kasadan çıkmaz (parası alınırken ödendi); kârdan ve vergi matrahından düşer. Önce Sabit Kıymet & Amortisman kartları; hiçbiri yoksa makine kartındaki alış bedeli ÷ amortisman süresi (Aylık Kapasite\'deki gibi).',
+        f: 'Makine ve demirbaşın bu aya düşen payı. Kasadan çıkmaz (parası alınırken ödendi); kârdan ve vergi matrahından düşer. Önce Sabit Kıymet & Amortisman kartları; hiçbiri yoksa makine kartındaki alış bedeli ÷ amortisman süresi. Aylık Kapasite de aynı kaynaktan alır.',
         git: 'amortisman', gitAd: 'Sabit Kıymet & Amortisman', git2: 'tanimlar', git2Ad: 'Tanımlar' };
     } else if (sk === 'vergi'){
       var Nk = ozetDonemIcin(bu, ozetNakit), yil = bu.slice(0, 4), zl = Nk.zf.filter(function(x){ return x.ay.slice(0, 4) === yil && x.ay < bu; });
