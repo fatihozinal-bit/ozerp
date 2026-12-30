@@ -83,6 +83,8 @@ Test şunlara bakar:
    Atölye görünmemeli. Atölye'de sıra Üretim Planı'yla aynı, kalan adet doğru olmalı. Düzen yalnız kişinin kendi kaydına yazılmalı ve başka cihazda aynı gelmeli. Boş adres
    ve `#ozet` Ana Sayfa'yı, `#/ozet` Özet'i açmalı; yenileyince sayfa değişmemeli. Özet'i görmeyen Operatör kendi sayfasıyla açmalı.
    Geri en fazla Ana Sayfa'ya kadar gitmeli (menüden, logodan, bağlantıyla, 60 sayfa gezdikten sonra); logo Ana Sayfa'yı açmalı (r495).
+   Atölye panosunda (r496) sayılar Özet'le, çubuklar üretim kayıtlarıyla aynı olmalı; birkaç günlük kayıt günlere bölünmeli. Makine penceresi, gecikme, duruş ve yetki denenir.
+   Düzenlemede sayı ve makine kaldırılır, eklenir, taşınır (fare, ok tuşu, telefonda yalnız tutamaktan), başa döndürülür; bozuk kayıt sayfayı bozmamalı.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve

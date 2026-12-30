@@ -325,3 +325,20 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - **Logo** üst menüde ve telefonda Menü'nün başında düğmedir (`evGit`). Ana Sayfa'yı görmeyen rolde (Operatör gibi) kendi ilk sayfasını açar; o rolde Geri eskisi gibidir.
   Firma adı ve logosu girilmemişse yerinde OZerp yazar.
 - `test/anasayfa.js` denetler (`geriDibi`).
+
+### r496: Ana Sayfa'da Atölye panosu ve düzenlemesi
+
+- Kullanıcı: "Ana Sayfa'da Atölye kısmı çok amatör görünüyor, daha mantıklı bir şey yapalım, düzenleme alanı olsun". r493'ün makine sütunları iş emri açılmayan
+  makinede boş kalıyordu; adet ve gidişat görünmüyordu.
+- **Sayılar** üstte: "Bugün üretilen", "Açık iş emri", "Fire · bu ay", "Duran makine". Açık iş emri yoksa ikincinin yerinde "Bu ay üretilen" durur. Düzenlemede on
+  sayıdan seçilir (`ANA_SAYI`). Yeni hesap yoktur, rakamlar Özet'in ve ilgili sayfanın rakamıdır; tıklayınca o sayfa açılır. Tutar yazmaz.
+- **Makine kartı:** durum (köprü bağlıysa canlı; değilse açık duruş, karttaki arıza ya da bakım, bugün kayıt var mı), üretim olan son günün adedi, son 14 günün çubukları,
+  sıradaki iş ve sonraki işler. İşlerin sırası Üretim Planı'nınkiyle aynıdır. İş emri yoksa son parça yazar. Köprü ve iş emri olmadan da dolu durur.
+- Kartın adedi makinenin yaptığı bütün operasyonları sayar (Özet › Makineler gibi), üstteki sayılar yalnız son operasyonu (Özet'in "Üretilen"i gibi). Çok operasyonlu
+  parçada kartların toplamı üstteki sayıdan büyük olabilir.
+- **Makine penceresi** (karta tıklayınca): bütün işleri, gün gün üretim ve fire, "Üretim gir" (makine seçili açılır), "Üretim Kayıtları".
+- **"Atölyeyi düzenle":** sayı kaldır, ekle, taşı; makine gizle, geri getir, taşı; kartlarda ne görüneceğini seç; başa döndür. Taşıma simgelerdeki koddur (`ANA_IZG`):
+  fare, ok tuşları, Delete, Esc. Telefonda yalnız noktalı tutamaktan taşınır, kartın kendisi sayfayı kaydırır.
+- **Kayıt:** kişinin kendi `kullanicilar` kaydında `anaSayi`, `anaMakine` (`m3 m1 -m2`: sıra, eksi gizli demektir) ve `anaParca`. İşlem geçmişine yazılmaz. Alan yoksa ilk
+  düzen gelir; sonradan eklenen makine sona gelir. Gizlenen makine üstteki sayılara girmeye devam eder.
+- `test/anasayfa.js` denetler.
