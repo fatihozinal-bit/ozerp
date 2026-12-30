@@ -5340,8 +5340,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function createSupabaseDb(sb, ilkVeri){
     var cache = ilkVeri || {}; // 'koleksiyon/id' -> data
     var listeners = [];
+    // Yazma izi (_s, _sg) yalnız bu katmanda kullanılır; ekranlar görmez
+    function izsiz(v){ if (!v || !v._s) return v; var y = Object.assign({}, v); delete y._s; delete y._sg; return y; }
     function snapOf(id, exists, value){
-      return { id: id, exists: exists, data: function(){ return value; }, metadata: { fromCache:false, hasPendingWrites:false } };
+      var v = izsiz(value);
+      return { id: id, exists: exists, data: function(){ return v; }, metadata: { fromCache:false, hasPendingWrites:false } };
     }
     function yolAyir(path){ var i = path.lastIndexOf('/'); return { col: path.slice(0, i), id: path.slice(i+1) }; }
     function koleksiyonBelgeleri(col, orderField, dir, lim){
@@ -5381,15 +5384,75 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
     function hata(e){ return { code: e && e.code || 'error', message: e && e.message || String(e) }; }
     function sonuc(r){ if (r && r.error) throw hata(r.error); return {}; }
-    // Yazma başarısız olursa yerel kopyayı sunucudaki hâline geri getir.
-    function sunucudanTazele(path){
-      var p = yolAyir(path);
-      return sb.from('docs').select('data').eq('col', p.col).eq('id', p.id).maybeSingle().then(function(r){
-        if (r.error) return;
-        if (r.data) cache[path] = r.data.data; else delete cache[path];
-        degisti(path);
-      });
+    // ---------- r497: aynı belgeye iki cihazdan yazma ----------
+    // Stok kartı, lot ve kova belgelerinin her yazılışında yeni bir iz (_s) konur; _sg son 8 izdir. degistir() yalnız okuduğu iz sunucuda hâlâ
+    // duruyorsa yazar; bu arada başka cihaz yazdıysa yeni hâli okuyup değişikliği baştan uygular. Böylece iki cihazın kaydı da kalır.
+    var IZLI = { stok:1, lotlar:1, stokHareketleri:1, islemGecmisi:1, puantaj:1, makineKontrolleri:1 };
+    var bekleyen = {}, ucusta = {}; // bekleyen: yol -> { taban: sunucudaki bilinen son hâl, liste: yazılmayı bekleyen değişiklikler, zincir }
+    function yeniIz(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+    function izle(path, v){ if (!IZLI[yolAyir(path).col]) return v; v = Object.assign({}, v, { _s: yeniIz() }); delete v._sg; return v; }
+    function izVar(v, iz){ return !!(iz && v && (v._s === iz || (v._sg || []).indexOf(iz) >= 0)); }
+    // Sunucudaki hâl v (yoksa undefined): bekleyen değişiklikler üstüne uygulanıp ekrana verilir
+    function yerelYaz(path, v){
+      var b = bekleyen[path];
+      if (b){ b.taban = v; b.liste.forEach(function(g){ var y = g.oldu ? null : g.fn(v); if (y) v = y; }); }
+      if (v === undefined || v === null) delete cache[path]; else cache[path] = v;
+      degisti(path);
     }
+    function sunucudanGeldi(path, v){
+      var b = bekleyen[path], eldeki = b ? b.taban : cache[path];
+      if (v && v._s && eldeki && (eldeki._sg || []).indexOf(v._s) >= 0) return; // eldekinden önceki hâl, geç geldi
+      if (b) b.liste.forEach(function(g){ if (izVar(v, g.iz)) g.oldu = true; }); // bu cihazın yazdığı, sunucudan döndü
+      yerelYaz(path, v);
+    }
+    // Yazma sürerken ya da yeni bitmişken gelen tazeleme bu belgeyi eski hâline döndürmesin
+    function yaziyor(path, soz){
+      ucusta[path] = (ucusta[path] || 0) + 1; if (arada) arada[path] = 1;
+      function bit(){ if (!--ucusta[path]) delete ucusta[path]; if (arada) arada[path] = 1; }
+      return soz.then(function(r){ bit(); return r; }, function(e){ bit(); throw e; });
+    }
+    function bekle(ms){ return new Promise(function(c){ setTimeout(c, ms); }); }
+    function agHatasi(e){ return !/^(PGRST\d+|[0-9A-Z]{5})$/.test(e.code || ''); } // sunucunun yanıtı değil: istek ulaştı mı belli değil
+    async function belgeOku(path, dene){
+      var p = yolAyir(path);
+      for (var i = 0; ; i++){
+        var r = await sb.from('docs').select('data').eq('col', p.col).eq('id', p.id).maybeSingle();
+        if (!r.error) return r.data ? r.data.data : undefined;
+        if (i >= dene || !agHatasi(r.error) || navigator.onLine === false) throw hata(r.error);
+        await bekle(500 * Math.pow(2, i));
+      }
+    }
+    async function kosulluYaz(path, b, g, onbellek){
+      var p = yolAyir(path), once;
+      try {
+        for (var k = 0; ; k++){
+          if (k > 1) await bekle(Math.random() * 40 * Math.min(k, 8));
+          if (k || !onbellek || !b.taban || !b.taban._s) sunucudanGeldi(path, await belgeOku(path, 3));
+          if (g.oldu) return { once: once, sonra: g.sonra };
+          var t = b.taban, y = g.fn(t);
+          if (!y){ if (t) return { once: t, sonra: t }; throw { code: 'invalid_argument', message: 'belge yok' }; }
+          if (k > 30 || (k && once && t && once._s && once._s === t._s)) throw { code: 'yazilamadi', message: 'sunucu kaydı kabul etmedi' };
+          once = t; g.iz = yeniIz();
+          g.sonra = y = Object.assign({}, y, { _s: g.iz, _sg: t ? (t._sg || []).concat(t._s || []).slice(-8) : [] });
+          var s = sb.from('docs'), r;
+          if (!t) r = await s.insert({ col: p.col, id: p.id, data: y }).select('id');
+          else { s = s.update({ data: y }).eq('col', p.col).eq('id', p.id); r = await (t._s ? s.eq('data->>_s', t._s) : s.is('data->>_s', null)).select('id'); }
+          if (!r.error && r.data && r.data.length){ if (!g.oldu) b.taban = y; return { once: t, sonra: y }; }
+          if (r.error && r.error.code !== '23505'){
+            if (!agHatasi(r.error)) throw r.error;
+            // Yanıt gelmedi: yazılıp yazılmadığı sunucudaki izden anlaşılır (iki kez işlenmesin)
+            var v = await belgeOku(path, 3); if (izVar(v, g.iz)){ sunucudanGeldi(path, v); return { once: t, sonra: y }; }
+            once = null;
+          }
+        }
+      } finally {
+        b.liste.splice(b.liste.indexOf(g), 1);
+        yerelYaz(path, b.taban);
+        if (!b.liste.length) delete bekleyen[path];
+      }
+    }
+    // Yazma başarısız olursa yerel kopyayı sunucudaki hâline geri getir.
+    function sunucudanTazele(path){ return belgeOku(path, 0).then(function(v){ sunucudanGeldi(path, v); }, function(){}); }
     function docRef(path){
       var p = yolAyir(path);
       return {
@@ -5400,21 +5463,31 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         },
         set: function(value){
           if (veriEski()) return Promise.reject(eskiVeriHatasi());
-          cache[path] = value; degisti(path);
-          return sb.from('docs').upsert({ col: p.col, id: p.id, data: value }).then(sonuc)
+          value = izle(path, value); yerelYaz(path, value);
+          return yaziyor(path, sb.from('docs').upsert({ col: p.col, id: p.id, data: value }).then(sonuc))
             .catch(function(e){ sunucudanTazele(path); throw hata(e); });
         },
         update: function(payload){
           if (veriEski()) return Promise.reject(eskiVeriHatasi());
           if (!(path in cache)) return Promise.reject({code:'invalid_argument', message:'belge yok'});
-          cache[path] = Object.assign({}, cache[path], payload); degisti(path);
-          return sb.rpc('doc_merge', { p_col: p.col, p_id: p.id, p_patch: payload }).then(sonuc)
+          payload = izle(path, payload); yerelYaz(path, Object.assign({}, bekleyen[path] ? bekleyen[path].taban : cache[path], payload));
+          return yaziyor(path, sb.rpc('doc_merge', { p_col: p.col, p_id: p.id, p_patch: payload }).then(sonuc))
             .catch(function(e){ sunucudanTazele(path); throw hata(e); });
+        },
+        // fn(belgenin sunucudaki hâli) -> yeni hâli. Miktar gibi önceki değere bağlı değişiklikler için: fn veriyi yerinde değiştirmez ve birkaç kez
+        // çağrılabilir. onbellek: önce okumadan dener (büyük belgelerde). Dönen: { once, sonra }
+        degistir: function(fn, onbellek){
+          if (veriEski()) return Promise.reject(eskiVeriHatasi());
+          var b = bekleyen[path] = bekleyen[path] || { taban: cache[path], liste: [], zincir: Promise.resolve() }, g = { fn: fn };
+          b.liste.push(g); yerelYaz(path, b.taban);
+          var is = yaziyor(path, b.zincir.then(function(){ return kosulluYaz(path, b, g, onbellek); }));
+          b.zincir = is.catch(function(){});
+          return is.then(function(r){ return { once: izsiz(r.once), sonra: izsiz(r.sonra) }; }, function(e){ sunucudanTazele(path); throw hata(e); });
         },
         delete: function(){
           if (veriEski()) return Promise.reject(eskiVeriHatasi());
-          delete cache[path]; degisti(path);
-          return sb.from('docs').delete().eq('col', p.col).eq('id', p.id).then(sonuc)
+          yerelYaz(path, undefined);
+          return yaziyor(path, sb.from('docs').delete().eq('col', p.col).eq('id', p.id).then(sonuc))
             .catch(function(e){ sunucudanTazele(path); throw hata(e); });
         }
       };
@@ -5439,12 +5512,16 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     }
     // r442: ilk sayfa kayıt sayısını da getirir; kalan sayfalar aynı anda (6'şar) istenir. Önceden sayfalar sırayla
     // isteniyordu: büyük veride açılış saniyelerce sürüyor, bu sırada boş ekran görünüyordu. ilerle(yüklenen, toplam): açılış ekranı için
-    async function hepsiniYukle(ilerle, hedef){
-      var boyut = 1000, yuklenen = 0; hedef = hedef || cache;
+    // r497: satırın sunucudaki sürümü de alınır (xmin: her yazışta değişen PostgreSQL sistem alanı), tazelemede yalnız değişen belgeler indirilsin diye.
+    // Sunucu vermezse onsuz devam edilir. yalnizSurum: hedef'e veri yerine sürümler yazılır
+    var surum = {}, surumVar = true;
+    async function hepsiniYukle(ilerle, hedef, surumler, yalnizSurum){
+      var boyut = 1000, yuklenen = 0; hedef = hedef || cache; surumler = surumler || surum;
       function sayfa(bas, say){
-        return sb.from('docs').select('col,id,data', say ? { count: 'exact' } : undefined).order('col').order('id').range(bas, bas+boyut-1).then(function(r){
+        return sb.from('docs').select((yalnizSurum ? 'col,id' : 'col,id,data') + (surumVar ? ',xmin' : ''), say ? { count: 'exact' } : undefined).order('col').order('id').range(bas, bas+boyut-1).then(function(r){
+          if (r.error && surumVar && !agHatasi(r.error)){ surumVar = false; if (!yalnizSurum) return sayfa(bas, say); }
           if (r.error) throw hata(r.error);
-          r.data.forEach(function(row){ hedef[row.col+'/'+row.id] = row.data; });
+          r.data.forEach(function(row){ var y = row.col+'/'+row.id; if (yalnizSurum) hedef[y] = row.xmin; else { hedef[y] = row.data; surumler[y] = row.xmin; } });
           yuklenen += r.data.length;
           return r;
         });
@@ -5473,34 +5550,98 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         if (r.data.length < boyut) break;
       }
     }
-    var dinleniyor = false, arada = null; // arada: tazeleme sürerken canlı gelen değişiklikler (indirilenden yenidir, ezilmez)
+    var arada = null; // tazeleme sürerken canlı gelen ya da bu cihazın yazdığı değişiklikler (indirilenden yenidir, ezilmez)
+    var kanal = null, kanalNo = 0, kopuk = 0, ilkBaglanti = true, kopukZaman = 0;
     function canliDinle(){
-      if (dinleniyor) return; dinleniyor = true;
-      sb.channel('ozerp-docs').on('postgres_changes', { event:'*', schema:'public', table:'docs' }, function(p){
+      if (kanal) return;
+      var no = ++kanalNo;
+      kanal = sb.channel('ozerp-docs' + (no > 1 ? '-' + no : '')).on('postgres_changes', { event:'*', schema:'public', table:'docs' }, function(p){
         var row = p.eventType === 'DELETE' ? p.old : p.new;
         if (!row || !row.col) return;
         var path = row.col+'/'+row.id;
-        if (p.eventType === 'DELETE') delete cache[path]; else cache[path] = row.data;
         if (arada) arada[path] = 1;
-        degisti(path);
-      }).subscribe();
+        if (p.eventType !== 'DELETE' && !row.data){ sunucudanTazele(path); return; } // çok büyük belge canlı bildirimde içeriksiz gelir
+        sunucudanGeldi(path, p.eventType === 'DELETE' ? undefined : row.data);
+      });
+      kanal.subscribe(function(durum){
+        if (no !== kanalNo) return; // yerine yenisi açıldı
+        if (durum !== 'SUBSCRIBED'){ koptu(); if (durum === 'CLOSED') setTimeout(function(){ if (no === kanalNo && kopuk) kanaliYenile(); }, 3000); return; }
+        clearTimeout(kopukZaman); kopuk = 0; canliDurumCiz(false);
+        var ilk = ilkBaglanti; ilkBaglanti = false; if (ilk && !surumVar) return; // açılışta bütün veri bir daha indirilmesin
+        // Sunucu veritabanını dinlemeye bağlantıdan birkaç saniye sonra başlayabilir: ikinci bakış o arayı da kapatır
+        arkadaTazele(); setTimeout(arkadaTazele, 12000);
+      });
+    }
+    function kanaliYenile(){ var e = kanal; kanal = null; canliDinle(); if (e) try { var s = sb.removeChannel(e); if (s && s.catch) s.catch(function(){}); } catch(x){} }
+    // Canlı bağlantı yokken yarım dakikada bir sunucuya bakılır (satır sürümü alınamıyorsa 5 dakikada bir: bütün veri iner)
+    function koptu(){
+      if (kopuk) return; kopuk = Date.now(); var no = 0;
+      (function dongu(){ clearTimeout(kopukZaman); kopukZaman = setTimeout(function(){
+        if (!kopuk) return; no++; canliDurumCiz(true);
+        if (!document.hidden && navigator.onLine !== false){ if (no === 1 || surumVar || no % 10 === 0) arkadaTazele(); if (no % 3 === 0) kanaliYenile(); }
+        dongu();
+      }, no ? 30000 : 8000); })();
+    }
+    // Cihaz uykudan uyandı / internet geldi: eski bağlantı ölmüş ama belli olmamış olabilir; yenisi kurulur, arada kaçan değişiklikler alınır
+    function uyandi(){ if (!kanal || veriEski()) return; koptu(); kanaliYenile(); arkadaTazele(); }
+    (function(){
+      var vuru = Date.now(), gizli = 0;
+      setInterval(function(){ var a = Date.now() - vuru; vuru = Date.now(); if (a > 100000) uyandi(); }, 20000);
+      window.addEventListener('online', uyandi);
+      document.addEventListener('visibilitychange', function(){ if (document.hidden) gizli = Date.now(); else if (gizli && Date.now() - gizli > 60000) uyandi(); });
+    })();
+    var tazeleIs = null, tazeleYine = false, tazeleZaman = 0, sonTazele = 0;
+    function arkadaTazele(){
+      if (!sb) return;
+      if (tazeleIs){ tazeleYine = true; return; }
+      var ara = veriEski() ? 5000 : (surumVar ? 3000 : 120000) - (Date.now() - sonTazele);
+      if (ara > 0){ clearTimeout(tazeleZaman); tazeleZaman = setTimeout(function(){ sonTazele = 0; arkadaTazele(); }, ara); return; }
+      tazeleIs = tazele().catch(function(){}).then(function(){ tazeleIs = null; sonTazele = Date.now(); if (tazeleYine){ tazeleYine = false; arkadaTazele(); } });
+    }
+    async function belgeleriOku(yollar){
+      var gruplar = [], c = {}, out = {}, i = 0;
+      yollar.forEach(function(y){ var p = yolAyir(y), g = c[p.col]; if (!g || g.length >= 40){ g = c[p.col] = []; g.col = p.col; gruplar.push(g); } g.push(p.id); });
+      async function isci(){
+        while (i < gruplar.length){
+          var g = gruplar[i++], r = await sb.from('docs').select('col,id,data' + (surumVar ? ',xmin' : '')).eq('col', g.col).in('id', g.slice());
+          if (r.error) throw hata(r.error);
+          r.data.forEach(function(row){ out[row.col+'/'+row.id] = row; });
+        }
+      }
+      await Promise.all([isci(), isci(), isci(), isci()]);
+      return out;
     }
     // r479: cihazdaki kopyayla açıldıysa bütün veri yeniden indirilir, farkı olan belgeler tek seferde değişir (yarım tazelenmiş ekran görünmez).
+    // r497: satır sürümleri biliniyorsa yalnız değişen belgeler indirilir (bağlantı kesilip gelince, uykudan uyanınca).
     // Dönen: değişen belge sayısı. İndirme yarıda kalırsa ekrandaki veri olduğu gibi kalır.
     async function tazele(){
-      var yeni = {}; arada = {}; canliDinle();
+      arada = {}; canliDinle();
+      function dogrula(l){ if (!l['config/genel'] || !Object.keys(l).some(function(k){ return k.indexOf('kullanicilar/') === 0; })) throw { code: 'bos', message: 'veri okunamadı' }; }
+      function uygula(y, v){ if (arada[y] || ucusta[y] || JSON.stringify(cache[y]) === JSON.stringify(v)) return 0; sunucudanGeldi(y, v); return 1; }
+      // Listede görünmeyen belge silinmiştir; sayfalar inerken satır kaymış da olabilir, silmeden önce tek tek bakılır
+      async function eksikler(l){ var e = Object.keys(cache).filter(function(y){ return !(y in l); }), var_ = e.length ? await belgeleriOku(e) : {}, n = 0;
+        e.forEach(function(y){ if (var_[y]) n += uygula(y, var_[y].data); else if (y in cache){ delete surum[y]; n += uygula(y, undefined); } }); return n; }
       try {
-        await hepsiniYukle(null, yeni);
-        if (!yeni['config/genel'] || !Object.keys(yeni).some(function(k){ return k.indexOf('kullanicilar/') === 0; })) throw { code: 'bos', message: 'veri okunamadı' };
-        var fark = [], yollar = Object.keys(yeni);
-        for (var i = 0; i < yollar.length; i++){
-          var y = yollar[i]; if (!(y in cache) || JSON.stringify(cache[y]) !== JSON.stringify(yeni[y])) fark.push(y);
+        var n = 0, i, y, yollar;
+        if (surumVar && Object.keys(surum).length){
+          var liste = {}; await hepsiniYukle(null, liste, null, true); dogrula(liste);
+          yollar = Object.keys(liste).filter(function(y){ return liste[y] !== surum[y] || !(y in cache); });
+          if (yollar.length <= 400){
+            var gelen = yollar.length ? await belgeleriOku(yollar) : {};
+            yollar.forEach(function(y){ if (!gelen[y]) return; if (!arada[y] && !ucusta[y]) surum[y] = gelen[y].xmin; n += uygula(y, gelen[y].data); });
+            return n + await eksikler(liste) + Object.keys(arada).length;
+          }
+        }
+        var yeni = {}, ys = {}; await hepsiniYukle(null, yeni, ys); dogrula(yeni);
+        yollar = Object.keys(yeni); var fark = [];
+        for (i = 0; i < yollar.length; i++){
+          y = yollar[i]; if (!(y in cache) || JSON.stringify(cache[y]) !== JSON.stringify(yeni[y])) fark.push(y);
           if (i % 500 === 499) await new Promise(function(r){ setTimeout(r, 0); }); // telefonda ekran takılmasın
         }
-        Object.keys(cache).forEach(function(y){ if (!(y in yeni)) fark.push(y); });
-        fark = fark.filter(function(y){ return !arada[y]; });
-        fark.forEach(function(y){ if (y in yeni) cache[y] = yeni[y]; else delete cache[y]; degisti(y); });
-        return fark.length + Object.keys(arada).length;
+        n = await eksikler(yeni);
+        if (surumVar) yollar.forEach(function(y){ if (!arada[y] && !ucusta[y]) surum[y] = ys[y]; });
+        fark.forEach(function(y){ n += uygula(y, yeni[y]); });
+        return n + Object.keys(arada).length;
       } finally { arada = null; }
     }
     // Taşıma için: çok sayıda belgeyi 500'lük paketlerle tek seferde yazar.
@@ -5508,9 +5649,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (veriEski()) throw eskiVeriHatasi();
       for (var i = 0; i < belgeler.length; i += 500){
         var paket = belgeler.slice(i, i+500);
-        var r = await sb.from('docs').upsert(paket.map(function(b){ return { col: b.col, id: b.id, data: b.data }; }));
+        paket = paket.map(function(b){ return { col: b.col, id: b.id, data: izle(b.col+'/'+b.id, b.data) }; });
+        var r = await sb.from('docs').upsert(paket);
         if (r.error) throw hata(r.error);
-        paket.forEach(function(b){ var path = b.col+'/'+b.id; cache[path] = b.data; degisti(path); });
+        paket.forEach(function(b){ yerelYaz(b.col+'/'+b.id, b.data); });
       }
     }
     return { doc: docRef, collection: collectionRef, topluYaz: topluYaz, hazirla: async function(ilerle){ await hepsiniYukle(ilerle); canliDinle(); },
@@ -5940,9 +6082,14 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }, 20000);
   // ---------- r479: cihazdaki kopyayla açılış ----------
   function bagliYaz(sb, oturum){
-    byId('statusBox').innerHTML = '<span class="live">● bağlı</span> — veriler eşzamanlı<br><span class="muted">'+esc(oturum.user.email||'')+'</span> <button class="btn secondary small" id="cikisBtn">çıkış</button>';
+    byId('statusBox').innerHTML = '<span id="canliDurum"><span class="live">● bağlı</span> — veriler eşzamanlı</span><br><span class="muted">'+esc(oturum.user.email||'')+'</span> <button class="btn secondary small" id="cikisBtn">çıkış</button>';
     byId('cikisBtn').addEventListener('click', function(){ kopyaSil().then(function(){ return sb.auth.signOut(); }).then(function(){ location.reload(); }); });
     sb.auth.onAuthStateChange(function(olay){ if (olay === 'SIGNED_OUT') kopyaSil(); }); // hesap kapatıldı ya da başka sekmede çıkış yapıldı
+  }
+  // Canlı bağlantı kesilince (kısa kopmalar yazılmaz) menüdeki durum satırı değişir; değişiklikler o arada yarım dakikada bir alınır
+  function canliDurumCiz(kopuk){
+    var e = byId('canliDurum'); if (!e) return;
+    e.innerHTML = kopuk ? '<span style="color:var(--warn-strong)">● canlı bağlantı kesildi</span> — yeniden bağlanıyor' : '<span class="live">● bağlı</span> — veriler eşzamanlı';
   }
   // Üst çubuktaki bilgi: güncelleniyor / bağlantı yok (yanında verinin saati)
   function guncelNotCiz(yavas){
@@ -11163,7 +11310,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         belgeAkisiHtml({teklifId: t.id})+gecmisButonu(t.id);
       return {
         title: esc(t.teklifNo)+(t.revizyon?'/R'+t.revizyon:'')+' · '+esc(musteriAdiById(t.musteriId))+' <span class="badge '+badgeCls+'">'+esc(t.durum)+'</span>'+(teklifIskontoBekliyor(t) ? ' '+badgeHtml('iskonto onayı bekliyor (%'+fmt2(teklifMaxIskonto(t))+')', 'reddedildi') : (t.iskontoOnay && teklifMaxIskonto(t) > iskontoOnayLimiti() && iskontoOnayLimiti() ? ' <span class="muted" style="font-size:var(--y1)">iskonto onaylı: '+esc(t.iskontoOnay.onaylayan||'')+'</span>' : '')),
-        sub: esc(t.tarih||'')+' · '+(t.kalemler||[]).length+' kalem · Toplam: €'+fmtP(t.toplam),
+        sub: esc(t.tarih||'')+' · '+(t.kalemler||[]).length+' kalem · Toplam: '+pbFmt(t.toplam, belgePB(t)),
         detailHtml: detay
       };
     }, {
@@ -11282,7 +11429,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         belgeAkisiHtml({siparisId: s.id})+gecmisButonu(s.id);
       return {
         title: esc(s.siparisNo)+' · '+esc(musteriAdiById(s.musteriId))+' <span class="badge '+badgeCls+'">'+esc(s.durum)+'</span>'+(s.oncelik==='Acil'?' <span class="badge badge-reddedildi">ACİL</span>':'')+(s.musteriMalzemesi==='Evet'?' <span class="pill">müşteri malı</span>':''),
-        sub: esc(s.tarih||'')+(s.termin?' · Termin: '+terminHtml(s.termin, siparisAcikMi(s)):'')+(s.musteriSiparisNo?' · Müş. sip: '+esc(s.musteriSiparisNo):'')+' · '+(s.kalemler||[]).length+' kalem · Toplam: €'+fmtP(s.toplam),
+        sub: esc(s.tarih||'')+(s.termin?' · Termin: '+terminHtml(s.termin, siparisAcikMi(s)):'')+(s.musteriSiparisNo?' · Müş. sip: '+esc(s.musteriSiparisNo):'')+' · '+(s.kalemler||[]).length+' kalem · Toplam: '+pbFmt(s.toplam, belgePB(s)),
         detailHtml: detay
       };
     }, {
@@ -11645,11 +11792,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var araToplam = brut * (1 - iskonto/100);
     var kdvTutar = araToplam * kdv/100;
     var tevk = document.getElementById('fTevkifat').value, tevkTutar = kdvTutar * tevkifatKat(tevk);
-    // Para birimi: elle seçilmediyse carinin para birimi; sipariş fiyatları € → belge para birimine bugünkü kurla çevrilir
+    // Para birimi: elle seçilmediyse ₺ / $ siparişte siparişinki, € siparişte carininki. Fiyatlar siparişin para biriminden faturanınkine bugünkü kurla çevrilir
     var pbEl = document.getElementById('fPb');
-    if (pbEl && (!pbEl.dataset.elle || pbEl.dataset.sip !== s.id)){ var cr = state.musteriler.find(function(m){ return m.id === s.musteriId; }); pbEl.value = (cr && cr.paraBirimi) || 'EUR'; pbEl.dataset.sip = s.id; pbEl.dataset.elle = ''; }
+    if (pbEl && (!pbEl.dataset.elle || pbEl.dataset.sip !== s.id)){ var cr = state.musteriler.find(function(m){ return m.id === s.musteriId; }); pbEl.value = belgePB(s) !== 'EUR' ? belgePB(s) : (cr && cr.paraBirimi) || 'EUR'; pbEl.dataset.sip = s.id; pbEl.dataset.elle = ''; }
     if (pbEl.value === 'USD' && !Number(document.getElementById('fKur').value)) document.getElementById('fKur').value = pbKur('USD', todayISO()) || '';
-    var fq = hizliFaturaOrani(), FS = pbSembol(fq.pb);
+    var fq = hizliFaturaOrani(s), FS = pbSembol(fq.pb), SS = pbSembol(fq.spb);
     document.getElementById('fKurAlan').style.display = fq.pb === 'USD' ? '' : 'none';
     var fTipEl = document.getElementById('fTip');
     if (fTipEl && !fTipEl.dataset.elle) fTipEl.value = s.musteriMalzemesi === 'Evet' ? 'Fason işçilik' : 'Satış';
@@ -11658,16 +11805,18 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         ? '<div class="helper neg" style="margin-top:6px">Sevk edilip faturalanmamış miktar yok. Sevk beklemeden faturalamak için "Faturalanacak" seçimini değiştirin; siparişe bağlı olmayan stoktaki ürün için <b>Stoktan / siparişsiz fatura</b>.</div>'
         : '<div class="helper neg" style="margin-top:6px">Bu siparişin tamamı faturalandı. Siparişe bağlı olmayan stoktaki ürün için <b>Stoktan / siparişsiz fatura</b>.</div>') : '';
     prev.innerHTML = '<div class="tablewrap"><table><thead><tr><th>Kalem</th><th class="num">Sipariş</th><th class="num">Sevk edilen</th><th class="num">Önceden faturalanan</th><th class="num">Bu fatura</th><th class="num">B.Fiyat</th><th class="num">Tutar</th></tr></thead><tbody>'+
-      satir.map(function(x){ return '<tr'+(x.q > 0 ? '' : ' style="opacity:.5"')+'><td>'+esc(x.k.ad)+'</td><td class="num">'+fmt2(x.sip)+'</td><td class="num">'+fmt2(x.sevk)+'</td><td class="num">'+fmt2(x.ftr)+'</td><td class="num"><b>'+fmt2(x.q)+'</b></td><td class="num">€'+fmtP(x.k.birimFiyat)+'</td><td class="num">€'+fmtP(x.tutar)+'</td></tr>'; }).join('')+
-      '</tbody></table></div><div style="margin-top:8px">'+(fq.pb !== 'EUR' ? '<span class="muted">Sipariş fiyatları € · fatura '+fq.pb+' (1 € = '+FS+fmtP(fq.q)+')</span><br>' : '')+(iskonto?'Brüt: '+FS+fmtP(brut*fq.q)+' · İskonto %'+fmt2(iskonto)+' · ':'')+'Ara toplam: '+FS+fmtP(araToplam*fq.q)+' · KDV (%'+fmt2(kdv)+'): '+FS+fmtP(kdvTutar*fq.q)+(tevkTutar ? ' · Fatura toplamı: '+FS+fmtP((araToplam+kdvTutar)*fq.q)+' · KDV tevkifatı ('+esc(tevk)+'): −'+FS+fmtP(tevkTutar*fq.q)+' · <strong>Ödenecek: '+FS+fmtP((araToplam+kdvTutar-tevkTutar)*fq.q)+'</strong>' : ' · <strong>Genel toplam: '+FS+fmtP((araToplam+kdvTutar)*fq.q)+'</strong>')+'</div>'+ipucu;
+      satir.map(function(x){ return '<tr'+(x.q > 0 ? '' : ' style="opacity:.5"')+'><td>'+esc(x.k.ad)+'</td><td class="num">'+fmt2(x.sip)+'</td><td class="num">'+fmt2(x.sevk)+'</td><td class="num">'+fmt2(x.ftr)+'</td><td class="num"><b>'+fmt2(x.q)+'</b></td><td class="num">'+SS+fmtP(x.k.birimFiyat)+'</td><td class="num">'+SS+fmtP(x.tutar)+'</td></tr>'; }).join('')+
+      '</tbody></table></div><div style="margin-top:8px">'+(fq.pb !== fq.spb ? '<span class="muted">Sipariş fiyatları '+SS+' · fatura '+fq.pb+(fq.q > 0 ? ' (1 '+SS+' = '+FS+(fq.q < 0.1 ? String(Math.round(fq.q*10000)/10000).replace('.', ',') : fmtP(fq.q))+')' : ' — kur girilmemiş')+'</span><br>' : '')+(iskonto?'Brüt: '+FS+fmtP(brut*fq.q)+' · İskonto %'+fmt2(iskonto)+' · ':'')+'Ara toplam: '+FS+fmtP(araToplam*fq.q)+' · KDV (%'+fmt2(kdv)+'): '+FS+fmtP(kdvTutar*fq.q)+(tevkTutar ? ' · Fatura toplamı: '+FS+fmtP((araToplam+kdvTutar)*fq.q)+' · KDV tevkifatı ('+esc(tevk)+'): −'+FS+fmtP(tevkTutar*fq.q)+' · <strong>Ödenecek: '+FS+fmtP((araToplam+kdvTutar-tevkTutar)*fq.q)+'</strong>' : ' · <strong>Genel toplam: '+FS+fmtP((araToplam+kdvTutar)*fq.q)+'</strong>')+'</div>'+ipucu;
     document.getElementById('fKaydet').disabled = hic;
   }
   document.getElementById('fSiparis').addEventListener('change', renderFaturaForm);
-  // Hızlı faturanın para birimi: € dışında sipariş (€) tutarları × q belge para birimine çevrilir (q = € kuru / belge kuru)
-  function hizliFaturaOrani(){
-    var pb = document.getElementById('fPb').value || 'EUR'; if (pb === 'EUR') return { pb: pb, q: 1, dk: 0 };
-    var dk = pb === 'TRY' ? 1 : (Number(document.getElementById('fKur').value) || pbKur(pb, todayISO())), e = muhKur(todayISO());
-    return { pb: pb, q: dk ? e / dk : 0, dk: dk };
+  // Hızlı faturanın para birimi. spb: siparişin, pb: faturanın para birimi. Sipariş tutarı × q = fatura para birimi, × qe = € (yönetim raporları).
+  // dk: fatura para biriminin ₺ kuru; aynı para birimindeki siparişte tutar olduğu gibi kalır (q = 1)
+  function hizliFaturaOrani(s){
+    var pb = document.getElementById('fPb').value || 'EUR', spb = belgePB(s), t = todayISO(), e = muhKur(t);
+    var dk = pb === 'EUR' ? 0 : (pb === 'TRY' ? 1 : (Number(document.getElementById('fKur').value) || pbKur(pb, t)));
+    var fk = pb === 'EUR' ? e : dk, sk = spb === pb ? fk : pbKur(spb, t); // ₺ kurları: fatura, sipariş
+    return { pb: pb, spb: spb, q: spb === pb ? 1 : (fk > 0 ? sk / fk : 0), qe: spb === 'EUR' ? 1 : (e > 0 ? sk / e : 0), dk: dk, eksik: pb !== 'EUR' && !(dk > 0) ? pb : spb };
   }
   document.getElementById('fPb').addEventListener('change', function(){ this.dataset.elle = '1'; var k = document.getElementById('fKur'); if (this.value === 'USD' && !Number(k.value)) k.value = pbKur('USD', todayISO()) || ''; renderFaturaForm(); });
   document.getElementById('fKur').addEventListener('input', renderFaturaForm);
@@ -11683,9 +11832,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (!satir.length){ toast('Faturalanacak miktar yok.', true); return; }
     var kdv = Number(document.getElementById('fKdv').value) || 0, isk = Number(document.getElementById('fIskonto').value) || 0, tip = document.getElementById('fTip').value || 'Satış';
     var irs = state.sevkiyatlar.filter(function(i){ return i.siparisId === s.id && i.durum !== 'İptal'; });
-    satisFaturaEditor(null, { musteriId: s.musteriId, siparisId: s.id, faturaTipi: tip, musteriSiparisNo: s.musteriSiparisNo || '', tevkifatOrani: document.getElementById('fTevkifat').value || '', not_: document.getElementById('fNot').value || '',
+    var fq = hizliFaturaOrani(s); if (!(fq.q > 0)){ toast(fq.eksik+' kuru girilmemiş.', true); return; }
+    satisFaturaEditor(null, { musteriId: s.musteriId, siparisId: s.id, paraBirimi: fq.pb, dovizKuru: fq.pb === 'USD' ? fq.dk : 0, faturaTipi: tip, musteriSiparisNo: s.musteriSiparisNo || '', tevkifatOrani: document.getElementById('fTevkifat').value || '', not_: document.getElementById('fNot').value || '',
       irsaliyeNolari: irs.map(function(i){ return i.irsaliyeNo + ' (' + kvTarihTR(i.tarih) + ')'; }).join(', '),
-      kalemler: satir.map(function(x){ var st = stokKart(x.k.stokId) || {}; return { stokId: x.k.stokId || '', ad: x.k.ad, miktar: x.q, birim: st.birim || 'adet', birimFiyat: x.q ? Math.round(x.tutar / x.q * 10000) / 10000 : Number(x.k.birimFiyat) || 0, iskonto: isk, kdvOrani: kdv }; }) });
+      kalemler: satir.map(function(x){ var st = stokKart(x.k.stokId) || {}; return { stokId: x.k.stokId || '', ad: x.k.ad, miktar: x.q, birim: st.birim || 'adet', birimFiyat: Math.round((x.q ? x.tutar / x.q : Number(x.k.birimFiyat) || 0) * fq.q * 10000) / 10000, iskonto: isk, kdvOrani: kdv }; }) });
   });
   document.getElementById('fTip').addEventListener('change', function(){ this.dataset.elle = '1'; });
 
@@ -11722,15 +11872,17 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     // Vade: siparişte anlaşılan ödeme koşulundaki gün sayısı ("30 gün vadeli"), yoksa carideki vade günü
     var vadeGun = 0, m = /(\d+)\s*gün/i.exec(s.odemeKosulu||'');
     if (m) vadeGun = Number(m[1]); else vadeGun = Number(cari.odemeVadesiGun)||0;
-    var fq = hizliFaturaOrani(), pbAlan = {};
+    var fq = hizliFaturaOrani(s), pbAlan = {};
+    if (!(fq.q > 0) || !(fq.qe > 0)){ msg.textContent = fq.eksik + ' kuru girilmemiş.'; return; }
+    var r2 = function(x){ return Math.round((Number(x) || 0) * fq.q * 100) / 100; }, bf4 = function(x){ return Math.round((Number(x) || 0) * fq.q * 10000) / 10000; };
+    // kalemler belge para biriminde (çıktıda bu fiyatlar yazılır); € karşılıklar yönetim raporu için faturanın ana alanlarında kalır
+    if (fq.q !== 1) faturaKalemleri = faturaKalemleri.map(function(k){ return Object.assign({}, k, { birimFiyat: bf4(k.birimFiyat), tutar: r2(k.tutar) }, k.listeFiyat != null ? { listeFiyat: bf4(k.listeFiyat) } : {}); });
     if (fq.pb !== 'EUR'){
-      if (!(fq.q > 0)){ msg.textContent = fq.pb + ' kuru girilmemiş.'; return; }
-      var r2 = function(x){ return Math.round((Number(x) || 0) * fq.q * 100) / 100; };
-      // kalemler belge para biriminde (çıktıda bu fiyatlar yazılır); € karşılıklar yönetim raporu için faturanın ana alanlarında kalır
-      faturaKalemleri = faturaKalemleri.map(function(k){ return Object.assign({}, k, { birimFiyat: Math.round((Number(k.birimFiyat) || 0) * fq.q * 10000) / 10000, tutar: r2(k.tutar) }); });
       var bAra = r2(araToplam), bKdv = Math.round(bAra * kdv) / 100, bTevk = Math.round(bKdv * tevkifatKat(tevkOran) * 100) / 100;
       pbAlan = { paraBirimi: fq.pb, dovizKuru: fq.dk, belgeTutar: { brutToplam: r2(brut), araToplam: bAra, kdvOrani: kdv, kdvTutar: bKdv, tevkifatTutar: bTevk, genelToplam: Math.round((bAra + bKdv - bTevk) * 100) / 100 } };
     }
+    // Ana alanlar €: ₺ / $ siparişin tutarları € karşılığına çevrilir
+    if (fq.qe !== 1){ var r2e = function(x){ return Math.round(x * fq.qe * 100) / 100; }; brut = r2e(brut); araToplam = r2e(araToplam); kdvTutar = Math.round(araToplam * kdv) / 100; tevkTutar = Math.round(kdvTutar * tevkifatKat(tevkOran) * 100) / 100; }
     db.collection('faturalar').add(Object.assign({
       faturaNo: kb.kod,
       siparisId: s.id, musteriId: s.musteriId, tarih: ftTarih,
@@ -12115,11 +12267,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       ['Durum', t.durum||''],
       ['Geçerlilik', t.gecerlilik||''],
       [],
-      ['Ürün','Miktar','Birim Fiyat (€)','Tutar (€)']
+      ['Ürün','Miktar','Birim Fiyat ('+pbSembol(belgePB(t))+')','Tutar ('+pbSembol(belgePB(t))+')']
     ];
     (t.kalemler||[]).forEach(function(k){ rows.push([k.ad, k.miktar, k.birimFiyat, k.tutar]); });
     rows.push([]);
-    rows.push(['Toplam (€)', t.toplam]);
+    rows.push(['Toplam ('+pbSembol(belgePB(t))+')', t.toplam]);
     disaAktarCSV((t.teklifNo||'teklif')+'.csv', rows);
   }
 
@@ -12148,11 +12300,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       ['Müşteri', musteriAdiById(s.musteriId)],
       ['Durum', s.durum||''],
       [],
-      ['Ürün','Miktar','Birim Fiyat (€)','Tutar (€)','Sevk Edilen']
+      ['Ürün','Miktar','Birim Fiyat ('+pbSembol(belgePB(s))+')','Tutar ('+pbSembol(belgePB(s))+')','Sevk Edilen']
     ];
     (s.kalemler||[]).forEach(function(k){ rows.push([k.ad, k.miktar, k.birimFiyat, k.tutar, k.sevkEdilen||0]); });
     rows.push([]);
-    rows.push(['Toplam (€)', s.toplam]);
+    rows.push(['Toplam ('+pbSembol(belgePB(s))+')', s.toplam]);
     disaAktarCSV((s.siparisNo||'siparis')+'.csv', rows);
   }
 
@@ -12868,10 +13020,25 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // r306: yazma sürerken ya da hemen sonra gelen eski sunucu kopyası, yeni eklenen satırları siliyordu (sonraki yazma satırsız belgeyi kaydediyordu).
   // kovaUcusta: yazılmakta olan belgeler; kovaOnaysiz: eklendi ama sunucudan henüz geri görülmedi; kovaZincir: bir koleksiyonun yazmaları sırayla gider.
   var kovaUcusta = {}, kovaOnaysiz = {}, kovaZincir = {};
+  // r497: bulutta kova belgesi bütünüyle yazılmaz (iki cihaz birbirinin satırını siliyordu); eklenen / değişen / silinen satırlar sunucudaki belgeye
+  // işlenir (docRef.degistir). kovaIslem: henüz gönderilmemiş satır işlemleri, koleksiyon -> belge -> [{ id, satir | yama | sil }]
+  var kovaIslem = {};
   var hamDb = null;
+  function kovaBelge(col, did){ return (col === 'islemGecmisi' && hamDb ? hamDb : db).doc(col+'/'+did); }
+  function kovaUygula(d, isler){
+    var k = Object.assign({}, d.kayitlar);
+    isler.forEach(function(i){ if (i.sil) delete k[i.id]; else if (i.satir) k[i.id] = i.satir; else if (k[i.id]) k[i.id] = Object.assign({}, k[i.id], i.yama); });
+    return Object.assign({}, d, { kayitlar: k });
+  }
+  function kovaKalip(d){ return { ay: d.ay, parca: d.parca || 1, olusturma: d.olusturma }; }
   function kovaSnapshot(col, docs){
     var yeni = {};
     docs.forEach(function(d){ yeni[d.id] = d; });
+    if (kovaBelge(col, '-').degistir){ // yazılmakta olan satırlar gelen belgede zaten var; yalnız gönderilmemişler eklenir
+      var is = kovaIslem[col] || {}; kovaOnaysiz[col] = {};
+      Object.keys(is).forEach(function(did){ var y = (kovaDocs[col] || {})[did]; if (is[did].length && (yeni[did] || y)) yeni[did] = Object.assign(kovaUygula(yeni[did] || kovaKalip(y), is[did]), { id: did }); });
+      kovaDocs[col] = yeni; state[col] = kovaDuzlestir(col); return;
+    }
     var bek = kovaBekleyen[col] || {}, ucus = kovaUcusta[col] || {}, ons = kovaOnaysiz[col] || {}, yerelDocs = kovaDocs[col] || {};
     Object.keys(bek).concat(Object.keys(ucus)).forEach(function(id){ if (yerelDocs[id]) yeni[id] = yerelDocs[id]; });
     // Yazması bitmiş ama sunucu kopyasında henüz görünmeyen satırlar korunur; sunucuda görünen onaylanır
@@ -12903,9 +13070,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     kovaDocs[col][id] = d;
     return d;
   }
-  function kovaPlanla(col, docId){
+  function kovaPlanla(col, docId, isler){
     kovaBekleyen[col] = kovaBekleyen[col] || {};
     kovaBekleyen[col][docId] = true;
+    var ki = kovaIslem[col] = kovaIslem[col] || {}; ki[docId] = (ki[docId] || []).concat(isler);
     state[col] = kovaDuzlestir(col);
     if (!kovaSozler[col]){
       var coz, red; var p = new Promise(function(a, b){ coz = a; red = b; });
@@ -12915,12 +13083,18 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     clearTimeout(kovaZamanlayici[col]);
     kovaZamanlayici[col] = setTimeout(function(){
       var ids = Object.keys(kovaBekleyen[col] || {}); kovaBekleyen[col] = {}; kovaSozler[col] = null;
-      var hedef = (col === 'islemGecmisi' && hamDb) ? hamDb : db, ucus = kovaUcusta[col] = kovaUcusta[col] || {};
+      var ucus = kovaUcusta[col] = kovaUcusta[col] || {}, isler = kovaIslem[col] || {}; kovaIslem[col] = {};
       ids.forEach(function(id){ ucus[id] = (ucus[id] || 0) + 1; });
       var inis = function(){ ids.forEach(function(id){ if (--ucus[id] <= 0) delete ucus[id]; }); };
       var yaz = function(){ return Promise.all(ids.map(function(id){ var d = kovaDocs[col][id]; if (!d) return null;
-        return hedef.doc(col+'/'+id).set(temizle({ ay: d.ay, parca: d.parca || 1, olusturma: d.olusturma, kayitlar: d.kayitlar || {} })); })); };
-      var yazim = (kovaZincir[col] || Promise.resolve()).then(yaz);
+        return kovaBelge(col, id).set(temizle({ ay: d.ay, parca: d.parca || 1, olusturma: d.olusturma, kayitlar: d.kayitlar || {} })); })); };
+      var satirYaz = function(id){
+        var l = isler[id] || [], d = kovaDocs[col][id]; if (!l.length || !d) return null; var kalip = kovaKalip(d);
+        return kovaBelge(col, id).degistir(function(v){ return kovaUygula(v || kalip, l); }, true).catch(function(e){
+          if (col === 'islemGecmisi'){ var ki = kovaIslem[col]; ki[id] = l.concat(ki[id] || []); (kovaBekleyen[col] = kovaBekleyen[col] || {})[id] = true; } // geçmiş satırı sonraki yazmayla gider
+          throw e; });
+      };
+      var yazim = kovaBelge(col, '-').degistir ? Promise.all(ids.map(satirYaz)) : (kovaZincir[col] || Promise.resolve()).then(yaz);
       kovaZincir[col] = yazim.catch(function(){});
       yazim.then(function(){ inis(); soz.coz(); renderAll(); }, function(e){ inis(); soz.red(e); if (col !== 'islemGecmisi') toast('Kayıt yazılamadı: '+dbErrMsg(e), true); });
     }, 200);
@@ -12933,7 +13107,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var d = kovaSec(col, ayAnahtari(tarih || todayISO()));
     d.kayitlar = Object.assign({}, d.kayitlar); d.kayitlar[id] = temizle(Object.assign({ olusturma: nowISO(), olusturan: aktifKullaniciAdi() || '' }, veri));
     (kovaOnaysiz[col] = kovaOnaysiz[col] || {})[id] = d.id;
-    return kovaPlanla(col, d.id).then(function(){ if (KOVA_DENETIM[col]) denetimYaz(col, id, 'Ekleme', veri, null); return { id: id }; });
+    return kovaPlanla(col, d.id, [{ id: id, satir: d.kayitlar[id] }]).then(function(){ if (KOVA_DENETIM[col]) denetimYaz(col, id, 'Ekleme', veri, null); return { id: id }; });
   }
   // Çok satır tek seferde: her satırda tüm kovaları düzleyip sıralamak (kovaPlanla) binlerce satırda saniyeler sürüyordu
   function kovaTopluEkle(col, veriler){
@@ -12941,11 +13115,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var dokunulan = {}, ay = ayAnahtari(todayISO());
     veriler.forEach(function(veri){
       var id = 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,7), d = kovaSec(col, ay);
-      if (!dokunulan[d.id]){ d.kayitlar = Object.assign({}, d.kayitlar); dokunulan[d.id] = 1; }
-      d.kayitlar[id] = temizle(Object.assign({ olusturma: nowISO(), olusturan: aktifKullaniciAdi() || '' }, veri));
+      if (!dokunulan[d.id]){ d.kayitlar = Object.assign({}, d.kayitlar); dokunulan[d.id] = []; }
+      d.kayitlar[id] = temizle(Object.assign({ olusturma: nowISO(), olusturan: aktifKullaniciAdi() || '' }, veri)); dokunulan[d.id].push({ id: id, satir: d.kayitlar[id] });
       (kovaOnaysiz[col] = kovaOnaysiz[col] || {})[id] = d.id;
     });
-    return Promise.all(Object.keys(dokunulan).map(function(did){ return kovaPlanla(col, did); }));
+    return Promise.all(Object.keys(dokunulan).map(function(did){ return kovaPlanla(col, did, dokunulan[did]); }));
   }
   function kovaBul(col, id){ var docs = kovaDocs[col] || {}; for (var k in docs){ if (docs[k].kayitlar && docs[k].kayitlar[id]) return docs[k]; } return null; }
   function kovaGuncelle(col, id, veri){
@@ -12954,7 +13128,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var v = temizle(veri); delete v.id; delete v._kova;
     var eski = Object.assign({}, d.kayitlar[id]);
     d.kayitlar = Object.assign({}, d.kayitlar); d.kayitlar[id] = Object.assign({}, d.kayitlar[id], v);
-    return kovaPlanla(col, d.id).then(function(r){ if (KOVA_DENETIM[col]) denetimYaz(col, id, 'Güncelleme', v, eski); return r; });
+    return kovaPlanla(col, d.id, [{ id: id, yama: v }]).then(function(r){ if (KOVA_DENETIM[col]) denetimYaz(col, id, 'Güncelleme', v, eski); return r; });
   }
   function kovaSil(col, id){
     if (veriEski()) return Promise.reject(eskiVeriHatasi());
@@ -12963,7 +13137,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (KOVA_DENETIM[col] && baglantiliListe(id).length) return Promise.reject({ message: 'bu kayda bağlı kayıtlar var, önce onları silin' });
     var eski = Object.assign({}, d.kayitlar[id]);
     d.kayitlar = Object.assign({}, d.kayitlar); delete d.kayitlar[id];
-    return kovaPlanla(col, d.id).then(function(r){ if (KOVA_DENETIM[col]) denetimYaz(col, id, 'Silme', null, eski); return r; });
+    return kovaPlanla(col, d.id, [{ id: id, sil: true }]).then(function(r){ if (KOVA_DENETIM[col]) denetimYaz(col, id, 'Silme', null, eski); return r; });
   }
 
   // Yeni belge türleri için kod serileri (Tanımlar > Kod & numara parametrelerinde görünür)
@@ -14195,6 +14369,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     function eskiKayit(col, id){ if (col === 'config') return state.config ? Object.assign({}, state.config) : null; var arr = state[KOLEKSIYON_STATE[col] || col]; return Array.isArray(arr) ? arr.find(function(x){ return x.id===id; }) : null; }
     function sarDoc(ref, col, id){
       return {
+        // Yalnız bulutta vardır (createSupabaseDb); olmayan yerde çağıran eski yoldan (update / set) yazar. Geçmişe ayrıca yazılmaz: stokta iz, hareket satırıdır
+        degistir: !ref.degistir ? null : function(fn, onbellek){
+          var yy = yazmaYetkisi(col, id, 'duzenle', null) || (denetimSessiz ? '' : kilitIhlali(col, eskiKayit(col, id), null)); if (yy) return Promise.reject({ message: yy });
+          return ref.degistir(function(k){ var y = fn(k); return y ? damgala(col, y) : y; }, onbellek);
+        },
         onSnapshot: function(){ return ref.onSnapshot.apply(ref, aboneSar(col, arguments)); },
         get: function(){ return ref.get.apply(ref, arguments); },
         set: function(v){ var e = eskiKayit(col,id); var yy = yazmaYetkisi(col, id, e ? 'duzenle' : 'ekle', v); if (yy) return Promise.reject({ message: yy }); var ki = denetimSessiz ? '' : kilitIhlali(col, e, v); if (ki) return Promise.reject({ message: ki });
@@ -15552,36 +15731,49 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (!s) return Promise.resolve(null);
     var miktar = Number(o.miktar)||0;
     if (!miktar) return Promise.resolve(null);
-    var depo = o.depo || varsayilanDepo(s);
-    var dm = depoMiktarlari(s);
-    dm[depo] = (Number(dm[depo])||0) + miktar;
-    var eskiMiktar = Number(s.miktar)||0, yeniMiktar = eskiMiktar + miktar;
+    var depo = o.depo || varsayilanDepo(s), bm = Number(o.birimMaliyet)||0, r4 = function(x){ return Math.round(x*10000)/10000; };
+    // Kartın (k) bu hareketle değişen alanları.
     // Ağırlıklı ortalama maliyet: alış fiyatı bilinen girişte (eldeki × eski maliyet + gelen × alış fiyatı) / toplam.
     // Eldeki miktar 0 ya da eksiyse yeni maliyet doğrudan alış fiyatıdır. Çıkışlar maliyeti değiştirmez. Müşteri malına maliyet yazılmaz.
-    var bm = Number(o.birimMaliyet)||0, stokGuncel = { miktar: Math.round(yeniMiktar*10000)/10000, depoMiktar: dm }, eskiMaliyet = Number(s.maliyet)||0;
-    if (miktar > 0 && bm > 0 && s.tip !== 'Müşteri Malı'){
-      var ort = eskiMiktar > 0 && eskiMaliyet > 0 ? (eskiMiktar * eskiMaliyet + miktar * bm) / yeniMiktar : bm;
-      stokGuncel.maliyet = Math.round(ort * 10000) / 10000; stokGuncel.maliyetTarihi = o.tarih || todayISO();
-      s.maliyet = stokGuncel.maliyet;
+    function degisen(k){
+      var dm = depoMiktarlari(k), eskiMiktar = Number(k.miktar)||0, eskiMaliyet = Number(k.maliyet)||0, a = { miktar: r4(eskiMiktar + miktar), depoMiktar: dm };
+      dm[depo] = (Number(dm[depo])||0) + miktar;
+      if (miktar > 0 && bm > 0 && k.tip !== 'Müşteri Malı'){
+        a.maliyet = r4(eskiMiktar > 0 && eskiMaliyet > 0 ? (eskiMiktar * eskiMaliyet + miktar * bm) / (eskiMiktar + miktar) : bm); a.maliyetTarihi = o.tarih || todayISO();
+      }
+      return a;
     }
+    function satirAlan(once, a){ return { bakiyeSonrasi: a.miktar, maliyetOnce: a.maliyet != null ? Number(once.maliyet)||0 : '', maliyetSonra: a.maliyet != null ? a.maliyet : '' }; }
+    var stokGuncel = degisen(s), tahmin = satirAlan(s, stokGuncel);
     // aynı tur içinde art arda hareketler üst üste binmesin diye yerel kopyayı hemen güncelle
-    s.miktar = yeniMiktar; s.depoMiktar = dm;
-    var islemler = [ db.collection('stok').doc(s.id).update(stokGuncel) ];
+    Object.assign(s, stokGuncel);
+    // Bulutta miktar, kartın sunucudaki o anki hâline eklenir (başka cihaz aynı anda yazdıysa ikisi de işlenir); öbür modlarda kart doğrudan yazılır
+    var ref = db.collection('stok').doc(s.id), islemler = [ ref.degistir ? ref.degistir(function(k){ return k ? Object.assign({}, k, degisen(k)) : null; }) : ref.update(stokGuncel) ];
     var lot = null;
     if (!o.lotAtla){
       lot = o.lotId ? state.lotlar.find(function(l){ return l.id === o.lotId; }) : (o.lotNo ? state.lotlar.find(function(l){ return l.lotNo === o.lotNo && l.stokId === s.id; }) : null);
       if (lot){
-        lot.kalan = (Number(lot.kalan)||0) + miktar;
-        islemler.push(db.collection('lotlar').doc(lot.id).update({ kalan: Math.round(lot.kalan*10000)/10000 }));
+        lot.kalan = r4((Number(lot.kalan)||0) + miktar);
+        var lref = db.collection('lotlar').doc(lot.id);
+        islemler.push(lref.degistir ? lref.degistir(function(k){ return k ? Object.assign({}, k, { kalan: r4((Number(k.kalan)||0) + miktar) }) : null; }) : lref.update({ kalan: lot.kalan }));
       }
     }
-    islemler.push(kovaEkle('stokHareketleri', {
+    var satir = kovaEkle('stokHareketleri', Object.assign({
       tarih: o.tarih || todayISO(), tur: o.tur || 'Düzeltme', stokId: s.id, stokAd: s.ad, miktar: miktar, birim: s.birim || 'adet', depo: depo,
       lotId: (lot && lot.id) || o.lotId || '', lotNo: (lot && lot.lotNo) || o.lotNo || '', kaynakTur: o.kaynakTur || '', kaynakId: o.kaynakId || '', kaynakNo: o.kaynakNo || '',
-      aciklama: o.aciklama || '', bakiyeSonrasi: Math.round(yeniMiktar*10000)/10000, kullanici: aktifKullaniciAdi() || '',
-      birimMaliyet: bm || '', maliyetOnce: stokGuncel.maliyet != null ? eskiMaliyet : '', maliyetSonra: stokGuncel.maliyet != null ? stokGuncel.maliyet : ''
-    }, o.tarih));
-    return Promise.all(islemler).catch(function(e){ toast('Stok hareketi yazılamadı: '+dbErrMsg(e), true); });
+      aciklama: o.aciklama || '', kullanici: aktifKullaniciAdi() || '', birimMaliyet: bm || ''
+    }, tahmin), o.tarih);
+    islemler.push(satir);
+    return Promise.all(islemler).then(function(r){
+      // Kart sunucuda ekrandakinden farklıymış: hareket satırındaki bakiye ve maliyet gerçek değere çekilir
+      if (!ref.degistir || !r[0].once) return r;
+      var gercek = satirAlan(r[0].once, degisen(r[0].once));
+      if (JSON.stringify(gercek) === JSON.stringify(tahmin)) return r;
+      return satir.then(function(x){ return kovaGuncelle('stokHareketleri', x.id, gercek); }).then(function(){ return r; });
+    }).catch(function(e){
+      if (ref.degistir) islemler[0].catch(function(){ satir.then(function(x){ return kovaSil('stokHareketleri', x.id); }).catch(function(){}); }); // karta işlenemeyen hareketin satırı da kalmasın
+      toast('Stok hareketi yazılamadı: '+dbErrMsg(e), true);
+    });
   }
   function stokTransfer(o){ // {stokId, miktar, kaynakDepo, hedefDepo, lotNo, aciklama}
     var ortak = { stokId: o.stokId, lotNo: o.lotNo, lotId: o.lotId, kaynakTur: o.kaynakTur || 'transfer', kaynakId: o.kaynakId || '', aciklama: o.aciklama || '', lotAtla: true };
@@ -17358,10 +17550,10 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
 
   // ---------- Satış iadeleri ----------
   // İade fiyatı: siparişteki birim fiyat; KDV: siparişe kesilmiş son faturanın oranı (yoksa %20)
-  function iadeBirimFiyat(irs, k){
+  function iadeBirimFiyat(irs, k, tarih){ // €
     var sip = state.siparisler.find(function(x){ return x.id === irs.siparisId; });
     var sk = sip && (sip.kalemler||[]).find(function(x){ return x.stokId === k.stokId || (typeof urunEsit === 'function' && urunEsit(x.stokId, k.stokId)); });
-    return sk ? Number(sk.birimFiyat)||0 : 0;
+    return sk ? pbDonustur(sk.birimFiyat, belgePB(sip), 'EUR', tarih || todayISO()) : 0;
   }
   function iadeKdvOrani(irs){
     var f = state.faturalar.filter(function(x){ return x.siparisId === irs.siparisId && x.durum === 'Kesildi'; }).sort(function(a,b){ return (b.tarih||'').localeCompare(a.tarih||''); })[0];
@@ -17395,7 +17587,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var fk = f && k.stokId && (f.kalemler || []).find(function(x){ return x.stokId && urunEsit(x.stokId, k.stokId); });
     if (fk){ var m = Number(fk.miktar) || 0, bf = m > 0 && Number(fk.tutar) > 0 ? Number(fk.tutar) / m : Number(fk.birimFiyat) || 0, e = muhKur(tarih || todayISO());
       return belgePB(f) === 'EUR' ? Math.round(bf * 10000) / 10000 : (e ? Math.round(bf * belgeKur(f) / e * 10000) / 10000 : 0); }
-    if (a.kaynak === 'sevkiyatlar') return iadeBirimFiyat(a, k);
+    if (a.kaynak === 'sevkiyatlar') return iadeBirimFiyat(a, k, tarih);
     var s = stokKart(k.stokId) || {};
     return Number(k.birimFiyat) || Number(s.birimFiyat) || 0;
   }
@@ -17507,6 +17699,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     cariden: function(c){ var y = cariVarsayilan(cariYetkililer(c)); return y ? y.ad : ''; }};
   var EK_TEMSILCI = {key:'temsilci', label:'Satış temsilcisi', type:'select', options: kullaniciAdlari, cariden: function(c){ return c.temsilci || null; }};
   var EK_TESLIM_SEKLI = {key:'teslimSekli', label:'Teslim şekli', type:'select', options: TESLIM_SEKILLERI, cariden: function(c){ return c.teslimSekli || null; }};
+  var EK_PARA_BIRIMI = {key:'paraBirimi', label:'Para birimi', type:'select', options:['EUR','TRY','USD'], def:'EUR', cariden: function(c){ return c.paraBirimi || null; }};
   var TEKLIF_EK_ALANLAR = [
     {key:'talepNo', label:'Müşteri talep / RFQ no', type:'text'},
     EK_ILGILI_KISI, EK_TEMSILCI,
@@ -17514,7 +17707,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     EK_TESLIM_SEKLI,
     {key:'nakliye', label:'Nakliye kime ait', type:'select', options:['', 'Bize ait', 'Müşteriye ait']},
     {key:'odemeKosulu', label:'Ödeme koşulu', type:'text', def: '30 gün vadeli'},
-    {key:'paraBirimi', label:'Para birimi', type:'select', options:['EUR','TRY','USD'], def:'EUR', cariden: function(c){ return c.paraBirimi || null; }}
+    EK_PARA_BIRIMI
   ];
   var SIPARIS_EK_ALANLAR = [
     {key:'musteriSiparisNo', label:'Müşteri sipariş no', type:'text'},
@@ -17528,7 +17721,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       cariden: function(c){ var a = cariVarsayilan(cariSevkAdresleri(c)); return a ? (a.ad ? a.ad + ' — ' : '') + (a.adres || '') : ''; }},
     {key:'resimRev', label:'Teknik resim revizyonu', type:'text'},
     {key:'musteriMalzemesi', label:'Malzeme müşteriden mi?', type:'select', options:['Hayır','Evet'], def:'Hayır'},
-    {key:'odemeKosulu', label:'Ödeme koşulu', type:'text'}
+    {key:'odemeKosulu', label:'Ödeme koşulu', type:'text'},
+    EK_PARA_BIRIMI
   ];
   function musteriMi(m){ return !m.cariTipi || m.cariTipi === 'Müşteri' || m.cariTipi === 'Her ikisi'; }
   function tedarikciMi(m){ return m.cariTipi === 'Tedarikçi' || m.cariTipi === 'Fasoncu' || m.cariTipi === 'Her ikisi'; }
@@ -17643,12 +17837,12 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function siparisKopyala(id){
     var s = state.siparisler.find(function(x){ return x.id === id; }); if (!s) return;
     if (!izinVar('ekle')){ toast(izinYokMesaji('ekle'), true); return; }
-    var pb = s.paraBirimi ? { paraBirimi: s.paraBirimi } : {}; // sipariş formunda para birimi alanı yok; varsa olduğu gibi taşınır
+    var pb = { paraBirimi: belgePB(s) }; // form carininkini önermesin, kopyalanan siparişinki gelsin
     openKalemForm({
       title: 'Yeni sipariş — kopya: '+(s.siparisNo || ''), showGecerlilik: false, extraFields: SIPARIS_EK_ALANLAR,
       initial: Object.assign({ musteriId: s.musteriId, tarih: todayISO(), not_: s.not_ || '', kalemler: belgeKopyaKalemleri(s),
         resimRev: s.resimRev || '', musteriMalzemesi: s.musteriMalzemesi || 'Hayır', odemeKosulu: s.odemeKosulu || '', ilgiliKisi: s.ilgiliKisi || '', temsilci: s.temsilci || '', teslimSekli: s.teslimSekli || '', sevkAdresi: s.sevkAdresi || '' }, pb),
-      onSave: function(vals){ delete vals.gecerlilik; yeniSiparisKaydet(Object.assign(vals, pb)); }
+      onSave: function(vals){ delete vals.gecerlilik; yeniSiparisKaydet(vals); }
     });
   }
   // Satınalma siparişi kopyası yeni sipariş gibi kaydedilir: onay kuralı yeniden işler (limit üstüyse onay bekler)
@@ -17660,8 +17854,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   function cariRiskDurumu(m){
     var limit = Number(m.riskLimiti)||0; if (!limit) return '';
-    var acik = cariAcikBakiye(m.id, 'Satış') + toplamla(state.siparisler.filter(function(s){ return s.musteriId === m.id && siparisAcikMi(s); }), function(s){
-      return toplamla(s.kalemler||[], function(k){ return siparisKalanMiktar(k) * (Number(k.birimFiyat)||0); }); });
+    var acik = cariAcikBakiye(m.id, 'Satış') + toplamla(state.siparisler.filter(function(s){ return s.musteriId === m.id && siparisAcikMi(s); }), siparisKalanEuro);
     return acik > limit ? badgeHtml('risk limiti aşıldı ('+euro(acik)+')', 'reddedildi') : '';
   }
 
@@ -17724,12 +17917,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         sub: esc(t.tarih||'')+' · '+esc(t.neden)+' · ihtiyaç '+terminHtml(t.ihtiyacTarihi, t.durum==='Bekliyor'||t.durum==='Onaylandı')+' · '+esc(t.talepEden||'')+' · '+(t.teklifler||[]).length+' teklif' }; },
     detay: function(t){
       var tek = t.teklifler || [];
-      var enUcuz = tek.length ? Math.min.apply(null, tek.map(function(x){ return Number(x.birimFiyat)||Infinity; })) : null;
+      var teEuro = function(x){ return pbDonustur(x.birimFiyat, x.paraBirimi, 'EUR', todayISO()) || Infinity; }; // farklı para birimindeki teklifler € karşılığıyla karşılaştırılır
+      var enUcuz = tek.length ? Math.min.apply(null, tek.map(teEuro)) : null;
       return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn secondary small" data-tlpteklif="'+t.id+'">+ Tedarikçi teklifi</button>'+
         (t.durum==='Bekliyor'?'<button class="btn secondary small" data-tlponay="'+t.id+'">Onayla</button>':'')+
         (tek.some(function(x){ return x.secildi; }) && t.durum !== 'Siparişe döndü' ? '<button class="btn secondary small" data-tlpsas="'+t.id+'">Satınalma siparişi oluştur</button>' : '')+'</div>'+
         (tek.length ? '<div class="tablewrap"><table><thead><tr><th>Tedarikçi</th><th class="num">Birim fiyat</th><th>Para birimi</th><th class="num">Teslim (gün)</th><th>Not</th><th></th></tr></thead><tbody>'+
-          tek.map(function(x, i){ return '<tr><td>'+esc(cariAdi(x.tedarikciId))+(x.secildi?' '+badgeHtml('seçildi','tamamlandi'):'')+'</td><td class="num'+(Number(x.birimFiyat)===enUcuz?' pos':'')+'">'+fmtP(x.birimFiyat)+'</td><td>'+esc(x.paraBirimi||'EUR')+'</td><td class="num">'+fmt(x.teslimGun)+'</td><td>'+esc(x.not_||'')+'</td>'+
+          tek.map(function(x, i){ return '<tr><td>'+esc(cariAdi(x.tedarikciId))+(x.secildi?' '+badgeHtml('seçildi','tamamlandi'):'')+'</td><td class="num'+(enUcuz < Infinity && teEuro(x)===enUcuz?' pos':'')+'">'+fmtP(x.birimFiyat)+'</td><td>'+esc(x.paraBirimi||'EUR')+'</td><td class="num">'+fmt(x.teslimGun)+'</td><td>'+esc(x.not_||'')+'</td>'+
             '<td><button class="btn secondary small" data-tlpsec="'+t.id+'|'+i+'">Seç</button></td></tr>'; }).join('')+'</tbody></table></div>' : '<div class="muted">Henüz tedarikçi teklifi girilmedi.</div>');
     },
     sonra: function(host){
@@ -17749,7 +17943,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       host.querySelectorAll('[data-tlponay]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){ kayitGuncelle('satinalmaTalepleri', b.dataset.tlponay, { durum:'Onaylandı' }); }); });
       host.querySelectorAll('[data-tlpsas]').forEach(function(b){ if (b.dataset.bagli) return; b.dataset.bagli = 1; b.addEventListener('click', function(){
         var t = talep(b.dataset.tlpsas); var sec = (t.teklifler||[]).find(function(x){ return x.secildi; });
-        satinalmaSiparisFormu({ musteriId: sec.tedarikciId, kalemler: [{ stokId: t.stokId, miktar: t.miktar, birimFiyat: Number(sec.birimFiyat)||0 }], termin: tarihEkle(todayISO(), Number(sec.teslimGun)||7), talepId: t.id });
+        var sasFiyat = pbDonustur(sec.birimFiyat, sec.paraBirimi, 'EUR', todayISO()); // satınalma siparişi €
+        if (Number(sec.birimFiyat) > 0 && !sasFiyat) toast(sec.paraBirimi+' kuru girilmemiş; birim fiyatı elle girin (€).', true);
+        satinalmaSiparisFormu({ musteriId: sec.tedarikciId, kalemler: [{ stokId: t.stokId, miktar: t.miktar, birimFiyat: sasFiyat }], termin: tarihEkle(todayISO(), Number(sec.teslimGun)||7), talepId: t.id });
       }); });
     }
   };
@@ -24935,7 +25131,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var toplam = makineTutar + hammadde + fason;
     var sip = state.siparisler.find(function(s){ return s.id === ie.siparisId; });
     var kalem = sip && (sip.kalemler||[]).find(function(k){ return urunEsit(k.stokId, ie.stokId); });
-    var satis = kalem ? Number(kalem.birimFiyat)||0 : 0;
+    var satis = kalem ? pbDonustur(kalem.birimFiyat, belgePB(sip), 'EUR', todayISO()) : 0; // maliyet € olduğundan satış da €
     var birim = iyi ? toplam / iyi : 0;
     return { makineDk: makineDk, makineTutar: makineTutar, hammadde: hammadde, fason: fason, toplam: toplam, iyi: iyi, fire: isEmriFire(ie.id), birim: birim, satis: satis, birimKar: satis && iyi ? satis - birim : null };
   }
@@ -27205,11 +27401,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var ids = Object.keys(yilCiro).sort(function(a,b){ return yilCiro[b]-yilCiro[a]; });
       return '<div class="cards"><div class="card good"><div class="label">'+panoAyUzun(ay)+' ciro</div><div class="value">'+euro(toplamla(Object.keys(ciro), function(k){ return ciro[k]; }))+'</div></div>'+
         '<div class="card"><div class="label">'+yil+' ciro</div><div class="value">'+euro(toplamla(ids, function(k){ return yilCiro[k]; }))+'</div></div>'+
-        '<div class="card accent"><div class="label">Açık sipariş bakiyesi</div><div class="value">'+euro(toplamla(acik, function(s){ return toplamla(s.kalemler||[], function(k){ return siparisKalanMiktar(k)*(Number(k.birimFiyat)||0); }); }))+'</div><div class="sub">'+acik.length+' açık sipariş</div></div>'+
+        '<div class="card accent"><div class="label">Açık sipariş bakiyesi</div><div class="value">'+euro(toplamla(acik, siparisKalanEuro))+'</div><div class="sub">'+acik.length+' açık sipariş</div></div>'+
         '<div class="card"><div class="label">Termin uyumu</div><div class="value">'+(tamam.length?'%'+fmt(zamaninda/tamam.length*100):'-')+'</div><div class="sub">'+zamaninda+' / '+tamam.length+' siparişte son sevk termin içinde</div>'+raporGuvenli(function(){ return teslimatMini(teslimatPerformansi()); })+'</div></div>'+
         '<h3 style="font-size:var(--y4);margin:6px 0 8px">Müşteri bazında ciro ('+yil+')</h3>'+(ids.length ? '<table id="rpMusteriCiro"><thead><tr><th>Müşteri</th><th class="num">'+panoAyUzun(ay)+'</th><th class="num">'+yil+' toplam</th></tr></thead><tbody>'+ids.map(function(id){ return '<tr><td>'+esc(musteriAdiById(id))+'</td><td class="num">'+euro(ciro[id]||0)+'</td><td class="num">'+euro(yilCiro[id])+'</td></tr>'; }).join('')+'</tbody></table>' : '<div class="empty">Kesilmiş fatura yok.</div>')+
         raporGuvenli(function(){ return raporYogunlasmaHtml(ay); })+ // r438 (C4)
-        '<h3 style="font-size:var(--y4);margin:14px 0 8px">Açık siparişler</h3>'+(acik.length ? '<table id="rpAcikSip"><thead><tr><th>Sipariş</th><th>Müşteri</th><th>Termin</th><th class="num">Kalan tutar</th><th>Durum</th></tr></thead><tbody>'+acik.map(function(s){ return '<tr><td>'+esc(s.siparisNo)+'</td><td>'+esc(musteriAdiById(s.musteriId))+'</td><td>'+terminHtml(s.termin, true)+'</td><td class="num">'+euro(toplamla(s.kalemler||[], function(k){ return siparisKalanMiktar(k)*(Number(k.birimFiyat)||0); }))+'</td><td>'+esc(s.durum)+'</td></tr>'; }).join('')+'</tbody></table>' : '<div class="empty">Açık sipariş yok.</div>');
+        '<h3 style="font-size:var(--y4);margin:14px 0 8px">Açık siparişler</h3>'+(acik.length ? '<table id="rpAcikSip"><thead><tr><th>Sipariş</th><th>Müşteri</th><th>Termin</th><th class="num">Kalan tutar</th><th>Durum</th></tr></thead><tbody>'+acik.map(function(s){ return '<tr><td>'+esc(s.siparisNo)+'</td><td>'+esc(musteriAdiById(s.musteriId))+'</td><td>'+terminHtml(s.termin, true)+'</td><td class="num">'+pbFmt(siparisKalanTutar(s), belgePB(s))+'</td><td>'+esc(s.durum)+'</td></tr>'; }).join('')+'</tbody></table>' : '<div class="empty">Açık sipariş yok.</div>');
     }
     if (tur === 'stok'){
       var kritik = state.stok.filter(function(s){ return Number(s.kritikSeviye) > 0 && Number(s.miktar) <= Number(s.kritikSeviye); });
@@ -27276,8 +27472,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var t = state.teklifler.filter(function(x){ return (x.tarih||'').slice(0,4) === ay.slice(0,4); });
       var onay = t.filter(function(x){ return x.durum === 'Onaylandı'; }), red = t.filter(function(x){ return x.durum === 'Reddedildi'; });
       var neden = {}; red.forEach(function(x){ var n = x.kayipNedeni || 'Belirtilmemiş'; neden[n] = (neden[n]||0) + 1; });
-      return '<div class="cards"><div class="card"><div class="label">'+ay.slice(0,4)+' teklif</div><div class="value">'+t.length+'</div><div class="sub">'+euro(toplamla(t, function(x){ return x.toplam; }))+'</div></div>'+
-        '<div class="card good"><div class="label">Kazanılan</div><div class="value">'+onay.length+'</div><div class="sub">'+euro(toplamla(onay, function(x){ return x.toplam; }))+'</div></div>'+
+      return '<div class="cards"><div class="card"><div class="label">'+ay.slice(0,4)+' teklif</div><div class="value">'+t.length+'</div><div class="sub">'+euro(toplamla(t, function(x){ return belgeEuro(x.toplam, x, x.tarih); }))+'</div></div>'+
+        '<div class="card good"><div class="label">Kazanılan</div><div class="value">'+onay.length+'</div><div class="sub">'+euro(toplamla(onay, function(x){ return belgeEuro(x.toplam, x, x.tarih); }))+'</div></div>'+
         '<div class="card accent"><div class="label">Kaybedilen</div><div class="value">'+red.length+'</div></div>'+
         '<div class="card"><div class="label">Başarı oranı</div><div class="value">'+((onay.length+red.length)?'%'+fmt(onay.length/(onay.length+red.length)*100):'-')+'</div></div></div>'+
         '<h3 style="font-size:var(--y4);margin:0 0 8px">Kayıp nedenleri</h3>'+(red.length ? Object.keys(neden).map(function(n){ return '<div class="makine-bar-row"><div class="makine-bar-label">'+esc(n)+'</div><div class="makine-bar-track"><div class="makine-bar-fill" style="width:'+(neden[n]/red.length*100)+'%;background:var(--accent)"></div></div><div class="makine-bar-etiket">'+neden[n]+'</div></div>'; }).join('') : '<div class="empty">Kaybedilen teklif yok.</div>');
@@ -32711,7 +32907,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var tr = s.closest('[data-ke]'), kart = stokKart(s.value); if (!kart) return;
       tr.querySelector('[data-kf="ad"]').value = kart.ad || '';
       tr.querySelector('[data-kf="birim"]').value = kart.birim || 'adet';
-      var bf = o.satis ? Number(kart.birimFiyat) || 0 : Number(kart.maliyet) || 0; if (bf) tr.querySelector('[data-kf="birimFiyat"]').value = bf;
+      var bf = pbDonustur(o.satis ? kart.birimFiyat : kart.maliyet, 'EUR', o.pb, o.tarih || todayISO()); if (bf) tr.querySelector('[data-kf="birimFiyat"]').value = bf;
       yenile();
     };
     el.onclick = function(e){
@@ -32760,11 +32956,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // Bir carinin faturalanmamış irsaliyeleri: Sevkiyat (sipariş) irsaliyeleri + İrsaliyeler sayfasındaki ilgili çeşitler
   // iptal edilen faturanın irsaliyeleri yeniden faturalanabilir
   function faturaliIrsaliyeIdleri(){ var m = {}; state.faturalar.concat(state.alisFaturalari || []).forEach(function(f){ if (f.durum === 'İptal') return; (f.irsaliyeIdleri || []).forEach(function(id){ m[id] = f; }); }); return m; }
+  // Kalemin fiyatPb'si fiyatın para birimidir (sevkiyatta siparişinki, gerisi €); faturaya irsaliyeKalemi() ile faturanın para biriminde gelir
+  function irsaliyeKalemi(k, pb, tarih, ek){ var x = Object.assign({}, ek, k, { birimFiyat: pbDonustur(k.birimFiyat, k.fiyatPb, pb, tarih) }); delete x.fiyatPb; return x; }
   function faturalanacakIrsaliyeler(cariId, satis){
     var fat = faturaliIrsaliyeIdleri(), out = [];
     if (satis) state.sevkiyatlar.filter(function(i){ return i.musteriId === cariId && i.durum !== 'İptal' && !fat[i.id]; }).forEach(function(i){
       var sip = state.siparisler.find(function(s){ return s.id === i.siparisId; });
-      out.push({ id: i.id, no: i.irsaliyeNo, tarih: i.tarih, kaynak: 'sevkiyat', kalemler: (i.kalemler || []).map(function(k){ var sk = sip && (sip.kalemler || []).find(function(x){ return x.stokId === k.stokId; }); return { stokId: k.stokId, ad: k.ad, miktar: Number(k.miktar) || 0, birim: (stokKart(k.stokId) || {}).birim || 'adet', birimFiyat: sk ? Number(sk.birimFiyat) || 0 : Number((stokKart(k.stokId) || {}).birimFiyat) || 0 }; }) });
+      out.push({ id: i.id, no: i.irsaliyeNo, tarih: i.tarih, kaynak: 'sevkiyat', kalemler: (i.kalemler || []).map(function(k){ var sk = sip && (sip.kalemler || []).find(function(x){ return x.stokId === k.stokId; }); return { stokId: k.stokId, ad: k.ad, miktar: Number(k.miktar) || 0, birim: (stokKart(k.stokId) || {}).birim || 'adet', birimFiyat: sk ? Number(sk.birimFiyat) || 0 : Number((stokKart(k.stokId) || {}).birimFiyat) || 0, fiyatPb: sk ? belgePB(sip) : 'EUR' }; }) });
     });
     (state.irsaliyeler || []).filter(function(i){ var t = irsaliyeTipi(i.tip); return i.cariId === cariId && i.durum !== 'İptal' && !i.faturaId && !fat[i.id] && (satis ? t.faturaSatis : t.faturaAlis); }).forEach(function(i){
       out.push({ id: i.id, no: i.no, tarih: i.tarih, kaynak: 'irsaliye', kalemler: (i.kalemler || []).map(function(k){ return { stokId: k.stokId, ad: k.ad, miktar: Number(k.miktar) || 0, birim: k.birim || 'adet', birimFiyat: Number(k.birimFiyat) || Number((stokKart(k.stokId) || {})[satis ? 'birimFiyat' : 'maliyet']) || 0 }; }) });
@@ -32782,7 +32980,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       teslimSarti: '', tasimaSekli: '', gumrukBeyanNo: '', gumrukTarih: '', refFaturaNo: '', refFaturaTarih: '', musteriSiparisNo: '', irsaliyeYerine: false, irsaliyeIdleri: [], irsaliyeNolari: '', not_: '',
       kalemler: [{ miktar: 0, birim: 'adet', kdvOrani: 20 }] }, on || {});
     var o = { kalemler: d.kalemler, satis: true }, soruOnay = false;
-    function tipAyar(){ var t = satisTipi(d.faturaTipi); o.kdvKilit = !!t.kdvSifir || !!t.ozelMatrah; o.gtip = d.faturaTipi === 'İhracat'; o.kdvVarsayilan = t.kdvSifir || t.ozelMatrah ? 0 : (t.kdv != null ? t.kdv : 20); o.pb = d.paraBirimi || 'EUR'; return t; }
+    function tipAyar(){ var t = satisTipi(d.faturaTipi); o.kdvKilit = !!t.kdvSifir || !!t.ozelMatrah; o.gtip = d.faturaTipi === 'İhracat'; o.kdvVarsayilan = t.kdvSifir || t.ozelMatrah ? 0 : (t.kdv != null ? t.kdv : 20); o.pb = d.paraBirimi || 'EUR'; o.tarih = d.tarih; return t; }
     function ciz(el){
       o.kalemler = d.kalemler;
       var t = tipAyar(), c = state.musteriler.find(function(m){ return m.id === d.musteriId; });
@@ -32827,7 +33025,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var tv = byId('sfTevk'); if (tv) tv.onchange = function(){ el.dispatchEvent(new Event('input')); };
       el.querySelectorAll('[data-sfirs]').forEach(function(cb){ cb.onchange = function(){
         yakala(el); var i = irsListe.find(function(x){ return x.id === cb.dataset.sfirs; });
-        if (cb.checked){ d.irsaliyeIdleri.push(i.id); d.kalemler = d.kalemler.filter(function(k){ return k.ad || k.stokId; }).concat(i.kalemler.map(function(k){ return Object.assign({ kdvOrani: o.kdvKilit ? 0 : 20, kaynakIrsaliyeId: i.id }, k); })); }
+        if (cb.checked){ d.irsaliyeIdleri.push(i.id); d.kalemler = d.kalemler.filter(function(k){ return k.ad || k.stokId; }).concat(i.kalemler.map(function(k){ return irsaliyeKalemi(k, d.paraBirimi, d.tarih, { kdvOrani: o.kdvKilit ? 0 : 20, kaynakIrsaliyeId: i.id }); })); }
         else { d.irsaliyeIdleri = d.irsaliyeIdleri.filter(function(x){ return x !== i.id; }); d.kalemler = d.kalemler.filter(function(k){ return k.kaynakIrsaliyeId !== i.id; }); }
         if (!d.kalemler.length) d.kalemler.push({ miktar: 0, birim: 'adet', kdvOrani: o.kdvVarsayilan });
         d.irsaliyeNolari = d.irsaliyeIdleri.map(function(id){ var x = irsListe.find(function(y){ return y.id === id; }); return x ? x.no + ' (' + kvTarihTR(x.tarih) + ')' : ''; }).filter(Boolean).join(', ');
@@ -33037,7 +33235,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     function varsayilanGider(tt){ return (tt.gider === GIDER_DIGER && cariSikGider(d.tedarikciId)) || tt.gider; }
     function ciz(el){
       o.kalemler = d.kalemler; o.cariId = d.tedarikciId;
-      var t = alisTipi(d.faturaTipi); o.gider = varsayilanGider(t); o.kdvKilit = !!t.ithalat; o.kdvVarsayilan = t.ithalat ? 0 : (t.kdv != null ? t.kdv : 20); o.pb = d.paraBirimi || 'EUR';
+      var t = alisTipi(d.faturaTipi); o.gider = varsayilanGider(t); o.kdvKilit = !!t.ithalat; o.kdvVarsayilan = t.ithalat ? 0 : (t.kdv != null ? t.kdv : 20); o.pb = d.paraBirimi || 'EUR'; o.tarih = d.tarih;
       if (t.stopaj != null && d.stopajOrani == null) d.stopajOrani = t.stopaj;
       if (t.biz && !d.faturaNo) d.faturaNo = 'GP-' + kodYilStr() + '-' + String(((state.alisFaturalari || []).filter(function(x){ return x.faturaTipi === 'Gider pusulası'; }).length + 1)).padStart(4, '0');
       var irsListe = d.tedarikciId ? faturalanacakIrsaliyeler(d.tedarikciId, false) : [];
@@ -33081,7 +33279,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var tv = byId('afTevk'); if (tv) tv.onchange = function(){ el.dispatchEvent(new Event('input')); };
       el.querySelectorAll('[data-afirs]').forEach(function(cb){ cb.onchange = function(){
         yakala(el); var i = irsListe.find(function(x){ return x.id === cb.dataset.afirs; }), tt = alisTipi(d.faturaTipi);
-        if (cb.checked){ d.irsaliyeIdleri.push(i.id); d.kalemler = d.kalemler.filter(function(k){ return k.ad || k.stokId; }).concat(i.kalemler.map(function(k){ return Object.assign({ kdvOrani: tt.ithalat ? 0 : 20, giderTuru: tt.gider, kaynakIrsaliyeId: i.id }, k); })); }
+        if (cb.checked){ d.irsaliyeIdleri.push(i.id); d.kalemler = d.kalemler.filter(function(k){ return k.ad || k.stokId; }).concat(i.kalemler.map(function(k){ return irsaliyeKalemi(k, d.paraBirimi, d.tarih, { kdvOrani: tt.ithalat ? 0 : 20, giderTuru: tt.gider, kaynakIrsaliyeId: i.id }); })); }
         else { d.irsaliyeIdleri = d.irsaliyeIdleri.filter(function(x){ return x !== i.id; }); d.kalemler = d.kalemler.filter(function(k){ return k.kaynakIrsaliyeId !== i.id; }); }
         if (!d.kalemler.length) d.kalemler.push({ miktar: 0, birim: 'adet', kdvOrani: 20, giderTuru: tt.gider });
         d.irsaliyeNolari = d.irsaliyeIdleri.map(function(id){ var x = irsListe.find(function(y){ return y.id === id; }); return x ? x.no + ' (' + kvTarihTR(x.tarih) + ')' : ''; }).filter(Boolean).join(', ');
@@ -33731,6 +33929,15 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function belgeKur(d){ var pb = belgePB(d); if (pb === 'TRY') return 1; if (pb === 'EUR') return muhKur(d.tarih, d.kur); return Number(d.dovizKuru) || pbKur(pb, d.tarih); }
   // Belge tutarını € karşılığına çevirme oranı (belge × q = €)
   function belgeEurOrani(pb, dkur, tarih){ if ((pb || 'EUR') === 'EUR') return 1; var e = muhKur(tarih); return e ? (pb === 'TRY' ? 1 : Number(dkur) || 0) / e : 0; }
+  // Fiyatı bir para biriminden ötekine çevirir (o tarihteki kurla, 4 hane). Kur girilmemişse 0 döner: yanlış tutar yazmaktansa boş kalır
+  function pbDonustur(x, kaynak, hedef, tarih){
+    x = Number(x) || 0; if ((kaynak || 'EUR') === (hedef || 'EUR')) return x;
+    var a = pbKur(kaynak || 'EUR', tarih), b = pbKur(hedef || 'EUR', tarih); return a > 0 && b > 0 ? Math.round(x * a / b * 10000) / 10000 : 0;
+  }
+  // Teklif / sipariş tutarı kendi para birimindedir; € toplamlarda (rapor, risk limiti) bu çevirmeyle kullanılır
+  function belgeEuro(x, d, tarih){ return (Number(x) || 0) * belgeEurOrani(belgePB(d), pbKur(belgePB(d), tarih), tarih); }
+  function siparisKalanTutar(s){ return toplamla(s.kalemler || [], function(k){ return siparisKalanMiktar(k) * (Number(k.birimFiyat) || 0); }); } // siparişin para biriminde
+  function siparisKalanEuro(s){ return belgeEuro(siparisKalanTutar(s), s, todayISO()); }
   // Muhasebe satırı tutarı: x belge para biriminde → { eur, tl }
   function muhCv(d){
     if (belgePB(d) === 'EUR') return function(x){ return { eur: Number(x) || 0 }; };
@@ -36647,7 +36854,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var sonT = state.tahsilatlar.filter(function(t){ return t.musteriId === c.id; }).sort(function(a, b){ return String(b.tarih).localeCompare(String(a.tarih)); })[0];
     var sonO = (state.odemeler || []).filter(function(o){ return o.cariId === c.id; }).sort(function(a, b){ return String(b.tarih).localeCompare(String(a.tarih)); })[0];
     var acikSip = state.siparisler.filter(function(s){ return s.musteriId === c.id && siparisAcikMi(s); });
-    var sipKalan = toplamla(acikSip, function(s){ return toplamla(s.kalemler || [], function(k){ return siparisKalanMiktar(k) * (Number(k.birimFiyat) || 0); }); });
+    var sipKalan = toplamla(acikSip, siparisKalanEuro);
     var limit = Number(c.riskLimiti) || 0, kart = function(l, v, sub, cls){ return '<div class="card ' + (cls || '') + '"><div class="label">' + l + '</div><div class="value">' + v + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>'; };
     var musteri = musteriMi(c) || satis.length || Math.abs(alacak) >= 0.01, tedarikci = tedarikciMi(c) || alis.length || Math.abs(borc) >= 0.01;
     return '<div class="cards">' +
@@ -36684,9 +36891,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       irs.slice(0, 10).map(function(x){ return '<tr class="ck-satir" data-git="' + x.tab + '|' + x.id + '"><td>' + esc(x.no || '') + '</td><td>' + kvTarihTR(x.tarih) + '</td><td>' + esc(x.tur) + '</td><td>' + esc(x.durum) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' : '';
     return '<div class="muh-iki">' +
       ckMiniTablo('Teklifler', 'teklifler', [{ b: 'No' }, { b: 'Tarih' }, { b: 'Durum' }, { b: 'Tutar', num: 1 }], state.teklifler.filter(function(t){ return t.musteriId === c.id; }).sort(yeni)
-        .map(function(t){ return { id: t.id, h: [esc(t.teklifNo || '') + (t.revizyon ? '/R' + t.revizyon : ''), kvTarihTR(t.tarih), esc(t.durum || ''), euro(t.toplam)] }; })) +
+        .map(function(t){ return { id: t.id, h: [esc(t.teklifNo || '') + (t.revizyon ? '/R' + t.revizyon : ''), kvTarihTR(t.tarih), esc(t.durum || ''), pbFmt(t.toplam, belgePB(t))] }; })) +
       ckMiniTablo('Satış siparişleri', 'siparisler', [{ b: 'No' }, { b: 'Tarih' }, { b: 'Termin' }, { b: 'Durum' }, { b: 'Tutar', num: 1 }], state.siparisler.filter(function(s){ return s.musteriId === c.id; }).sort(yeni)
-        .map(function(s){ return { id: s.id, h: [esc(s.siparisNo || ''), kvTarihTR(s.tarih), kvTarihTR(s.termin || ''), esc(s.durum || ''), euro(s.toplam)] }; })) +
+        .map(function(s){ return { id: s.id, h: [esc(s.siparisNo || ''), kvTarihTR(s.tarih), kvTarihTR(s.termin || ''), esc(s.durum || ''), pbFmt(s.toplam, belgePB(s))] }; })) +
       irsHtml +
       ckMiniTablo('Satınalma siparişleri', 'satinalmasiparis', [{ b: 'No' }, { b: 'Tarih' }, { b: 'Durum' }, { b: 'Tutar', num: 1 }], (state.satinalmaSiparisleri || []).filter(function(s){ return s.tedarikciId === c.id; }).sort(yeni)
         .map(function(s){ return { id: s.id, h: [esc(s.no || ''), kvTarihTR(s.tarih), esc(s.durum || ''), euro(s.toplam)] }; })) +

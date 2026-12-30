@@ -156,7 +156,7 @@ function ornekVeri(){
     }
     kl.tutar = r2(kl.miktar * kl.birimFiyat);
     const { sevkler, ...kayit } = sp;
-    koy('siparisler', sp.id, Object.assign(kayit, { toplam: r2(kl.tutar / kur(sp.tarih)), teklifId: null, not_: '' }));
+    koy('siparisler', sp.id, Object.assign(kayit, { toplam: r2(kl.tutar), teklifId: null, not_: '' }));
   });
 
   // ---------- alış faturaları, ödemeler, giderler ----------
