@@ -399,8 +399,8 @@ async function sagTikTara(p, sekmeler){
     if (kayit20.length) l20.push('ekrandaki hata kaydı: ' + kayit20.join(' | '));
     console.log((l20.length ? '✗' : '✓') + ' aylık kapasite: ' + ak.n + ' denetim' + (l20.length ? ', ' + l20.length + ' hata:\n  ' + l20.join('\n  ') : '; elle hesapla aynı, tablonun sonu toplanınca elde kalan'));
     if (l20.length) sonuc = 1;
-    // 21-24) r498: iki cihazda aynı anda kayıt, ₺ / $ sipariş faturası, yıl yıl maaş hesabı; r499: belge numarası (kendi pencerelerinde, birlikte)
-    const r498 = await Promise.all([ikiCihazDene(tarayici, SAAT), dovizDene(tarayici, SAAT), maasDene(tarayici), numaraDene(tarayici, SAAT)]);
+    // 21-24) r498: iki cihazda aynı anda kayıt, ₺ / $ sipariş faturası, yıl yıl maaş hesabı; r499: belge numarası (kendi pencerelerinde; numara sonra: makine yavaşlamasın)
+    const r498 = await Promise.all([ikiCihazDene(tarayici, SAAT), dovizDene(tarayici, SAAT), maasDene(tarayici)]); r498.push(await numaraDene(tarayici, SAAT));
     [['iki cihazda kayıt', '; ikisinin satırı da kalır, stok ikisini de sayar'], ['₺ / $ / € sipariş', '; fatura, irsaliye, iade ve risk kendi para biriminden çevrilir'], ['maaş hesabı', '; her ay kendi yılının asgari ücreti ve dilimleriyle'], ['belge numarası', '; aynı numara iki kez verilmez, kaydedilemeyen numara boşa gitmez']].forEach(([ad, son], i) => {
       const x = r498[i]; console.log((x.l.length ? '✗ ' : '✓ ') + ad + ': ' + x.n + ' denetim' + (x.l.length ? ', ' + x.l.length + ' hata:\n  ' + x.l.join('\n  ') : son)); if (x.l.length) sonuc = 1;
     });

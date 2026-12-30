@@ -89,13 +89,13 @@ async function numaraDene(tarayici, saat){
       // Öteki cihaz bildirimi almadan 3'ü verdi; bu cihaz elle 3 yazamaz
       a.canli = false; tut('b üçüncüyü alır', await f(b, 'DENEME B'), no('FTR', 3)); await degis(a, no('FTR', 2), no('FTR', 3));
       tut('başka cihazda verilen numara elle de yazılamaz', [nolar(B, 'faturalar', 'faturaNo'), await a.p.evaluate(() => /az önce başka bir cihazda/.test(document.getElementById('toast').textContent))], [[1, 2, 3].map(i => no('FTR', i)), true]);
-      a.canli = true; await degis(a, no('FTR', 2), no('FTR', 9)); await b.p.waitForTimeout(300);
+      a.canli = true; await degis(a, no('FTR', 2), no('FTR', 9)); await b.bekle(() => window.__ozerp.hesapla('state.config.faturaSayac') === 9);
       tut('boş numara yazılır, sıra ondan sürer', [nolar(B, 'faturalar', 'faturaNo'), await f(b, 'DENEME 10')], [[1, 3, 9].map(i => no('FTR', i)), no('FTR', 10)]);
       // Tanımlar'da sayaç geri çekilirse boş numaralar kullanılır, dolu olanlar atlanır
       await a.p.waitForTimeout(300); await a.yap("gitSekme('tanimlar')"); await a.p.waitForSelector('#kodParamTablo [data-kodturu="fatura"][data-kodf="sayac"]', { state: 'attached' });
       const teklif = cfg(B).teklifSayac; B.docs['config/genel'] = Object.assign({}, cfg(B), { teklifSayac: teklif + 5 }); // sayfa açıkken başka cihaz teklif sayacını ilerletmiş (bildirim gelmemiş)
       await a.p.evaluate(() => { const i = document.querySelector('#kodParamTablo [data-kodturu="fatura"][data-kodf="sayac"]'); i.value = '1'; i.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('tanimKaydetBtn').click(); });
-      await bekle(B, () => cfg(B).faturaSayac === 1); await b.p.waitForTimeout(500);
+      await bekle(B, () => cfg(B).faturaSayac === 1); await b.bekle(() => window.__ozerp.hesapla('state.config.faturaSayac') === 1); await bekle(B, () => !Object.keys(B.docs['sayaclar/fatura'].a).length);
       tut('sayaç geri çekilince', [await f(b, 'DENEME 2b'), await f(b, 'DENEME 4'), cfg(B).teklifSayac], [no('FTR', 2), no('FTR', 4), teklif + 5]);
       await S.kapat();
     }

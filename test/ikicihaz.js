@@ -25,7 +25,7 @@ function ciftCihaz(tarayici, saat){
       const p = await ctx.newPage(), C = cihazlar[i] = { p, canli: true }; await p.clock.setFixedTime(new Date(saat));
       p.on('pageerror', e => hatalar.push('sayfa hatası: ' + e.message)); p.on('dialog', d => d.dismiss().catch(() => {}));
       C.yap = x => p.evaluate(x => window.__ozerp.hesapla(x), x);
-      C.bekle = (f, a) => p.waitForFunction(f, a, { timeout: 15000 }).then(() => true, () => { l.push('beklenen durum gelmedi: ' + String(f).slice(0, 140)); return false; });
+      C.bekle = (f, a) => p.waitForFunction(f, a, { timeout: 30000 }).then(() => true, e => { l.push('beklenen durum gelmedi: ' + String(f).slice(0, 140) + ' (' + String(e && e.message || e).split('\n')[0] + ')'); return false; });
       C.durum = x => p.evaluate(x => window.__durum(x), x);
       await p.goto(ADRES); await C.bekle(() => document.querySelector('#userGateOverlay.open') && !document.getElementById('acilisEkrani'));
       await p.click('[data-gateuser="' + k[0] + '"]'); await p.fill('#gatePw1', k[1]); await p.uncheck('#gateHatirla'); await p.click('#gateGirisBtn');
@@ -61,7 +61,8 @@ async function ikiCihazDene(tarayici, saat){
       tut('iki puantaj satırı da durur', S.satirlar('puantaj').filter(x => /^DENEME/.test(x.not_ || '')).length, 2);
       tut('ikinci cihazın ekranı doğru miktarı gösterir', await b.yap("[stokKart('s1').miktar, state.puantaj.filter(function(x){ return /^DENEME/.test(x.not_ || ''); }).length]"), [m0 + 150, 2]);
       await a.yap("db.collection('musteriler').doc('c1').update({ not_: 'A' })"); await a.p.waitForTimeout(500); await b.yap("db.collection('musteriler').doc('c2').update({ not_: 'B' })");
-      await b.p.waitForTimeout(600); const gec = S.satirlar('islemGecmisi'); tut('işlem geçmişinde iki kullanıcı da var', ['Yönetici Bir', 'Yönetici Üç'].map(k => gec.some(x => x.kullanici === k && x.koleksiyon === 'musteriler')), [true, true]);
+      const gec = () => ['Yönetici Bir', 'Yönetici Üç'].map(k => S.satirlar('islemGecmisi').some(x => x.kullanici === k && x.koleksiyon === 'musteriler')); // geçmiş kayıttan biraz sonra yazılır
+      for (let i = 0; i < 100 && gec().includes(false); i++) await b.p.waitForTimeout(100); tut('işlem geçmişinde iki kullanıcı da var', gec(), [true, true]);
       tut('yazma izi ekranlara sızmaz', await b.yap("[stokKart('s1'), state.puantaj[0]].some(function(x){ return '_s' in x || '_sg' in x; })"), false);
       await S.kapat();
     },
@@ -109,7 +110,8 @@ async function ikiCihazDene(tarayici, saat){
         B.docs['stok/s1'] = Object.assign({}, B.docs['stok/s1'], { miktar: m0 + 40 }); await a.p.waitForTimeout(300);
         tut('kopukken ekran eski' + ek, await bak(), once); B.belge = 0;
         if (!xmin) await a.p.clock.setFixedTime(new Date(new Date(saat).getTime() + 600000));
-        a.canli = true; await a.durum('SUBSCRIBED'); await a.bekle(() => window.__ozerp.hesapla("state.musteriler.some(function(x){ return x.id === 'c9'; })")); await a.p.waitForTimeout(200);
+        a.canli = true; await a.durum('SUBSCRIBED'); // silinen kayıt sunucudan bir daha sorulup öyle kalkar: ekleneni de silineni de bekle
+        await a.bekle(() => window.__ozerp.hesapla("state.musteriler.some(function(x){ return x.id === 'c9'; }) && !state.musteriler.some(function(x){ return x.id === 'c4'; })")); await a.p.waitForTimeout(200);
         tut('bağlantı gelince kaçan değişiklikler gelir' + ek, await bak(), [['Kopukken Değişen', null, 'Kopukken Eklenen'], m0 + 40]);
         tut('indirilen belge' + ek, xmin ? B.belge < 12 : B.belge >= Object.keys(B.docs).length, true);
         await S.kapat();
