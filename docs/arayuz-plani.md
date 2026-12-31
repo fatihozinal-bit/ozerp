@@ -375,7 +375,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - `beklenen.json`'da yalnız 13 haftalık nakit tahmini değişti: Ocak ve Şubat 2027 maaşı doğru değerlerle.
 - `test/doviz.js`, `test/ikicihaz.js`, `test/maas.js` denetler.
 
-### r499: aynı belge numarası iki kez verilmez — yayın onayı bekliyor
+### r499: aynı belge numarası iki kez verilmez — 31.12.2026'da yayınlandı
 
 - Kullanıcı: "Belge numarasını düzelt" (karşılaştırma raporundaki beşinci hata).
 - **Sorun:** sıradaki numara her cihazda ekrandaki sayaçtan hesaplanıyordu. İki kişi aynı anda sipariş / fatura / iş emri kaydedince ikisi de aynı numarayı alıyordu. Aynı
