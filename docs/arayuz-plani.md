@@ -392,7 +392,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   arada bir numara boş kalabilir.
 - `test/numara.js` denetler.
 
-### r500: her yerde arama, kayıt sağda açılır
+### r500: her yerde arama, kayıt sağda açılır — 31.12.2026'da yayınlandı
 
 - Kullanıcı: "Bir arama çubuğuna ne yazarsak her yerde arasın; sadece fatura değil, faturanın içindeki satırda bile. Alış faturası, satış vs. tıklayınca sağda görüntü açılsın,
   hareket fişi görünsün."
