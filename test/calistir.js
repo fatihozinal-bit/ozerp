@@ -3,6 +3,7 @@
 //   node test/calistir.js --guncelle  test/beklenen.json'u şimdiki sonuçlarla yeniden yazar (bilerek yapılan bir değişiklikten sonra;
 //                                     farkı `git diff test/beklenen.json` ile inceleyip öyle kaydedin)
 //   node test/calistir.js --ekran     ayrıca test/ekran/ klasörüne her sekmenin ekran görüntüsünü yazar
+//   node test/calistir.js --parca 1/3  testin üçte biri; 1/3, 2/3 ve 3/3 aynı anda ayrı pencerelerde çalıştırılırsa tam test üçte bir sürede biter
 // Program test sunucusunda (test/sunucu.js) örnek veriyle (test/ornek-veri.js) açılır; saat 08.12.2026 10:00 (İstanbul) sabittir.
 // Gerçek veriye (Supabase / klasör) hiç bağlanmaz. Gereken: Node 18+, playwright (npm install && npx playwright install chromium).
 'use strict';
@@ -31,11 +32,17 @@ const { ikiCihazDene } = require('./ikicihaz');
 const { dovizDene } = require('./doviz');
 const { maasDene } = require('./maas');
 const { numaraDene } = require('./numara');
+const { aramaDene } = require('./arama');
 const { hesapDene } = require('./hesap');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
 const SAAT = '2026-12-08T10:00:00+03:00';
 const guncelle = process.argv.includes('--guncelle'), ekran = process.argv.includes('--ekran');
+// --parca 2/3: aşağıdaki numaralı bölümlerin yalnız o parçası (her parça kendi sunucusu ve tarayıcısıyla); üçü birlikte tam testtir
+const PARCALAR = [[1, 2, 3, 4, 8, 9, 13, 22], [5, 6, 7, 10, 11, 12, 16], [14, 15, 17, 18, 19, 20, 21]];
+const parca = process.argv.includes('--parca') ? Number(process.argv[process.argv.indexOf('--parca') + 1].split('/')[0]) : 0;
+if (parca && !PARCALAR[parca - 1] || PARCALAR.flat().sort((a, b) => a - b).join() !== Array.from({ length: 22 }, (_, i) => i + 1).join()) throw new Error('--parca 1/3, 2/3 ya da 3/3 olmalı');
+const bu = no => !parca || PARCALAR[parca - 1].includes(no);
 
 // Sayılar 2 basamağa yuvarlanır (kayan nokta gürültüsü fark sayılmasın)
 function yuvarla(x){
@@ -244,6 +251,8 @@ async function sagTikTara(p, sekmeler){
   try {
     const p = await programiAc(tarayici, s.port, hatalar);
 
+    const sekmeler = await p.$$eval('.navbtn[data-tab]', l => l.map(b => b.dataset.tab));
+    if (bu(1)){
     // 1) ölçümler
     const bulunan = {};
     for (const ad of Object.keys(OLCUMLER)){
@@ -279,9 +288,10 @@ async function sagTikTara(p, sekmeler){
       if (musavirFark.length){ sonuc = 1; console.log('✗ müşavir örnekleri: ' + musavirFark.length + ' fark:\n  ' + musavirFark.join('\n  ')); }
       else console.log('✓ ' + ornekler.length + ' müşavir örneği tutuyor');
     }
+    }
 
+    if (bu(2)){
     // 2) bütün sekmeler açılır; her birinde sayfa / konsol hatası ya da ekrandaki hata kaydı aranır
-    const sekmeler = await p.$$eval('.navbtn[data-tab]', l => l.map(b => b.dataset.tab));
     if (ekran) fs.mkdirSync(path.join(__dirname, 'ekran'), { recursive: true });
     for (const sekme of sekmeler){
       const once = hatalar.length;
@@ -295,14 +305,18 @@ async function sagTikTara(p, sekmeler){
     }
     console.log((hatalar.length ? '✗' : '✓') + ' ' + sekmeler.length + ' sekme açıldı' + (hatalar.length ? ', ' + hatalar.length + ' hata:\n  ' + hatalar.join('\n  ') : ', hata yok'));
     if (hatalar.length) sonuc = 1;
+    }
 
+    if (bu(3)){
     // 3) r446: satış faturasına tıklama kartı açar (önizleme yalnız menüden), çift tıklama düzenler; sağ tık her sayfada programın menüsünü açar
     const tikHata = await fatura(p);
     const sagTik = await sagTikTara(p, sekmeler);
     const l3 = tikHata.concat(sagTik.hatalar, hatalar.splice(0));
     console.log((l3.length ? '✗' : '✓') + ' fatura tıklaması ve sağ tık: ' + sagTik.sayi + ' yerde menü denendi' + (l3.length ? ', ' + l3.length + ' hata:\n  ' + l3.join('\n  ') : ', hata yok'));
     if (l3.length) sonuc = 1;
+    }
 
+    if (bu(4)){
     // 4) r447: Kasa & Banka bakiye grafiği
     const kg = await kasaGrafik(p);
     const l4 = kg.l.concat(hatalar.splice(0));
@@ -310,13 +324,17 @@ async function sagTikTara(p, sekmeler){
     if (kayit4.length) l4.push('ekrandaki hata kaydı: ' + kayit4.join(' | '));
     console.log((l4.length ? '✗' : '✓') + ' kasa & banka grafiği: toplam ve ' + kg.n + ' hesabın bakiyesi' + (l4.length ? ', ' + l4.length + ' hata:\n  ' + l4.join('\n  ') : ' tutuyor, üzerine gelme ve güne tıklama çalışıyor'));
     if (l4.length) sonuc = 1;
+    }
 
+    if (bu(5)){
     // 5) r460: hesaplanan rakamların kaynak sayfaları
     const ky = await kaynakTara(p, sekmeler);
     const l5 = ky.hatalar.concat(hatalar.splice(0));
     console.log((l5.length ? '✗' : '✓') + ' kaynak sayfaları: ' + ky.yer + ' tıklanır rakamdan ' + ky.n + ' sayfa açıldı, ' + ky.tek + ' rakam sayfasıyla karşılaştırıldı' + (l5.length ? ', ' + l5.length + ' hata:\n  ' + l5.join('\n  ') : ', hepsi tutuyor; tıklama ve geri çalışıyor'));
     if (l5.length) sonuc = 1;
+    }
 
+    if (bu(6)){
     // 6) r465: CNC programı (CAM) — çizim okuma, NC metni, benzetim
     const cm = await cam(p);
     const l6 = cm.l.concat(hatalar.splice(0));
@@ -324,87 +342,142 @@ async function sagTikTara(p, sekmeler){
     if (kayit6.length) l6.push('ekrandaki hata kaydı: ' + kayit6.join(' | '));
     console.log((l6.length ? '✗' : '✓') + ' CNC programı (CAM): ' + cm.n + ' denetim' + (l6.length ? ', ' + l6.length + ' hata:\n  ' + l6.join('\n  ') : ', hata yok'));
     if (l6.length) sonuc = 1;
+    }
+
+    if (bu(7)){
     // 7) r468: CNC canlı izleme (sahte köprü verisiyle)
     const l7 = (await cncDene(p)).concat(hatalar.splice(0));
     const kayit7 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit7.length) l7.push('ekrandaki hata kaydı: ' + kayit7.join(' | '));
     console.log((l7.length ? '✗' : '✓') + ' CNC canlı izleme: köprü verisi, duruş nedeni, üretime aktarma, köprü susunca uyarı' + (l7.length ? ', ' + l7.length + ' hata:\n  ' + l7.join('\n  ') : ' tutuyor'));
     if (l7.length) sonuc = 1;
+    }
+
+    if (bu(8)){
     // 8) r471: hızlı listeler (parça parça çizim, istenince dolan kart) ve surum.json
     const ls = await listeDene(p), l8 = ls.l.concat(hatalar.splice(0));
     const kayit8 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit8.length) l8.push('ekrandaki hata kaydı: ' + kayit8.join(' | '));
     console.log((l8.length ? '✗' : '✓') + ' hızlı listeler: ' + ls.n + ' üretim kaydı, ' + ls.f + ' fatura' + (l8.length ? ', ' + l8.length + ' hata:\n  ' + l8.join('\n  ') : '; arama, toplam, CSV, kayda gitme ve kaydırma bütün kayıtlarda çalışıyor'));
     if (l8.length) sonuc = 1;
+    }
+
+    if (bu(9)){
     // 9) r472: tek görünüm dili (ölçüler ve renkler değişkenden, sayfada tek ana düğme, düğmede emoji yok, iki haneli tutar)
     const ts = await tasarimDene(p, sekmeler), l9 = ts.l.concat(hatalar.splice(0));
     console.log((l9.length ? '✗' : '✓') + ' görünüm: ' + ts.n + ' stil kuralı, ' + sekmeler.length + ' sayfa' + (l9.length ? ', ' + l9.length + ' hata:\n  ' + l9.join('\n  ') : '; ölçü ve renkler tek yerden, sayfada tek ana düğme, tutarlar iki haneli'));
     if (l9.length) sonuc = 1;
+    }
+
+    if (bu(10)){
     // 10) r474: sade liste sayfaları ve telefon düzeni
     const tl = await telefonDene(p, sekmeler), l10 = tl.l.concat(hatalar.splice(0));
     const kayit10 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit10.length) l10.push('ekrandaki hata kaydı: ' + kayit10.join(' | '));
     console.log((l10.length ? '✗' : '✓') + ' sade listeler ve telefon: ' + tl.ozetli + ' sayfada iki satırlık özet' + (l10.length ? ', ' + l10.length + ' hata:\n  ' + l10.join('\n  ') : '; tarihle arama, menüler, indirme ve seçim çalışıyor'));
     if (l10.length) sonuc = 1;
+    }
+
+    if (bu(11)){
     // 11) r476: akıcı gezinme (kaldığı yerden açılma, sabit üst çubuk)
     const gz = await gezinmeDene(p, sekmeler), l11 = gz.l.concat(hatalar.splice(0));
     const kayit11 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit11.length) l11.push('ekrandaki hata kaydı: ' + kayit11.join(' | '));
     console.log((l11.length ? '✗' : '✓') + ' akıcı gezinme: ' + gz.n + ' geri dönüş' + (l11.length ? ', ' + l11.length + ' hata:\n  ' + l11.join('\n  ') : ' kaldığı yerden; üst çubuk sabit'));
     if (l11.length) sonuc = 1;
+    }
+
+    if (bu(12)){
     // 12) r477: açık sayfalar şeridi ve klavye kısayolları
     const sr = await seritDene(p), l12 = sr.l.concat(hatalar.splice(0));
     const kayit12 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit12.length) l12.push('ekrandaki hata kaydı: ' + kayit12.join(' | '));
     console.log((l12.length ? '✗' : '✓') + ' açık sayfalar şeridi ve kısayollar: ' + sr.n + ' denetim' + (l12.length ? ', ' + l12.length + ' hata:\n  ' + l12.join('\n  ') : ', hata yok'));
     if (l12.length) sonuc = 1;
+    }
+
+    if (bu(13)){
     // 13) r478: geniş ekranda liste solda, seçilen kayıt sağda
     const yy = await yanyanaDene(p, sekmeler), l13 = yy.l.concat(hatalar.splice(0));
     const kayit13 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit13.length) l13.push('ekrandaki hata kaydı: ' + kayit13.join(' | '));
     console.log((l13.length ? '✗' : '✓') + ' liste solda, kayıt sağda: ' + yy.n + ' denetim' + (l13.length ? ', ' + l13.length + ' hata:\n  ' + l13.join('\n  ') : ', hata yok'));
     if (l13.length) sonuc = 1;
+    }
+
+    if (bu(14)){
     // 14) r479: cihazdaki veri kopyasıyla hızlı açılış (kendi tarayıcı profillerinde, taklit bulut veritabanıyla)
     const kp = await kopyaDene(tarayici, SAAT);
     console.log((kp.l.length ? '✗' : '✓') + ' cihazdaki kopyayla açılış: ' + kp.n + ' denetim' + (kp.l.length ? ', ' + kp.l.length + ' hata:\n  ' + kp.l.join('\n  ') : '; yalnız yöneticide durur, eski veriyle kayıt yapılmaz'));
     if (kp.l.length) sonuc = 1;
+    }
+
+    if (bu(15)){
     // 15) r480: yavaş internette program dosyasının cihazdan açılması (sw.js; taklit programla, yerel sunucuda)
     const pr = await programDene(tarayici);
     console.log((pr.l.length ? '✗' : '✓') + ' program dosyası: ' + pr.n + ' denetim' + (pr.l.length ? ', ' + pr.l.length + ' hata:\n  ' + pr.l.join('\n  ') : '; internet 1,5 saniyede vermezse cihazdaki son sürüm açılır'));
     if (pr.l.length) sonuc = 1;
+    }
+
+    if (bu(16)){
     // 16) r483: gece modu (düğme, her sayfada okunurluk, beyaz kâğıt)
     const gc = await geceDene(p, sekmeler), l16 = gc.l.concat(hatalar.splice(0));
     console.log((l16.length ? '✗' : '✓') + ' gece modu: ' + gc.n + ' sayfa' + (l16.length ? ', ' + l16.length + ' hata:\n  ' + l16.join('\n  ') : ' okunur; önizleme ve yazıcı çıktısı beyaz kalır'));
     if (l16.length) sonuc = 1;
+    }
+
+    if (bu(17)){
     // 17) r484: Üretim Kayıtları ve Duruş Kayıtları'ndaki grafik
     const gr = await grafikDene(p), l17 = gr.l.concat(hatalar.splice(0));
     const kayit17 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit17.length) l17.push('ekrandaki hata kaydı: ' + kayit17.join(' | '));
     console.log((l17.length ? '✗' : '✓') + ' üretim ve duruş grafikleri: ' + gr.n + ' denetim' + (l17.length ? ', ' + l17.length + ' hata:\n  ' + l17.join('\n  ') : '; toplamlar Özet ve listeyle aynı, tıklayınca liste süzülür'));
     if (l17.length) sonuc = 1;
+    }
+
+    if (bu(18)){
     // 18) r485: Kâr Durumu (kazanıyor muyuz, ne durumdayız, ne geldi ne gitti)
     const kr = await karDene(p), l18 = kr.l.concat(hatalar.splice(0));
     const kayit18 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit18.length) l18.push('ekrandaki hata kaydı: ' + kayit18.join(' | '));
     console.log((l18.length ? '✗' : '✓') + ' kâr durumu: ' + kr.n + ' denetim' + (l18.length ? ', ' + l18.length + ' hata:\n  ' + l18.join('\n  ') : '; rakamlar Özet\'le aynı, tahmin yok'));
     if (l18.length) sonuc = 1;
+    }
+
+    if (bu(19)){
     // 19) r493: Ana Sayfa (simgeler, bekleyen işler, Atölye, yetki) ve programın hangi sayfayla açıldığı
     const an = await Promise.all([anaDene(p), acilisDene(tarayici, SAAT)]), l19 = an[0].l.concat(an[1].l, hatalar.splice(0));
     const kayit19 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit19.length) l19.push('ekrandaki hata kaydı: ' + kayit19.join(' | '));
     console.log((l19.length ? '✗' : '✓') + ' ana sayfa: ' + (an[0].n + an[1].n) + ' denetim' + (l19.length ? ', ' + l19.length + ' hata:\n  ' + l19.join('\n  ') : '; sayılar Özet\'le aynı, tutar yazmaz, sıra Üretim Planı\'yla aynı, düzen kişinin kaydında'));
     if (l19.length) sonuc = 1;
+    }
+
+    if (bu(20)){
     // 20) r497: Aylık Kapasite: net kâr + amortisman + KDV'den kalan = elde kalan
     const ak = await kapasiteDene(p), l20 = ak.l.concat(hatalar.splice(0));
     const kayit20 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
     if (kayit20.length) l20.push('ekrandaki hata kaydı: ' + kayit20.join(' | '));
     console.log((l20.length ? '✗' : '✓') + ' aylık kapasite: ' + ak.n + ' denetim' + (l20.length ? ', ' + l20.length + ' hata:\n  ' + l20.join('\n  ') : '; elle hesapla aynı, tablonun sonu toplanınca elde kalan'));
     if (l20.length) sonuc = 1;
-    // 21-25) r498: iki cihazda aynı anda kayıt, ₺ / $ sipariş faturası, yıl yıl maaş hesabı; r499: belge numarası; r500: giriş hesapları (kendi pencerelerinde; numara sonra: makine yavaşlamasın)
+    }
+
+    if (bu(21)){
+    // 21-24, 26) r498: iki cihazda aynı anda kayıt, ₺ / $ sipariş faturası, yıl yıl maaş hesabı; r499: belge numarası; r501: giriş hesapları (kendi pencerelerinde; numara sonra: makine yavaşlamasın)
     const r498 = await Promise.all([ikiCihazDene(tarayici, SAAT), dovizDene(tarayici, SAAT), maasDene(tarayici)]); r498.push(...await Promise.all([numaraDene(tarayici, SAAT), hesapDene(tarayici, SAAT)]));
     [['iki cihazda kayıt', '; ikisinin satırı da kalır, stok ikisini de sayar'], ['₺ / $ / € sipariş', '; fatura, irsaliye, iade ve risk kendi para biriminden çevrilir'], ['maaş hesabı', '; her ay kendi yılının asgari ücreti ve dilimleriyle'], ['belge numarası', '; aynı numara iki kez verilmez, kaydedilemeyen numara boşa gitmez'], ['giriş hesapları', '; herkesin hesabı kendi kaydında, çıkış yalnız o cihazı kapatır']].forEach(([ad, son], i) => {
       const x = r498[i]; console.log((x.l.length ? '✗ ' : '✓ ') + ad + ': ' + x.n + ' denetim' + (x.l.length ? ', ' + x.l.length + ' hata:\n  ' + x.l.join('\n  ') : son)); if (x.l.length) sonuc = 1;
     });
+    }
+
+    if (bu(22)){
+    // 25) r500: her yerde arama (belgelerin satırları dahil) ve sağda açılan kayıt
+    const ar = await aramaDene(p), l25 = ar.l.concat(hatalar.splice(0));
+    const kayit25 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit25.length) l25.push('ekrandaki hata kaydı: ' + kayit25.join(' | '));
+    console.log((l25.length ? '✗' : '✓') + ' her yerde arama: ' + ar.n + ' denetim' + (l25.length ? ', ' + l25.length + ' hata:\n  ' + l25.join('\n  ') : '; belgenin satırı bulunur, kayıt sayfadan çıkmadan sağda açılır, yetkisiz kayıt çıkmaz'));
+    if (l25.length) sonuc = 1;
+    }
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

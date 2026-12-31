@@ -20,7 +20,7 @@ async function dovizDene(tarayici, saat){
     await ctx.route(u => u.hostname !== '127.0.0.1', r => r.fulfill({ status: 200, body: '' }));
     const p = await ctx.newPage(); await p.clock.setFixedTime(new Date(saat));
     p.on('pageerror', e => hatalar.push('sayfa hatası: ' + e.message)); p.on('console', m => { if (m.type() === 'error') hatalar.push('konsol: ' + m.text().slice(0, 300)); });
-    await p.goto('http://127.0.0.1:' + s.port + '/'); await p.waitForFunction(() => window.__ozerp && window.__ozerp.state().config && document.querySelector('#anaSimge .ana-s'), null, { timeout: 30000 }); await p.waitForTimeout(500);
+    await p.goto('http://127.0.0.1:' + s.port + '/'); await p.waitForFunction(() => window.__ozerp && window.__ozerp.state().config && document.querySelector('#anaSimge .ana-s') && window.__ozerp.state().config.usdKuruTarihi, null, { timeout: 30000 }); await p.waitForTimeout(500); // günün kuru geldikten sonra (yoksa ölçüm sırasında değişir)
     const H = e => p.evaluate(e => window.__ozerp.hesapla(e), e), git = async t => { await p.evaluate(t => document.querySelector('.navbtn[data-tab="' + t + '"]').click(), t); await p.waitForTimeout(250); };
     const K = { TRY: 1, EUR: await H('muhKur(todayISO())'), USD: await H("pbKur('USD', todayISO())") }, cevir = (x, a, b) => x * K[a] / K[b];
     tut('kurlar', [K.EUR > 50, K.USD > 45, K.EUR > K.USD], [true, true, true]);

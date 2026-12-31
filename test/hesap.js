@@ -1,4 +1,4 @@
-// r500: kimin hangi Supabase hesabıyla girdiği kendi kaydına yazılır ve Kullanıcılar'da görünür; "çıkış" yalnız o cihazın oturumunu kapatır.
+// r501: kimin hangi Supabase hesabıyla girdiği kendi kaydına yazılır ve Kullanıcılar'da görünür; "çıkış" yalnız o cihazın oturumunu kapatır.
 'use strict';
 const { ADRES } = require('./bulut');
 const { ciftCihaz } = require('./ikicihaz');

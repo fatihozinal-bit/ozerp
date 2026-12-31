@@ -78,6 +78,7 @@ async function ikiCihazDene(tarayici, saat){
       await Promise.all([a, b].map((c, i) => c.yap("kovaEkle('puantaj', { personelId: 'p" + (i + 1) + "', tarih: '2027-01-02' }, '2027-01-02')")));
       tut('yeni ayın belgesinde iki satır', Object.keys(B.docs).filter(k => k.startsWith('puantaj/2027-01')).map(k => Object.keys(B.docs[k].kayitlar).length), [2]);
       // Biri satırı düzeltirken öteki başka satırı siler
+      for (const c of [a, b]) await c.bekle(() => window.__ozerp.hesapla("state.puantaj.filter(function(x){ return x.tarih === '2027-01-02'; }).length") === 2); // iki satır da iki ekrana ulaşsın
       const id = await a.yap("state.puantaj.filter(function(x){ return x.tarih === '2027-01-02'; }).map(function(x){ return x.id; }).sort()"); [a, b].forEach(c => { c.canli = false; });
       await Promise.all([a.yap("kovaGuncelle('puantaj', '" + id[0] + "', { giris: '08:15' })"), a.yap("kovaSil('puantaj', '" + id[1] + "')"), b.yap("kovaGuncelle('puantaj', '" + id[0] + "', { cikis: '18:00' })")]);
       const s = S.satirlar('puantaj').filter(x => x.tarih === '2027-01-02'); tut('düzeltmelerin ikisi de kalır, silinen geri gelmez', s.map(x => [x.giris, x.cikis]), [['08:15', '18:00']]);
