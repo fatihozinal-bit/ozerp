@@ -861,6 +861,7 @@ try { if (localStorage.getItem('ozerp_tema') === 'koyu') document.documentElemen
   #userGateList .gate-rol { font-size: var(--y2); font-weight: 400; color: var(--ink-soft); }
   #userGateList .gate-tik { color: var(--accent); font-size: var(--y5); visibility: hidden; }
   #userGateList button.secili .gate-tik { visibility: visible; }
+  #userGateHesap { margin: 2px 0 14px; } #userGateHesap .btn { margin-top: 6px; }
   #userGateParola { border-top: 1px solid var(--border); padding-top: 14px; flex-shrink: 0; }
   #userGateParola .field { margin-bottom: 10px; }
   #userGateParola label { display: block; }
@@ -3120,6 +3121,12 @@ try { if (localStorage.getItem('ozerp_tema') === 'koyu') document.documentElemen
     <input type="password" id="girisYeni2" placeholder="Yeni şifre (tekrar)" autocomplete="new-password">
     <button class="btn" id="girisYeniBtn">Şifreyi kaydet ve gir</button>
   </div>
+  <div id="girisBagsiz" style="display:none;flex-direction:column;gap:10px">
+    <h1>Hesap bağlı değil</h1>
+    <p><b id="girisBagsizEposta"></b> hesabı henüz bir kullanıcıya bağlanmamış. Yöneticiniz Kullanıcılar ekranında sizin satırınızdaki "Düzenle" ile bu e-postayı eklesin, sonra "Tekrar dene"ye basın.</p>
+    <button class="btn" id="girisBagsizTekrar">Tekrar dene</button>
+    <button type="button" class="btn secondary small" id="girisBagsizCikis" style="align-self:flex-start">Başka hesapla gir</button>
+  </div>
   <div id="girisMsg"></div>
 </div></div>
 <div id="userGateOverlay"><div id="userGateBox" role="dialog" aria-labelledby="userGateBaslik">
@@ -3127,6 +3134,7 @@ try { if (localStorage.getItem('ozerp_tema') === 'koyu') document.documentElemen
   <h1 id="userGateBaslik">Giriş</h1>
   <p id="userGateAciklama">Kullanıcınızı seçin, parolanızı girin.</p>
   <div id="userGateList" role="listbox" aria-label="Kullanıcılar"></div>
+  <div id="userGateHesap" class="helper" style="display:none"></div>
   <div id="userGateParola">
     <div class="field"><label for="gatePw1" id="gatePw1Etiket">Parola</label><input type="password" id="gatePw1" autocomplete="current-password"></div>
     <div class="field" id="gatePw2Alan" style="display:none"><label for="gatePw2">Parola (tekrar)</label><input type="password" id="gatePw2" autocomplete="new-password"></div>
@@ -3236,7 +3244,7 @@ try { if (localStorage.getItem('ozerp_tema') === 'koyu') document.documentElemen
     <div class="status" id="statusBox">bağlanıyor...</div>
     <div class="status" id="errLog" style="display:none;color:#E2703A;margin-top:6px;"></div>
     <div class="activeuser" id="activeUserBox"></div>
-    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-31-r501</div>
+    <div class="status" id="surumYazi" style="margin-top:6px;color:var(--side-muted)" title="Bu ekranda yüklü OZerp sürümü (güncelleme numarası). Yeni sürüm yayınlanınca sayfayı yenileyin (Cmd+Shift+R).">sürüm: 2026-12-31-r502</div>
     </div>
   </nav>
   <main>
@@ -4002,6 +4010,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         <div class="block-body">
           <div class="recordlist" id="kullaniciListe"></div>
           <div id="kullaniciHesap"></div>
+          <div id="sunucuYetkisi"></div>
           <div class="helper">Roller: Yönetici her şeyi görür ve kullanıcıları yönetir; diğer roller (Planlama, Operatör, Kalite, Muhasebe ve açılan yeni roller) yalnızca aşağıdaki "Rol yetkileri"nde işaretli sayfaları görür. Parolalar tek yönlü şifrelenmiş (SHA-256) saklanır, kimse göremez; unutulan parolayı yönetici yeniden belirler.</div>
         </div>
       </div>
@@ -5108,6 +5117,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (e.code === 'resource_exhausted') return 'çok fazla istek, birazdan tekrar deneyin';
     if (e.code === 'quota_exceeded') return 'depolama kotası doldu';
     if (e.code === 'revoked') return 'bu sayfanın erişimi kesildi, sayfayı yenileyin';
+    if (/^OzERP: /.test(e.message || '')) return e.message.slice(7); // r502: sunucu yetkisi (supabase/yetki.sql) reddetti
+    if (e.code === '42501' || /row-level security|permission denied/i.test(e.message || '')) return 'bu işlem için yetkiniz yok (Kullanıcılar › Rol yetkileri)';
     return e.message || e.code || 'bilinmeyen hata';
   }
   function configWrite(payload){
@@ -5394,6 +5405,17 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
 
   // Tüm belgeler tek tabloda: docs(col, id, data). Arayüz createLocalDb ile aynıdır.
+  // ---------- r502: sunucu yetkisi (supabase/yetki.sql) ----------
+  // Betik kuruluysa veritabanı, açık olan hesaba yalnız bağlı olduğu kişilerin görebildiği kayıtları verir ve yetkisiz yazmayı reddeder.
+  // sunucuYetki: { eposta, yonetici, kisiler: [{ id, ad, rol }], alanlar, izin }; betik kurulu değilse null ve program eskisi gibi çalışır.
+  // Giriş değişmez: "Kim kullanıyor?" ekranı ve parolalar aynıdır, listede yalnız bu hesaba bağlı kişiler görünür.
+  var sunucuYetki = null;
+  function hesabinKisisi(id){ return !sunucuYetki || sunucuYetki.kisiler.some(function(k){ return k.id === id; }); }
+  // Yalnız para alanını görenlere gelen bilgiler sunucuda ayrı belgede durur (<koleksiyon>Ozel/<id>); okurken kayıtla birleştirilir, yazarken sunucu ayırır
+  var OZEL_ALANLAR = { personel: ['netMaasTL','isverenMaliyetTL','maasAylik','brutMaliyet','telefon','dogumTarihi'],
+    config: ['kapasitePlan','kiraAylik','digerGiderAylik','nakitEsik','giderButce','virgoKisiler','virgoOrtakPay','virgoOrtakKur','virgoOrtakPb'] };
+  // Sunucu programın sürümünü bu başlıktan görür (eski sürümü açık kalmış sayfanın yazmasını durdurur)
+  function supaAyar(){ return { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, global: { headers: { 'X-Client-Info': 'ozerp/' + programSurumu() } } }; }
   // ilkVeri: cihazdaki kopya (r479); verilmezse boş başlar, hazirla doldurur
   function createSupabaseDb(sb, ilkVeri){
     var cache = ilkVeri || {}; // 'koleksiyon/id' -> data
@@ -5405,10 +5427,24 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       return { id: id, exists: exists, data: function(){ return v; }, metadata: { fromCache:false, hasPendingWrites:false } };
     }
     function yolAyir(path){ var i = path.lastIndexOf('/'); return { col: path.slice(0, i), id: path.slice(i+1) }; }
+    function ozelYol(path){ var p = yolAyir(path); return OZEL_ALANLAR[p.col] ? p.col+'Ozel/'+p.id : ''; }
+    function birlesik(path){
+      var v = cache[path], o = v && ozelYol(path), u = o && cache[o]; if (u) v = Object.assign({}, v, u);
+      return v && v.kapasiteUretim && !v.kapasitePlan ? Object.assign({}, v, { kapasitePlan: v.kapasiteUretim }) : v; // planın gidersiz kısmı (para alanını görmeyen rol)
+    }
+    // Para alanını gören kişi maaş gibi bir bilgi yazınca sunucu onu ayrı belgeye taşır; ekranda gidip gelmesin diye yerelde de taşınır
+    function ozelAyir(path, v){
+      var o = ozelYol(path); if (!o || !sunucuYetki || sunucuYetki.alanlar.indexOf('para') < 0) return;
+      var u = {}; OZEL_ALANLAR[yolAyir(path).col].forEach(function(k){ if (k in v) u[k] = v[k]; });
+      if (!Object.keys(u).length) return;
+      cache[o] = Object.assign({}, cache[o], u); cache[path] = Object.assign({}, cache[path]); Object.keys(u).forEach(function(k){ delete cache[path][k]; }); degisti(o);
+    }
+    // Para ayarları ayrı belgeye geçti ya da geri döndü: betik program açıkken kurulmuş / geri alınmış, yetki yeniden alınır
+    function betikDegisti(eski, yeni){ var var_ = function(v){ return OZEL_ALANLAR.config.some(function(k){ return k in v; }); }; return !!(eski && yeni && var_(eski) !== var_(yeni)); }
     function koleksiyonBelgeleri(col, orderField, dir, lim){
       var prefix = col+'/';
       var docs = Object.keys(cache).filter(function(k){ return k.indexOf(prefix)===0 && k.indexOf('/', prefix.length) < 0; }).map(function(k){
-        return snapOf(k.slice(prefix.length), true, cache[k]);
+        return snapOf(k.slice(prefix.length), true, birlesik(k));
       });
       if (orderField) docs.sort(function(a,b){
         var av=a.data()[orderField], bv=b.data()[orderField];
@@ -5421,7 +5457,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       return docs;
     }
     function yay(l){
-      if (l.type === 'doc') l.cb(snapOf(yolAyir(l.path).id, l.path in cache, cache[l.path]));
+      if (l.type === 'doc') l.cb(snapOf(yolAyir(l.path).id, l.path in cache, birlesik(l.path)));
       else l.cb({ docs: koleksiyonBelgeleri(l.col, l.orderField, l.dir, l.lim) });
     }
     // Aynı turdaki değişiklikleri tek bildirimde topla; yalnızca etkilenen dinleyicileri çağır.
@@ -5438,7 +5474,9 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         }, 0);
       }
       degisenler[path] = true;
-      degisenler['col:'+yolAyir(path).col] = true;
+      var p = yolAyir(path), asil = /Ozel$/.test(p.col) && p.col.slice(0, -4);
+      degisenler['col:'+p.col] = true;
+      if (asil && OZEL_ALANLAR[asil]){ degisenler[asil+'/'+p.id] = true; degisenler['col:'+asil] = true; }
     }
     function hata(e){ return { code: e && e.code || 'error', message: e && e.message || String(e) }; }
     function sonuc(r){ if (r && r.error) throw hata(r.error); return {}; }
@@ -5460,6 +5498,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     function sunucudanGeldi(path, v){
       var b = bekleyen[path], eldeki = b ? b.taban : cache[path];
       if (v && v._s && eldeki && (eldeki._sg || []).indexOf(v._s) >= 0) return; // eldekinden önceki hâl, geç geldi
+      if (path === 'config/genel' && betikDegisti(eldeki, v)) yetkiYenile(true);
       if (b) b.liste.forEach(function(g){ if (izVar(v, g.iz)) g.oldu = true; }); // bu cihazın yazdığı, sunucudan döndü
       yerelYaz(path, v);
     }
@@ -5510,7 +5549,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       }
     }
     // Yazma başarısız olursa yerel kopyayı sunucudaki hâline geri getir.
-    function sunucudanTazele(path){ return belgeOku(path, 0).then(function(v){ sunucudanGeldi(path, v); }, function(){}); }
+    function sunucudanTazele(path, e){
+      if (sunucuYetki && e && (e.code === '42501' || /row-level security/i.test(e.message || ''))) yetkiYenile(true); // yetki bu arada değişmiş olabilir
+      var o = sunucuYetki && ozelYol(path); if (o) sunucudanTazele(o);
+      return belgeOku(path, 0).then(function(v){ sunucudanGeldi(path, v); }, function(){});
+    }
     function docRef(path){
       var p = yolAyir(path);
       return {
@@ -5521,16 +5564,16 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         },
         set: function(value){
           if (veriEski()) return Promise.reject(eskiVeriHatasi());
-          value = izle(path, value); yerelYaz(path, value);
+          value = izle(path, value); yerelYaz(path, value); ozelAyir(path, value);
           return yaziyor(path, sb.from('docs').upsert({ col: p.col, id: p.id, data: value }).then(sonuc))
-            .catch(function(e){ sunucudanTazele(path); throw hata(e); });
+            .catch(function(e){ sunucudanTazele(path, e); throw hata(e); });
         },
         update: function(payload){
           if (veriEski()) return Promise.reject(eskiVeriHatasi());
           if (!(path in cache)) return Promise.reject({code:'invalid_argument', message:'belge yok'});
-          payload = izle(path, payload); yerelYaz(path, Object.assign({}, bekleyen[path] ? bekleyen[path].taban : cache[path], payload));
+          payload = izle(path, payload); yerelYaz(path, Object.assign({}, bekleyen[path] ? bekleyen[path].taban : cache[path], payload)); ozelAyir(path, payload);
           return yaziyor(path, sb.rpc('doc_merge', { p_col: p.col, p_id: p.id, p_patch: payload }).then(sonuc))
-            .catch(function(e){ sunucudanTazele(path); throw hata(e); });
+            .catch(function(e){ sunucudanTazele(path, e); throw hata(e); });
         },
         // fn(belgenin sunucudaki hâli) -> yeni hâli. Miktar gibi önceki değere bağlı değişiklikler için: fn veriyi yerinde değiştirmez ve birkaç kez
         // çağrılabilir. onbellek: önce okumadan dener (büyük belgelerde). Dönen: { once, sonra }
@@ -5540,13 +5583,19 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           b.liste.push(g); yerelYaz(path, b.taban);
           var is = yaziyor(path, b.zincir.then(function(){ return kosulluYaz(path, b, g, onbellek); }));
           b.zincir = is.catch(function(){});
-          return is.then(function(r){ return { once: izsiz(r.once), sonra: izsiz(r.sonra) }; }, function(e){ sunucudanTazele(path); throw hata(e); });
+          return is.then(function(r){ return { once: izsiz(r.once), sonra: izsiz(r.sonra) }; }, function(e){ sunucudanTazele(path, e); throw hata(e); });
         },
         delete: function(){
           if (veriEski()) return Promise.reject(eskiVeriHatasi());
           yerelYaz(path, undefined);
-          return yaziyor(path, sb.from('docs').delete().eq('col', p.col).eq('id', p.id).then(sonuc))
-            .catch(function(e){ sunucudanTazele(path); throw hata(e); });
+          var sil = sb.from('docs').delete().eq('col', p.col).eq('id', p.id);
+          // r502: sunucu, yetkisi olmayanın silmesini hata vermeden atlar; silinen satır dönmediyse belge hâlâ duruyor mu bakılır
+          if (sunucuYetki) sil = sil.select('id').then(function(r){
+            if (r.error || (r.data && r.data.length)) return r;
+            return belgeOku(path, 0).then(function(v){ return v === undefined ? {} : { error: { code: '42501', message: 'OzERP: bu kaydı silme yetkiniz yok' } }; });
+          });
+          return yaziyor(path, sil.then(sonuc))
+            .catch(function(e){ sunucudanTazele(path, e); throw hata(e); });
         }
       };
     }
@@ -5654,7 +5703,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (tazeleIs){ tazeleYine = true; return; }
       var ara = veriEski() ? 5000 : (surumVar ? 3000 : 120000) - (Date.now() - sonTazele);
       if (ara > 0){ clearTimeout(tazeleZaman); tazeleZaman = setTimeout(function(){ sonTazele = 0; arkadaTazele(); }, ara); return; }
-      tazeleIs = tazele().catch(function(){}).then(function(){ tazeleIs = null; sonTazele = Date.now(); if (tazeleYine){ tazeleYine = false; arkadaTazele(); } });
+      tazeleIs = tazele().catch(function(e){ if (sunucuYetki && e && e.code === 'bos') yetkiYenile(true); }).then(function(){ tazeleIs = null; sonTazele = Date.now(); if (tazeleYine){ tazeleYine = false; arkadaTazele(); } });
     }
     async function belgeleriOku(yollar){
       var gruplar = [], c = {}, out = {}, i = 0;
@@ -5714,7 +5763,57 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       }
     }
     return { doc: docRef, collection: collectionRef, topluYaz: topluYaz, hazirla: async function(ilerle){ await hepsiniYukle(ilerle); canliDinle(); },
-      bagla: function(yeniSb){ sb = yeniSb; }, tazele: tazele, tumu: function(){ return cache; } };
+      bagla: function(yeniSb){ sb = yeniSb; }, tazele: tazele, arkadaTazele: arkadaTazele, tumu: function(){ return cache; },
+      // r502: açık hesabın sunucudaki yetkisi. { kurulu: false } = betik kurulmamış · { kurulu: true, yetki: null } = hesap kimseye bağlı değil
+      ben: function(){ return sb.rpc('ozerp_ben', {}).then(function(r){
+        if (!r.error) return r.data && r.data.kisiler ? { kurulu: true, yetki: r.data } : { kurulu: r.data === null, yetki: null }; // beklenmeyen yanıt kimseyi dışarıda bırakmasın
+        if (r.error.code === 'PGRST202' || r.error.code === '42883') return { kurulu: false, yetki: null };
+        throw hata(r.error); }); },
+      hesaplar: function(){ return sb.rpc('ozerp_hesaplar', {}).then(function(r){ if (r.error) throw hata(r.error); return r.data || []; }); },
+      gecmisEkle: function(satir, kisi, ornek, yerine){ return sb.rpc('ozerp_gecmis_ekle', { p_satir: satir, p_kisi: kisi, p_ornek: ornek, p_yerine: yerine || null }).then(function(r){ if (r.error) throw hata(r.error); return r.data; }); } };
+  }
+  // Açılışta hesabın yetkisi alınır. Hesap kimseye bağlı değilse kayıt gelmez: ne yapılacağını söyleyen ekran çıkar, bağlanınca devam eder
+  function hesapYetkisi(sdb, sb, eposta){
+    return sdb.ben().then(function(b){
+      if (!b.kurulu || b.yetki) return b.yetki;
+      return new Promise(function(coz){
+        var ov = byId('girisOverlay'), msg = byId('girisMsg'), tekrar = byId('girisBagsizTekrar');
+        ['girisNormal', 'girisSifreBelirle'].forEach(function(x){ byId(x).style.display = 'none'; });
+        byId('girisBagsiz').style.display = 'flex'; byId('girisBagsizEposta').textContent = eposta; msg.textContent = ''; ov.classList.add('open');
+        tekrar.onclick = function(){
+          tekrar.disabled = true; msg.textContent = '';
+          sdb.ben().then(function(b){
+            tekrar.disabled = false; if (b.kurulu && !b.yetki){ msg.textContent = 'Bu hesap henüz bağlanmamış.'; return; }
+            ov.classList.remove('open'); byId('girisBagsiz').style.display = 'none'; byId('girisNormal').style.display = 'flex'; coz(b.yetki);
+          }, function(e){ tekrar.disabled = false; msg.textContent = 'Denenemedi: ' + supabaseHataMetni(e); });
+        };
+        byId('girisBagsizCikis').onclick = function(){ hesaptanCik(sb); };
+      });
+    });
+  }
+  function hesaptanCik(sb){ kopyaSil().then(function(){ return sb.auth.signOut({ scope: 'local' }); }).then(function(){ location.reload(); }); }
+  // Program açıkken rol, yetki ya da hesap bağlantısı değişirse yetki yeniden alınır; görünen alanlar değiştiyse kayıtlar tazelenir
+  // Hesabın bağlantısı kaldırılırsa sunucu ona bildirim göndermez; bu yüzden açık sayfa beş dakikada bir de sorar
+  var _yetkiZaman = 0, _yetkiImza = '';
+  setInterval(function(){ if (sunucuYetki && !document.hidden && navigator.onLine !== false && !veriEski()) yetkiYenile(true); }, 300000);
+  function yetkiDenetle(){
+    if (!sunucuYetki || !hamDb || !hamDb.ben || veriEski()) return;
+    var c = state.config || {}, e = sunucuYetki.eposta, im = JSON.stringify([c.rolSekmeler, c.rolIzinleri, (state.kullanicilar || []).filter(function(k){ return (k.epostalar || []).indexOf(e) >= 0; }).map(function(k){ return [k.id, k.rol]; })]);
+    if (im === _yetkiImza) return; var ilk = !_yetkiImza; _yetkiImza = im; if (!ilk) yetkiYenile();
+  }
+  function yetkiYenile(hemen){
+    if (_yetkiZaman || !hamDb || !hamDb.ben) return;
+    _yetkiZaman = setTimeout(function(){
+      if (veriEski()){ _yetkiZaman = 0; return; } // cihazdaki kopya ekranda: bağlanınca zaten sorulur
+      hamDb.ben().then(function(b){
+        _yetkiZaman = 0;
+        if (b.kurulu && !b.yetki){ tanimDegisikligiBirak(); kopyasizYenile(); return; } // hesap artık kimseye bağlı değil
+        var eski = sunucuYetki; if (JSON.stringify(eski) === JSON.stringify(b.yetki)) return;
+        sunucuYetki = b.yetki;
+        if (JSON.stringify(eski && eski.alanlar) !== JSON.stringify(b.yetki && b.yetki.alanlar)) hamDb.arkadaTazele();
+        checkUserGate(); renderAll();
+      }, function(){ _yetkiZaman = 0; });
+    }, hemen ? 50 : 1500);
   }
 
   // ---------- r479: cihazdaki veri kopyası (hızlı açılış) ----------
@@ -5939,8 +6038,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   var OTURUM_KEY = 'ozerp_oturum_v1', OTURUM_KALICI_KEY = 'ozerp_oturum_kalici_v1';
   function kaliciOturum(){ try { var x = JSON.parse(localStorage.getItem(OTURUM_KALICI_KEY) || 'null'); return x && x.id ? x : null; } catch(e){ return null; } }
   function oturumId(){
-    try { var s = sessionStorage.getItem(OTURUM_KEY); if (s) return s; } catch(e){}
-    var k = kaliciOturum(); if (!k) return '';
+    try { var s = sessionStorage.getItem(OTURUM_KEY); if (s) return hesabinKisisi(s) ? s : ''; } catch(e){}
+    var k = kaliciOturum(); if (!k || !hesabinKisisi(k.id)) return ''; // r502: bu cihazda başka hesap açık
     // kayıtlı parola izi değiştiyse (parola başka cihazdan değiştirildi) hatırlanan oturum geçersiz
     var kul = (state.kullanicilar || []).find(function(x){ return x.id === k.id; });
     if (kul && kul.parolaHash && !k.iz){ try { localStorage.setItem(OTURUM_KALICI_KEY, JSON.stringify({ id: k.id, iz: kul.parolaHash })); } catch(e){} } // girişte parola yeni belirleniyordu
@@ -6065,7 +6164,11 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     listEl.style.display = bos ? 'none' : '';
     acik.textContent = bos ? 'Henüz kullanıcı yok. İlk yönetici hesabını oluşturun; diğer kullanıcıları sonra Sistem → Kullanıcılar\'dan eklersiniz.' : 'Kullanıcınızı seçin, parolanızı girin.';
     if (bos) return;
-    var liste = state.kullanicilar.slice().sort(function(a, b){ return String(a.ad||'').localeCompare(String(b.ad||''), 'tr'); });
+    var liste = state.kullanicilar.filter(function(k){ return hesabinKisisi(k.id); }).sort(function(a, b){ return String(a.ad||'').localeCompare(String(b.ad||''), 'tr'); });
+    var hs = byId('userGateHesap'), gizli = sunucuYetki && liste.length < state.kullanicilar.length;
+    hs.style.display = gizli ? '' : 'none';
+    hs.innerHTML = gizli ? 'Bu cihazda <b>' + esc(sunucuYetki.eposta) + '</b> hesabı açık. Adınız listede yoksa <button type="button" class="btn secondary small" id="gateHesapCikis">Başka hesapla gir</button>' : '';
+    if (gizli) byId('gateHesapCikis').addEventListener('click', function(){ hesaptanCik(supaIstemci); });
     listEl.innerHTML = liste.map(function(k){
       return '<button type="button" role="option" data-gateuser="'+escAttr(k.id)+'"><span class="gate-avatar">'+esc(gateBasHarf(k.ad))+'</span>'+
         '<span class="gate-ad">'+esc(k.ad)+'<span class="gate-rol">'+esc(kulRol(k))+(parolasiVar(k) ? '' : ' · parola yok')+'</span></span><span class="gate-tik">✓</span></button>';
@@ -6158,7 +6261,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function bagliYaz(sb, oturum){
     byId('statusBox').innerHTML = '<span id="canliDurum"><span class="live">● bağlı</span> — veriler eşzamanlı</span><br><span class="muted">'+esc(oturum.user.email||'')+'</span> <button class="btn secondary small" id="cikisBtn">çıkış</button>';
     // r501: yalnız bu cihazdan çıkılır. Kütüphanenin kendi hâli ("global") aynı hesabı kullanan bütün cihazların oturumunu kapatır
-    byId('cikisBtn').addEventListener('click', function(){ kopyaSil().then(function(){ return sb.auth.signOut({ scope: 'local' }); }).then(function(){ location.reload(); }); });
+    byId('cikisBtn').addEventListener('click', function(){ hesaptanCik(sb); });
     hesapEposta = String(oturum.user.email || '').trim().toLowerCase(); hesapKaydet();
     sb.auth.onAuthStateChange(function(olay){ if (olay === 'SIGNED_OUT') kopyaSil(); }); // hesap kapatıldı ya da başka sekmede çıkış yapıldı
   }
@@ -6193,14 +6296,16 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var yavas = setTimeout(function(){ if (_kopyaAsama === 'geliyor') guncelNotCiz(true); }, 8000);
       try {
         if (navigator.onLine === false) throw { message: 'internet yok' };
-        if (!sb) sb = (await supabaseKutuphanesi()).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+        if (!sb) sb = (await supabaseKutuphanesi()).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, supaAyar());
         var r = await sb.auth.getSession(), oturum = r.data && r.data.session;
         if (!oturum && r.error && supaHesap()) throw r.error; // oturum duruyor, yalnız yenilenemedi (internet)
         if (!oturum || oturum.user.id !== kopya.bilgi.hesap) throw { code: 'oturum' };
         sdb.bagla(sb);
+        var ben = await sdb.ben(); if (ben.kurulu && !ben.yetki) throw { code: 'bos' }; // r502: hesap kimseye bağlı değil, giriş ekranı söyler
+        sunucuYetki = ben.yetki;
         var n = await sdb.tazele();
         _kopyaAsama = ''; _kopyaDb = sdb; supaIstemci = cncSb = sb;
-        guncelNotCiz(); bagliYaz(sb, oturum); eskiVeriBitti(n);
+        guncelNotCiz(); bagliYaz(sb, oturum); eskiVeriBitti(n); checkUserGate();
       } catch(e){
         // hesaptan çıkılmış ya da verileri görme izni kalkmış: kopya silinir, program giriş ekranından açılır
         if (e && (e.code === 'oturum' || e.code === 'bos')){ kopyasizYenile(); return; }
@@ -6240,12 +6345,13 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       if (kopya){ kopyadanAc(kopya); return; }
       try {
         // r371: e-posta girişi bu cihazda kalıcı (yenilenen anahtarla); çıkış yapılmadıkça yeniden sorulmaz
-        var sb = (await supabaseKutuphanesi()).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+        var sb = (await supabaseKutuphanesi()).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, supaAyar());
         supaIstemci = sb;
         var oturum = await supabaseGiris(sb);
         statusBox.innerHTML = '<span class="muted">bağlanıyor…</span>';
         acilisYaz('Veriler yükleniyor…');
         var sdb = createSupabaseDb(sb);
+        sunucuYetki = await hesapYetkisi(sdb, sb, oturum.user.email || '');
         await sdb.hazirla(function(n, top){ acilisYaz('Veriler yükleniyor… ' + fmt(n) + (top ? ' / ' + fmt(top) : '') + ' kayıt', top ? n / top : null); });
         acilisYaz('Ekran hazırlanıyor…', 1);
         db = sdb; supabaseModu = true; cncSb = sb;
@@ -6315,7 +6421,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   function subscribeAll(){
     unsubs.push(db.doc('config/genel').onSnapshot(function(snap){
       state.config = snap.exists ? snap.data() : null;
-      ekConfigHook();
+      ekConfigHook(); yetkiDenetle();
       if (!state.config){
         db.doc('config/genel').set({
           kiraAylik: 1100, digerGiderAylik: 180, aylikMakineSaati: 1400,
@@ -6385,7 +6491,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
 
     unsubs.push(db.collection('kullanicilar').orderBy('ad').onSnapshot(function(snap){
       state.kullanicilar = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
-      checkUserGate(); kopyaDenetle();
+      checkUserGate(); kopyaDenetle(); yetkiDenetle();
       renderAll();
     }, function(){}));
 
@@ -14178,7 +14284,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (denetimSessiz || DENETIM_HARIC[col] || aktifRol() === 'Yönetici') return '';
     // Kullanıcı kayıtlarını yalnız yönetici yönetir; herkes kendi kaydında yalnız kişisel alanları (parola, favoriler…) değiştirebilir
     if (col === 'kullanicilar'){
-      if (id && id === aktifKullaniciId() && islem !== 'sil' && !Object.keys(v || {}).some(function(k){ return k === 'rol' || k === 'aktif'; })) return '';
+      if (id && id === aktifKullaniciId() && islem !== 'sil' && !Object.keys(v || {}).some(function(k){ return k === 'rol' || k === 'aktif' || k === 'epostalar'; })) return '';
       return 'kullanıcıları ve rolleri yalnız yönetici değiştirebilir';
     }
     if (islem === 'sil') return izinVar('sil') ? '' : izinYokMesaji('sil');
@@ -14455,6 +14561,25 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       kaydetYok: !acabilir, kaydetEtiket: 'Kopyasını yeni belge olarak aç', onSave: function(){ setTimeout(function(){ acici.ac(JSON.parse(JSON.stringify(k))); }, 0); } });
     var jb = byId('silinenJson'); if (jb) jb.addEventListener('click', function(){ dosyaIndir('silinen-'+col+'-'+(kayitEtiketi(k) || s.kayitId)+'.json', JSON.stringify(s, null, 1), 'application/json'); });
   }
+  // r502: sunucu yetkisi kuruluysa geçmiş satırını sunucu yazar ("kim" ve "ne zaman" oradan gelir) ve kaydın alanındaki aylık belgeye koyar.
+  // İnternet yoksa satır bekler, sonraki yazmada ya da bağlantı gelince gider. yerine: { id } aynı kişinin son satırı (ayar değişiklikleri birleşir).
+  // Dönen: { id }, satır yazılınca kimliği dolar
+  var _gecmisBekleyen = [], _gecmisGidiyor = false, _sonAyar = null;
+  function paraAyariMi(alanlar){ return Object.keys(alanlar || {}).some(function(k){ return OZEL_ALANLAR.config.indexOf(k) >= 0; }); }
+  function gecmisYaz(satir, kayit, yerine){
+    if (!sunucuYetki || !hamDb || !hamDb.gecmisEkle) return false;
+    var o = {}, oz = OZEL_ALANLAR[satir.koleksiyon] || [];
+    if (kayit && kayit.tur) o.tur = kayit.tur;
+    oz.forEach(function(k){ if (satir.alanlar ? k in satir.alanlar || (yerine && k in (yerine.alanlar || {})) : new RegExp('(^|· )' + k + ':').test(satir.ayrinti || '')) o[k] = 1; }); // maaş gibi bilgi içeren satırı yalnız para alanını gören görür
+    var sira = { id: '' }; _gecmisBekleyen.push({ veri: [temizle(satir), aktifKullaniciId(), o], yerine: yerine, sira: sira }); gecmisGonder(); return sira;
+  }
+  function gecmisGonder(){
+    if (_gecmisGidiyor || !_gecmisBekleyen.length) return; _gecmisGidiyor = true;
+    var g = _gecmisBekleyen[0];
+    hamDb.gecmisEkle.apply(null, g.veri.concat(g.yerine ? g.yerine.id : null)).then(function(id){ g.sira.id = id || ''; _gecmisBekleyen.shift(); return true; }, function(e){ if (!e.code || e.code === 'error') return false; _gecmisBekleyen.shift(); console.warn('İşlem geçmişi yazılamadı', e); return true; })
+      .then(function(devam){ _gecmisGidiyor = false; if (devam) gecmisGonder(); });
+  }
+  window.addEventListener('online', gecmisGonder);
   function denetimliDb(ham){
     if (!ham || ham.__denetimli) return ham;
     hamDb = ham;
@@ -14486,22 +14611,27 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
       var satir = { kullanici: aktifKullaniciAdi() || '-', koleksiyon: col, kayitId: id || '', islem: islem,
         etiket: String(kayitEtiketi(veri) || kayitEtiketi(eski) || '').slice(0,60), ayrinti: ayrinti.slice(0, 220) };
       if (silinenId) satir.silinenId = silinenId;
-      kovaEkle('islemGecmisi', satir).catch(function(){});
+      if (!gecmisYaz(satir, veri || eski)) kovaEkle('islemGecmisi', satir).catch(function(){});
       if (silinenId) silmeGeriAlBildirimi(col, silinenId, eski);
     }
     // Ayar değişikliği: aynı kullanıcının 3 dakika içindeki ayar değişiklikleri tek satırda birleşir (canlı kaydedilen formlar her tuşta yazar)
     function ayarYaz(id, veri, eski){
       var alanlar = ayarFarklari(veri, eski); if (!Object.keys(alanlar).length) return;
       var kim = aktifKullaniciAdi() || '-', simdi = nowISO();
+      var satir = { kullanici: kim, koleksiyon: 'config', kayitId: id || '', islem: 'Güncelleme', etiket: 'Ayarlar', alanlar: alanlar, ayrinti: ayarAyrinti(alanlar).slice(0, 400) };
       var son = (state.islemGecmisi || []).find(function(g){ return g.koleksiyon === 'config' && g.kullanici === kim; });
+      if (sunucuYetki){ if (_sonAyar && _sonAyar.kullanici === kim) son = _sonAyar; if (son && paraAyariMi(son.alanlar) !== paraAyariMi(alanlar)) son = null; } // satır sunucudan daha dönmemiş olabilir; para ayarı ayrı satırda durur
       if (son && son.alanlar && (Date.parse(simdi) - Date.parse(son.olusturma)) < 180000){
         var birlesik = Object.assign({}, son.alanlar);
         Object.keys(alanlar).forEach(function(k){ birlesik[k] = { eski: birlesik[k] ? birlesik[k].eski : alanlar[k].eski, yeni: alanlar[k].yeni }; });
         Object.keys(birlesik).forEach(function(k){ if (birlesik[k].eski === birlesik[k].yeni) delete birlesik[k]; });
+        var g = gecmisYaz(Object.assign({}, satir, { alanlar: birlesik, ayrinti: ayarAyrinti(birlesik).slice(0, 400) }), null, son);
+        if (g){ _sonAyar = Object.assign(g, { kullanici: kim, olusturma: simdi, alanlar: birlesik }); return; }
         kovaGuncelle('islemGecmisi', son.id, { olusturma: simdi, alanlar: birlesik, ayrinti: ayarAyrinti(birlesik).slice(0, 400) }).catch(function(){});
         return;
       }
-      kovaEkle('islemGecmisi', { kullanici: kim, koleksiyon: 'config', kayitId: id || '', islem: 'Güncelleme', etiket: 'Ayarlar', alanlar: alanlar, ayrinti: ayarAyrinti(alanlar).slice(0, 400) }).catch(function(){});
+      var ys = gecmisYaz(satir); if (ys) _sonAyar = Object.assign(ys, { kullanici: kim, olusturma: simdi, alanlar: alanlar });
+      else kovaEkle('islemGecmisi', satir).catch(function(){});
     }
     denetimYaz = yaz;
     function eskiKayit(col, id){ if (col === 'config') return state.config ? Object.assign({}, state.config) : null; var arr = state[KOLEKSIYON_STATE[col] || col]; return Array.isArray(arr) ? arr.find(function(x){ return x.id===id; }) : null; }
@@ -14633,6 +14763,8 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     modalAc({ title: yeni ? 'Yeni kullanıcı' : 'Kullanıcıyı düzenle', kaydetEtiket: 'Kaydet',
       html: '<div class="field"><label>Ad soyad</label><input type="text" id="kuAd" value="'+escAttr(k.ad||'')+'" style="width:100%"></div>'+
         '<div class="field"><label>Rol (ne görebilir)</label><select id="kuRol" style="width:100%">'+rolListesi().map(function(r){ return '<option'+(kulRol(k)===r?' selected':'')+'>'+r+'</option>'; }).join('')+'</select></div>'+
+        (supabaseModu ? '<div class="field"><label>Giriş hesabı (e-posta)</label><input type="text" id="kuEposta" value="'+escAttr(bagliHesaplar(k).join(', '))+'" autocomplete="off" style="width:100%"><div class="helper">Kişinin programa girdiği Supabase hesabı. Birden çoksa virgülle ayırın.'+
+          (bagliOlmayan(k).length ? ' Görülen: <b>'+esc(bagliOlmayan(k).join(', '))+'</b>' : '')+(yeni ? ' Hesabı yoksa Supabase › Authentication › Users › Invite user ile davet edin.' : '')+'</div></div>' : '')+
         (yeni ? parolaAlanlari(true) : '<div class="helper neg" id="pwMsg"></div>'),
       onOpen: function(){ setTimeout(function(){ byId('kuAd').focus(); }, 30); },
       onSave: function(){
@@ -14640,11 +14772,18 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
         if (!ad){ msg.textContent = 'Ad girin.'; return false; }
         if (state.kullanicilar.some(function(x){ return x.id !== k.id && (x.ad||'').toLocaleLowerCase('tr') === ad.toLocaleLowerCase('tr'); })){ msg.textContent = 'Bu adda bir kullanıcı zaten var.'; return false; }
         if (!yeni && kulRol(k) === 'Yönetici' && rol !== 'Yönetici' && !yoneticiSayisi(k.id)){ msg.textContent = 'En az bir yönetici kalmalı.'; return false; }
+        var kayit = { ad: ad, rol: rol }, ep = byId('kuEposta') ? epostaAyir(byId('kuEposta').value) : null;
+        if (ep){
+          var yanlis = ep.filter(function(e){ return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); });
+          if (yanlis.length){ msg.textContent = 'E-posta yanlış görünüyor: ' + yanlis[0]; return false; }
+          if (sunucuYetki && k.id === oturumId() && ep.indexOf(sunucuYetki.eposta) < 0){ msg.textContent = 'Şu an girdiğiniz hesabı (' + sunucuYetki.eposta + ') kendi kaydınızdan kaldıramazsınız.'; return false; }
+          if (ep.join() !== bagliHesaplar(k).join()) kayit.epostalar = ep;
+        }
         if (yeni){
           var p = yeniParolaOku(); if (!p) return false;
-          db.collection('kullanicilar').add(Object.assign({ ad: ad, rol: rol }, parolaKaydi(p))).then(function(){ toast('✓ Kullanıcı eklendi'); }).catch(function(e){ toast('Eklenemedi: '+dbErrMsg(e), true); });
+          db.collection('kullanicilar').add(Object.assign(kayit, parolaKaydi(p))).then(function(){ toast('✓ Kullanıcı eklendi'); }).catch(function(e){ toast('Eklenemedi: '+dbErrMsg(e), true); });
         } else {
-          db.collection('kullanicilar').doc(k.id).update({ ad: ad, rol: rol }).then(function(){ toast('✓ Kaydedildi'); }).catch(function(e){ toast('Kaydedilemedi: '+dbErrMsg(e), true); });
+          db.collection('kullanicilar').doc(k.id).update(kayit).then(function(){ toast('✓ Kaydedildi'); }).catch(function(e){ toast('Kaydedilemedi: '+dbErrMsg(e), true); });
         }
         return true;
       } });
@@ -14669,14 +14808,54 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     if (wrap.__sonHtml !== html){ wrap.innerHTML = html; wrap.__sonHtml = html; }
     var h = byId('kullaniciHesap'), hh = supabaseModu ? hesapNotlari() : '';
     if (h.__sonHtml !== hh){ h.innerHTML = hh; h.__sonHtml = hh; }
+    var y = byId('sunucuYetkisi'), yh = supabaseModu && aktifRol() === 'Yönetici' ? sunucuYetkiHtml() : '';
+    if (y.__sonHtml !== yh){ y.innerHTML = yh; y.__sonHtml = yh; }
   }
   EK_HER_ZAMAN.push(renderKullaniciListe);
+  // ---------- r502: sunucu yetkisi bölümü (yalnız yönetici) ----------
+  // Kişinin bağlı hesapları (epostalar) yetkiyi belirler, yalnız yönetici yazar; görülen hesaplar (hesaplar) yalnız öneridir
+  function epostaAyir(m){ return String(m || '').toLowerCase().split(/[,;\s]+/).filter(function(e, i, a){ return e && a.indexOf(e) === i; }); }
+  function bagliHesaplar(k){ return k && Array.isArray(k.epostalar) ? k.epostalar : []; }
+  function bagliOlmayan(k){ var b = bagliHesaplar(k); return hesaplari(k).filter(function(e){ return b.indexOf(e) < 0; }); }
+  var _sunucuHesap = null, _sunucuHesapZaman = 0, _yetkiBetigi = null;
+  function sunucuYetkiHtml(){
+    var K = state.kullanicilar, tarih = function(z){ return z ? kvTarihTR(String(z).slice(0, 10)) : ''; }, li = [];
+    var bekleyen = K.filter(function(k){ return bagliOlmayan(k).length; }), eksik = K.filter(function(k){ return !bagliHesaplar(k).length && !hesaplari(k).length; });
+    var oner = bekleyen.length ? 'Bağlanmayı bekleyen: ' + bekleyen.map(function(k){ return '<b>' + esc(k.ad) + '</b> → ' + esc(bagliOlmayan(k).join(', ')); }).join(' · ') + ' <button class="btn secondary small" id="hesapBagla">Hepsini bağla</button>' : '';
+    if (sunucuYetki){
+      if (aktifSekme() === 'kullanicilar' && hamDb.hesaplar && Date.now() - _sunucuHesapZaman > 60000){ _sunucuHesapZaman = Date.now(); hamDb.hesaplar().then(function(l){ _sunucuHesap = l; renderKullaniciListe(); }, function(){}); }
+      var bagsiz = (_sunucuHesap || []).filter(function(h){ return !K.some(function(k){ return bagliHesaplar(k).indexOf(h.eposta) >= 0; }); });
+      if (bagsiz.length) li.push('Kimseye bağlı olmayan hesap (kayıt göremez): ' + bagsiz.map(function(h){ return '<b>' + esc(h.eposta) + '</b>' + (h.son ? ' <span class="muted">(son giriş ' + tarih(h.son) + ')</span>' : ''); }).join(', ') + '. İlgili kullanıcının "Düzenle" penceresinden ekleyin.');
+      var hesapsiz = K.filter(function(k){ return !bagliHesaplar(k).length; });
+      if (hesapsiz.length) li.push('<span class="neg">Giriş hesabı yok, giremez:</span> ' + hesapsiz.map(function(k){ return '<b>' + esc(k.ad) + '</b>'; }).join(', '));
+      return '<div class="helper"><b>Sunucu yetkisi: <span class="pos">açık</span></b>. Rol yetkileri veritabanında da uygulanıyor; herkes yalnız rolünün gördüğü kayıtları alır.' + (li.length ? '<ul><li>' + li.join('</li><li>') + '</li></ul>' : '') + '</div>';
+    }
+    if (oner) li.push(oner);
+    if (eksik.length) li.push('Hesabı bilinmeyen: ' + eksik.map(function(k){ return '<b>' + esc(k.ad) + '</b>'; }).join(', ') + '. Bir kez girmelerini bekleyin ya da "Düzenle" ile e-postasını yazın.');
+    var hazir = K.length && !eksik.length && !bekleyen.length;
+    if (hazir && _yetkiBetigi === null){ _yetkiBetigi = ''; fetch('supabase/yetki.sql', { cache: 'no-store' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){ _yetkiBetigi = /ozerp_ben/.test(t) ? t : ''; }, function(){}); }
+    li.push(hazir ? 'Herkes bağlı. Son adım: betiği kopyalayıp Supabase › SQL Editor\'de çalıştırın, sonra herkes sayfayı bir kez yenilesin. <button class="btn secondary small" id="betikKopyala">Betiği kopyala</button> <a href="https://github.com/fatihozinal-bit/ozerp/blob/main/supabase/README.md" target="_blank" rel="noopener">adımlar</a>'
+      : 'Herkes bağlanınca kurulum adımı burada açılır.');
+    return '<div class="helper"><b>Sunucu yetkisi: kapalı</b>. Rol yetkileri programın ekranlarında uygulanıyor; açılınca veritabanında da uygulanır. Giriş ve parolalar değişmez.<ul><li>' + li.join('</li><li>') + '</li></ul></div>';
+  }
+  byId('sunucuYetkisi').addEventListener('click', function(e){
+    if (aktifRol() !== 'Yönetici') return;
+    if (e.target.closest('#hesapBagla')){
+      var l = state.kullanicilar.filter(function(k){ return bagliOlmayan(k).length; });
+      onayIste('Bu hesaplar yanlarındaki kişinin yetkisini alacak:\n\n' + l.map(function(k){ return '• ' + bagliOlmayan(k).join(', ') + ' → ' + k.ad + ' (' + kulRol(k) + ')'; }).join('\n'), 'Bağla', function(){
+        Promise.all(l.map(function(k){ return db.collection('kullanicilar').doc(k.id).update({ epostalar: bagliHesaplar(k).concat(bagliOlmayan(k)) }); }))
+          .then(function(){ toast('✓ Hesaplar bağlandı'); }, function(x){ toast('Kaydedilemedi: '+dbErrMsg(x), true); });
+      });
+    } else if (e.target.closest('#betikKopyala')){
+      if (_yetkiBetigi) panoyaYaz(_yetkiBetigi, 'Betik kopyalandı; Supabase › SQL Editor\'e yapıştırıp Run deyin'); else toast('Betik alınamadı, sayfayı yenileyip yeniden deneyin.', true);
+    }
+  });
   // r501: kişinin programa girdiği Supabase hesapları (hesapKaydet yazar), en son kullanılan önce
   function hesaplari(k){ var h = k.hesaplar || {}; return Object.keys(h).sort(function(a, b){ return h[a].g < h[b].g ? 1 : -1; }); }
   function hesapYazisi(k){
     if (!supabaseModu) return '';
-    var l = hesaplari(k); if (!l.length) return ' · <span class="muted">hesabı henüz görülmedi</span>';
-    return ' · ' + l.map(function(e){ return esc(e) + ' <span class="muted">(' + kvTarihTR(k.hesaplar[e].g) + ')</span>'; }).join(', ');
+    var l = hesaplari(k), b = bagliHesaplar(k).filter(function(e){ return l.indexOf(e) < 0; }); if (!l.length && !b.length) return ' · <span class="muted">hesabı henüz görülmedi</span>';
+    return ' · ' + l.map(function(e){ return esc(e) + ' <span class="muted">(' + kvTarihTR(k.hesaplar[e].g) + ')</span>'; }).concat(b.map(function(e){ return esc(e) + ' <span class="muted">(henüz girilmedi)</span>'; })).join(', ');
   }
   // Listenin altındaki notlar: hesabı bilinmeyenler, ortak kullanılan hesaplar, rolü yazılmamış kullanıcılar
   function hesapNotlari(){
@@ -15695,18 +15874,18 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     var tek = o.teklifId ? state.teklifler.find(function(t){ return t.id===o.teklifId; }) : (sip && sip.teklifId ? state.teklifler.find(function(t){ return t.id===sip.teklifId; }) : null);
     if (!sip && tek) sip = state.siparisler.find(function(s){ return s.teklifId===tek.id; });
     function chip(tab, id, metin){ return '<span class="chip" data-git="'+tab+'|'+id+'">'+esc(metin)+'</span>'; }
-    var par = [];
-    if (tek) par.push(chip('teklifler', tek.id, tek.teklifNo+(tek.revizyon?'/R'+tek.revizyon:'')));
+    var par = [], gor = function(tab, l){ return l.length && sekmeIzinli(tab); }; // r502: rolün açamadığı sayfanın belgesi yazılmaz
+    if (tek && sekmeIzinli('teklifler')) par.push(chip('teklifler', tek.id, tek.teklifNo+(tek.revizyon?'/R'+tek.revizyon:'')));
     if (sip){
-      par.push(chip('siparisler', sip.id, sip.siparisNo));
+      if (sekmeIzinli('siparisler')) par.push(chip('siparisler', sip.id, sip.siparisNo));
       var ies = state.isemirleri.filter(function(ie){ return ie.siparisId===sip.id; });
-      if (ies.length) par.push(ies.map(function(ie){ return chip('isemirleri', ie.id, ie.isEmriNo); }).join(' '));
+      if (gor('isemirleri', ies)) par.push(ies.map(function(ie){ return chip('isemirleri', ie.id, ie.isEmriNo); }).join(' '));
       var irs = state.sevkiyatlar.filter(function(i){ return i.siparisId===sip.id; });
-      if (irs.length) par.push(irs.map(function(i){ return chip('sevkiyat', i.id, i.irsaliyeNo+(i.durum === 'İptal' ? ' (iptal)' : '')); }).join(' '));
+      if (gor('sevkiyat', irs)) par.push(irs.map(function(i){ return chip('sevkiyat', i.id, i.irsaliyeNo+(i.durum === 'İptal' ? ' (iptal)' : '')); }).join(' '));
       var fts = state.faturalar.filter(function(f){ return f.siparisId===sip.id; });
-      if (fts.length) par.push(fts.map(function(f){ return chip('faturalar', f.id, f.faturaNo+(f.durum === 'İptal' ? ' (iptal)' : '')); }).join(' '));
+      if (gor('faturalar', fts)) par.push(fts.map(function(f){ return chip('faturalar', f.id, f.faturaNo+(f.durum === 'İptal' ? ' (iptal)' : '')); }).join(' '));
       var tah = state.tahsilatlar.filter(function(t){ return fts.some(function(f){ return f.id===t.faturaId; }); });
-      if (tah.length) par.push(tah.map(function(t){ return '<span class="chip" data-git="carihesap|'+t.id+'">tahsilat '+euro(t.tutar)+'</span>'; }).join(' '));
+      if (gor('carihesap', tah)) par.push(tah.map(function(t){ return '<span class="chip" data-git="carihesap|'+t.id+'">tahsilat '+euro(t.tutar)+'</span>'; }).join(' '));
     }
     if (par.length < 2) return '';
     return '<div class="belge-akisi"><span class="muted">Belge akışı:</span> '+par.join(' <span class="ok">→</span> ')+'</div>';
@@ -27519,7 +27698,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
           Promise.all(idler.map(function(g){ return kovaSil('islemGecmisi', g); }))
             .then(function(){ toast('✓ Kayıt silindi, işlem geçmişinden de kaldırıldı'); gitSekme('islemgecmisi'); EK_RENDER.islemgecmisi(); })
             .catch(function(e){ toast('Geçmiş satırları silinemedi: '+dbErrMsg(e), true); });
-        }, 600);
+        }, sunucuYetki ? 2000 : 600); // sunucunun yazdığı satır canlı bildirimle gelir
         return;
       }
       var acik = (ov && ov.classList.contains('open')) || (byId('formOverlay') && byId('formOverlay').classList.contains('open'));
@@ -27812,12 +27991,24 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
     await dosyaIndir('ozerp-tasima-'+todayISO()+'.json', JSON.stringify({ surum: TASIMA_SURUM, tarih: nowISO(), belgeler: belgeler }), 'application/json');
     byId('tasimaMsg').textContent = belgeler.length+' belge indirildi.';
   }
+  // r502: yetki kuruluysa dosyada hesabı yazmayan kullanıcının bugünkü bağlantısı korunur (kimse dışarıda kalmasın); kurulu değilse
+  // gece yedeğindeki ayrı belgeler (maaş, para ayarları) kendi kayıtlarına katılır
+  function tasimaHazirla(l){
+    if (sunucuYetki) return l.map(function(b){
+      var k = b.col === 'kullanicilar' && !(b.data.epostalar || []).length && state.kullanicilar.find(function(x){ return x.id === b.id; });
+      return k && k.epostalar ? { col: b.col, id: b.id, data: Object.assign({}, b.data, { epostalar: k.epostalar }) } : b;
+    });
+    var oz = {}, asil = function(b){ return /Ozel$/.test(b.col) && OZEL_ALANLAR[b.col.slice(0, -4)] ? b.col.slice(0, -4) : ''; };
+    l.forEach(function(b){ if (asil(b)) oz[asil(b) + '/' + b.id] = b.data; });
+    return l.filter(function(b){ return !asil(b); }).map(function(b){ var o = oz[b.col + '/' + b.id]; return o ? { col: b.col, id: b.id, data: Object.assign({}, b.data, o) } : b; });
+  }
   function tasimaYukle(dosya){
     var kaynak = hamDb || db; if (!kaynak){ toast('Veri bağlantısı yok.', true); return; }
     dosya.text().then(function(metin){
       var v; try { v = JSON.parse(metin); } catch(e){ v = null; }
       if (!v || v.surum !== TASIMA_SURUM || !Array.isArray(v.belgeler)){ byId('tasimaMsg').textContent = 'Bu bir OZerp taşıma dosyası değil.'; return; }
-      var belgeler = v.belgeler.filter(function(b){ return b && b.col && b.id && b.data && typeof b.data === 'object'; });
+      if (sunucuYetki && aktifRol() !== 'Yönetici'){ byId('tasimaMsg').textContent = 'Taşıma dosyasını yalnız yönetici yükleyebilir.'; return; }
+      var belgeler = tasimaHazirla(v.belgeler.filter(function(b){ return b && b.col && b.id && b.data && typeof b.data === 'object'; }));
       confirmSil(belgeler.length+' belge bu veritabanına yüklenecek ('+String(v.tarih||'').slice(0,10)+' tarihli dosya). Aynı kimlikli kayıtların üzerine yazılır. Devam edilsin mi?', async function(){
         byId('tasimaMsg').textContent = 'Yükleniyor…';
         try {
@@ -28057,7 +28248,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   }
   var _eskiGecmisTemizlendi = false;
   function eskiIslemGecmisiniTemizle(){
-    if (_eskiGecmisTemizlendi || veriEski() || !kovaDocs.islemGecmisi || !Object.keys(kovaDocs.islemGecmisi).length) return;
+    if (_eskiGecmisTemizlendi || veriEski() || (sunucuYetki && !sunucuYetki.yonetici) || !kovaDocs.islemGecmisi || !Object.keys(kovaDocs.islemGecmisi).length) return;
     _eskiGecmisTemizlendi = true;
     var sinir = tarihEkle(todayISO(), -92).slice(0,7);
     Object.keys(kovaDocs.islemGecmisi).forEach(function(id){ var d = kovaDocs.islemGecmisi[id]; if (d.ay < sinir && hamDb) hamDb.doc('islemGecmisi/'+id).delete().catch(function(){}); });
@@ -28379,7 +28570,7 @@ TÜFE, değişim rozetindeki "enflasyondan arındırılmış" kıyas içindir.</
   // kayıtlara satır yazmak her üç ayda bir binlerce satırı yeniden yazan bir döngü kuruyordu. Satırlar tek seferde yazılır.
   var _gecmisTamamlandi = false, _gecmisTamamlaZaman = null;
   function gecmisEksikleriniTamamla(){
-    if (_gecmisTamamlandi || !db || !aktifKullaniciAdi() || !kovaDocs.islemGecmisi || !tumVeriGeldi()) return;
+    if (_gecmisTamamlandi || sunucuYetki || !db || !aktifKullaniciAdi() || !kovaDocs.islemGecmisi || !tumVeriGeldi()) return;
     if (!_gecmisTamamlaZaman){ _gecmisTamamlaZaman = setTimeout(function(){ _gecmisTamamlaZaman = null; gecmisEksikleriniTamamla(); }, 2500); return; }
     _gecmisTamamlandi = true;
     var var_ = {}; (state.islemGecmisi || []).forEach(function(g){ if (g.kayitId) var_[g.kayitId] = 1; });

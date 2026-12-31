@@ -103,6 +103,18 @@ Test şunlara bakar:
    "Sayfasında aç" onu bulmalıdır. Maliyet, maaş ve yetkisi olmayan sayfanın kaydı çıkmamalı. Telefonda tablolar kesilmemeli, Geri önce kaydı kapatmalı.
 26. **Kim hangi hesapla giriyor?** (`hesap.js`, r501) Giriş yapan kişinin Supabase hesabı kendi kaydına yazılmalı (haftada bir), işlem geçmişine yazılmamalı. Kullanıcılar
    ekranı hesabı görülmeyen kişiyi, farklı rollerin ortak kullandığı hesabı ve rolü seçilmemiş kullanıcıyı söylemeli. "çıkış" yalnız o cihazın oturumunu kapatmalı.
+   r502: sunucu yetkisi kurulu değilken giriş değişmemeli; yönetici görülen hesapları tek onayla kişilere bağlamalı, herkes bağlanınca kurulum betiği verilmeli.
+
+**Sunucu yetkisi** (`test/yetki/`, r502) ayrı denenir; boş bir PostgreSQL gerekir (`PGHOST`, `PGUSER`, `PGPASSWORD`), gerçek veriye bağlanmaz. Kendi veritabanlarını
+(`ozerp_yetki_test`, `ozerp_yetki_uu`) silip yeniden açar. Hepsi birden: `cd test && npm run yetki`.
+- `sql.js` `supabase/yetki.sql`'i Supabase taklidiyle kurar: eksik varken hiçbir şey değiştirmeden duruyor mu, birisi kayıt yaparken çalışınca ikisi de tamamlanıyor mu,
+  her rol yalnız kendi alanlarını mı görüyor, neyi ekleyip değiştirip silebiliyor, geri alınca kurallar ve veri birebir eski hâline dönüyor mu. SQL'deki kurallar programdaki
+  varsayılan yetkilerle (`alan.js`) karşılaştırılır.
+- `uctan-uca.js` programı gerçek Supabase kütüphanesiyle, sekiz cihazda sekiz rolle açar. Betik **sayfalar açıkken** kurulur: herkes yeniledikten sonra parolasız içeride mi,
+  ortak tablet, bağlanmamış hesap, yeni çalışan, rolü değişen ve hesabı kaldırılan kişi ne görüyor, geri alınca herkes giriyor mu.
+- `sayfa.js` (PostgreSQL gerekmez) her sayfayı yalnız o sayfayı gören bir rolle iki kez açar: tam veriyle ve sunucunun o role göndereceği veriyle. Yazılar aynı olmalı.
+  Sayfanın kayıtlarından bir kısmı sağdaki panelde de (r500) açılıp aynı yolla karşılaştırılır.
+  Yeni bir sayfa para ya da satış bilgisi gösteriyorsa burada fark çıkar.
 
 **Köprü programı** (`node test/kopru.js`, yaklaşık 15 sn) ayrı denenir: taklit bir Fanuc kontrolü, sinyal modülü ve OzERP (`kopru-taklit.js`) ile okuma,
 parça sayımı, gece yarısı, internet kesintisi, yanlış anahtar ve menü denenir. Rastgele üretilen üçer günlük senaryolarda köprünün saydığı adet ve
@@ -120,6 +132,8 @@ GitHub'da her push'ta ve pull request'te kendiliğinden çalışır (Actions ›
 cd test && npm install && npx playwright install chromium && cd ..
 node test/calistir.js
 ```
+
+- Tam test yaklaşık yedi dakika sürer. `--parca 1/3`, `--parca 2/3` ve `--parca 3/3` ayrı pencerelerde aynı anda çalıştırılırsa aynı denetimler daha kısa sürede biter.
 
 - `node test/sunucu.js` komutu programı örnek veriyle http://localhost:8095/ adresinde açar (elle bakmak için). Ekranın üstünde TEST ORTAMI yazar.
 - Bir hesabı **bilerek** değiştirdiyseniz `node test/calistir.js --guncelle` beklenen değerleri yeniden yazar. Kaydetmeden önce

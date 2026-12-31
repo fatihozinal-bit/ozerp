@@ -419,3 +419,20 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   ötekiler en geç bir saat içinde e-posta girişine düşüyordu. Artık yalnız o cihaz çıkar (`scope: 'local'`). r462 / r463 yayınındaki "giremiyoruz" şikâyetinin nedeni bu olabilir;
   o sürümler taklit bulutta bütün rollerle denendi, programda kilitlenme bulunamadı.
 - `test/hesap.js` denetler.
+
+### r502: rol yetkileri veritabanında da uygulanır — yayın onayı bekliyor
+
+- Kullanıcı: "Sunucu yetkisine başla". r462 / r463'teki ilk deneme "diğer kullanıcılar giremiyor" diye geri alınmıştı; bu yüzden giriş yolu bu kez **hiç değişmez**:
+  Supabase hesabı → "Kim kullanıyor?" → parola. Betik (`supabase/yetki.sql`) kurulana kadar program eskisi gibi çalışır; adımlar `supabase/README.md`.
+- **Yetki hesaba bağlanır, kişiler hesaba:** `kullanicilar.epostalar` (yalnız yönetici yazar). r501'in kaydettiği hesaplar yalnız öneridir; yönetici Kullanıcılar ekranında tek
+  onayla bağlar. Ortak hesap (atölye tableti) bağlı kişilerin yetkisini birden alır. Listede yalnız o hesabın kişileri görünür, "Başka hesapla gir" düğmesi vardır.
+- **Kimse sessizce dışarıda kalmaz:** betik, hesabı bağlı olmayan kullanıcı ya da kimseye bağlı olmayan kullanılan hesap varsa adlarını yazıp hiçbir şeyi değiştirmeden durur.
+  Bağlı olmayan hesapla girilirse ne yapılacağını söyleyen ekran çıkar. Son yöneticinin hesabı kaldırılamaz.
+- **Açık sayfalar:** betik program açıkken kurulur ya da geri alınırsa, rol / yetki / bağlantı değişirse sayfa yetkisini kendisi yeniler. r502'den eski açık sayfa kayıt yapamaz,
+  "sayfayı yenileyin" der (istek başlığında program sürümü).
+- **Alanlar:** genel / satis / para / yonetici. Maaş ve telefon `personelOzel`, para ayarları `configOzel` belgesine ayrılır; program okurken birleştirir (`OZEL_ALANLAR`, `birlesik`).
+  Kapasite planının üretim kısmı `kapasiteUretim` adıyla herkese gelir: Özet'teki plan yüzdesi ve Kapasite Doluluk bütün rollerde aynı kalır.
+- İşlem geçmişini sunucu yazar (`gecmisYaz` → `ozerp_gecmis_ekle`); internet yoksa satır bekler. Belge akışı yalnız rolün açabildiği sayfaların belgelerini gösterir.
+- **Denemede bulunan:** betik birisi kayıt yaparken çalışınca ikisi birbirini kilitleyebiliyordu; betik artık önce tabloyu ayırır, kayıt yapan birkaç saniye bekler.
+- Geri alma: `supabase/yetki-geri-al.sql`. `test/yetki/` (üç test) ve `test/hesap.js` denetler; GitHub'da `yetki` işi her push'ta çalışır.
+- Yeni sayfa ya da yeni kayıt türü eklenince: para / satış bilgisiyse `ozerp_alan` (yetki.sql) ve `test/yetki/alan.js` birlikte güncellenir, `test/yetki/sayfa.js` farkı gösterir.

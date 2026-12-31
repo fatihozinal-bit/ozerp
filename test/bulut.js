@@ -83,6 +83,7 @@ function sahteBulut(veri){
       const yazildi = async (tur, y, eski, kod, v) => { if (B.yayin) B.yayin(tur, y, B.docs[y], eski); if (B.sonra && await B.sonra(m, y) === false) return r.abort('connectionreset'); return yanit(r, kod, v); };
       const kimlik = y => { const i = y.lastIndexOf('/'); return { col: y.slice(0, i), id: y.slice(i + 1) }; };
       if (u.pathname === '/rest/v1/rpc/doc_merge'){ const y = govde.p_col + '/' + govde.p_id; B.yazma.push(['merge', y, govde.p_patch]); if (!B.docs[y]) return yanit(r, 200, null); B.docs[y] = Object.assign({}, B.docs[y], govde.p_patch); return yazildi('UPDATE', y, null, 200, null); }
+      if (u.pathname.startsWith('/rest/v1/rpc/')) return yanit(r, 404, { code: 'PGRST202', details: null, hint: null, message: 'Could not find the function public.' + u.pathname.split('/').pop() + ' in the schema cache' }); // kurulu olmayan işlev
       if (u.pathname !== '/rest/v1/docs') return yanit(r, 200, []);
       if (B.ret && m !== 'GET' && B.ret(m === 'POST' ? [].concat(govde)[0].col + '/' + [].concat(govde)[0].id : es('col') + '/' + es('id'))) return yanit(r, 403, { code: '42501', details: null, hint: null, message: 'new row violates row-level security policy for table "docs"' });
       if (m === 'POST'){

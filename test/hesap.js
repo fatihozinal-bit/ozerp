@@ -41,6 +41,23 @@ async function hesapDene(tarayici, saat){
       tut('hepsi tamamsa söyler', await not(a), ['Herkesin hangi hesapla girdiği belli, ortak kullanılan hesap yok.']);
       await S.kapat();
     },
+    async function hesapBagla(){
+      // r502: sunucu yetkisi kurulu değilken giriş eskisi gibidir; yönetici görülen hesapları onaylayıp kişilere bağlar, herkes bağlanınca betik verilir
+      const S = await kur([Y1, OP]), [a, b] = S.C, B = S.B, ep = id => B.docs['kullanicilar/' + id].epostalar, bolum = c => c.p.evaluate(() => document.getElementById('sunucuYetkisi').textContent);
+      await bekle(() => ['k1', 'k2'].every(k => B.docs['kullanicilar/' + k].hesaplar));
+      await a.yap("gitSekme('kullanicilar')"); await a.bekle(() => document.querySelector('#hesapBagla'));
+      const m = await bolum(a);
+      tut('kurulu değilken söyler', [await a.yap('sunucuYetki'), /yetkisi: kapalı/.test(m), /Bağlanmayı bekleyen: Operatör İki → atolye@example\.com · Yönetici Bir → patron@example\.com/.test(m), /Hesabı bilinmeyen: Yönetici Üç/.test(m), !!(await a.p.$('#betikKopyala'))], [null, true, true, true, false]);
+      tut('yönetici olmayan bölümü görmez', await b.yap("(renderKullaniciListe(), document.getElementById('sunucuYetkisi').textContent)"), '');
+      await a.p.click('#hesapBagla'); await a.p.click('#confirmOverlay.open .btn:has-text("Bağla")'); await bekle(() => ep('k1') && ep('k2'));
+      tut('görülen hesap bağlanır', [ep('k1'), ep('k2'), ep('k3')], [['patron@example.com'], ['atolye@example.com'], undefined]);
+      await a.p.click('[data-kuduz="k3"]'); await a.bekle(() => document.activeElement.id === 'kuAd'); /* imleç açılıştan 30 ms sonra Ad kutusuna gider */ await a.p.fill('#kuEposta', 'üç@ornek'); await a.p.click('#formKaydet');
+      tut('yanlış e-posta kabul edilmez', await a.p.textContent('#pwMsg'), 'E-posta yanlış görünüyor: üç@ornek');
+      await a.p.fill('#kuEposta', 'Uc@Example.com, uc@example.com'); await a.p.click('#formKaydet'); await bekle(() => ep('k3')); await a.bekle(() => document.querySelector('#betikKopyala')).catch(() => {});
+      tut('elle yazılan bağlanır, betik verilir', [ep('k3'), !!(await a.p.$('#betikKopyala'))], [['uc@example.com'], true]);
+      tut('kimse dışarıda kalmaz', [await a.yap('aktifKullaniciId()'), await b.yap('aktifKullaniciId()')], ['k1', 'k2']);
+      await S.kapat();
+    },
     async function cikisYalnizBuCihaz(){
       // Aynı hesap iki cihazda açık: birinde çıkış yapılınca öteki yeniden açıldığında e-posta girişi istememeli
       const S = await kur([Y1, OP]), [a, b] = S.C, B = S.B;
