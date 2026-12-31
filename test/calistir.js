@@ -31,6 +31,7 @@ const { ikiCihazDene } = require('./ikicihaz');
 const { dovizDene } = require('./doviz');
 const { maasDene } = require('./maas');
 const { numaraDene } = require('./numara');
+const { aramaDene } = require('./arama');
 
 const BEKLENEN = path.join(__dirname, 'beklenen.json');
 const SAAT = '2026-12-08T10:00:00+03:00';
@@ -404,6 +405,12 @@ async function sagTikTara(p, sekmeler){
     [['iki cihazda kayıt', '; ikisinin satırı da kalır, stok ikisini de sayar'], ['₺ / $ / € sipariş', '; fatura, irsaliye, iade ve risk kendi para biriminden çevrilir'], ['maaş hesabı', '; her ay kendi yılının asgari ücreti ve dilimleriyle'], ['belge numarası', '; aynı numara iki kez verilmez, kaydedilemeyen numara boşa gitmez']].forEach(([ad, son], i) => {
       const x = r498[i]; console.log((x.l.length ? '✗ ' : '✓ ') + ad + ': ' + x.n + ' denetim' + (x.l.length ? ', ' + x.l.length + ' hata:\n  ' + x.l.join('\n  ') : son)); if (x.l.length) sonuc = 1;
     });
+    // 25) r500: her yerde arama (belgelerin satırları dahil) ve sağda açılan kayıt
+    const ar = await aramaDene(p), l25 = ar.l.concat(hatalar.splice(0));
+    const kayit25 = await p.evaluate(() => window.__ozerp.hesapla('errorLog.slice()'));
+    if (kayit25.length) l25.push('ekrandaki hata kaydı: ' + kayit25.join(' | '));
+    console.log((l25.length ? '✗' : '✓') + ' her yerde arama: ' + ar.n + ' denetim' + (l25.length ? ', ' + l25.length + ' hata:\n  ' + l25.join('\n  ') : '; belgenin satırı bulunur, kayıt sayfadan çıkmadan sağda açılır, yetkisiz kayıt çıkmaz'));
+    if (l25.length) sonuc = 1;
   } catch (e){
     console.log('✗ test çalışamadı: ' + (e && e.stack || e));
     sonuc = 1;

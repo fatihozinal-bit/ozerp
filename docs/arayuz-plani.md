@@ -391,3 +391,20 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - **Kapsamadığı:** r498 ve öncesinde açık kalan cihaz numarayı eski yolla alır; düzeltme bütün cihazlar yeni sürümü yükleyince tamamdır. Bağlantı tam numara ayrılırken koparsa
   arada bir numara boş kalabilir.
 - `test/numara.js` denetler.
+
+### r500: her yerde arama, kayıt sağda açılır
+
+- Kullanıcı: "Bir arama çubuğuna ne yazarsak her yerde arasın; sadece fatura değil, faturanın içindeki satırda bile. Alış faturası, satış vs. tıklayınca sağda görüntü açılsın,
+  hareket fişi görünsün."
+- **Arama:** kutu artık belgelerin satırlarına ve bütün yazılı alanlarına bakar: kalemin adı, açıklaması, tutarı, lotu; plaka, sözleşme no, not… Yeni aranan türler: kur farkı, vergi
+  ödemesi, virman, kredi, teminat mektubu, fason, fiyat, ölçü aleti, sabit kıymet, bakım, duruş, vardiya devri, İSG, üretim ve stok hareketi. Tutar noktalı ya da noktasız yazılabilir.
+- **Liste:** en iyi eşleşme üstte (kart, belge no, firma; sonra alanlar, sonra satırlar), üretim ve stok hareketi en sonda. Üstteki düğmeler türe süzer ve kaç tane bulunduğunu yazar.
+  Belgenin içinde bulunduysa bulunan satır sonucun altında yazar.
+- **Sağdaki kayıt** (`m29_fis.js`): sayfa değişmez, liste açık kalır. Belgenin alanları, satırları (bulunan işaretli), toplamı ve kalanı, bağlı kayıtları, stok hareketleri ve muhasebe
+  fişi; caride hesap, stokta kart hareketleri. İçindeki bağlantılar aynı yerde açılır, ‹ geri döner. Panel yalnız gösterir: "Düzenle" ve "Sayfasında aç" eski yola gider.
+  1000 px'ten dar ekranda tam ekrandır; Geri önce onu kapatır.
+- **Yetki:** kişinin göremediği sayfanın kaydı ne listede ne panelde çıkar. Kartlardaki maliyet ve maaş alanları kimsede aranmaz, panelde yazmaz; bordro, avans ve izin kayıtları aramada yoktur.
+- Barkod ve QR okuma değişmedi: tam numara kaydın kendi sayfasını açar. Kutuya yazıp Enter'a basınca kayıt sağda açılır, yazı seçili kalır (sonraki okutma eskinin yerine yazılır).
+- Programın kendi yazdığı muhasebe fişleri ayrı sonuç olarak çıkmaz, belgesinin panelinde görünür.
+- Dizin kutuya girilince arka planda hazırlanır ve liste değişmedikçe yeniden kurulmaz.
+- `test/arama.js` denetler.
