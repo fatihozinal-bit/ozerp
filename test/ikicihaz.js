@@ -21,7 +21,7 @@ function ciftCihaz(tarayici, saat){
       cihazlar.forEach(C => { if (C.canli) C.p.evaluate(o => { (window.__canli || []).forEach(x => { if (x[0] === 'docs') x[1](o); }); }, o).catch(() => {}); }); };
     await Promise.all(kisiler.map(async (k, i) => {
       const ctx = await tarayici.newContext({ viewport: { width: 1300, height: 900 }, timezoneId: 'Europe/Istanbul', locale: 'tr-TR', serviceWorkers: 'block' }); await B.kur(ctx);
-      await ctx.addInitScript(a => { localStorage.setItem(a[0], JSON.stringify(a[1])); }, [OTURUM, B.oturumNesnesi()]);
+      await ctx.addInitScript(a => { localStorage.setItem(a[0], JSON.stringify(a[1])); }, [OTURUM, Object.assign(B.oturumNesnesi(), k[2] && { user: Object.assign({}, B.kullanici, { email: k[2] }) })]); // k: [kişi, parola, giriş hesabı]
       const p = await ctx.newPage(), C = cihazlar[i] = { p, canli: true }; await p.clock.setFixedTime(new Date(saat));
       p.on('pageerror', e => hatalar.push('sayfa hatası: ' + e.message)); p.on('dialog', d => d.dismiss().catch(() => {}));
       C.yap = x => p.evaluate(x => window.__ozerp.hesapla(x), x);

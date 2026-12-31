@@ -36,7 +36,7 @@ const KUTUPHANE = '(' + function(){
             return { data: { session: null }, error: r.error }; });
         },
         onAuthStateChange: function(f){ dinle.push(f); return { data: { subscription: { unsubscribe: function(){} } } }; },
-        signOut: function(){ localStorage.removeItem(K); dinle.forEach(function(f){ f('SIGNED_OUT', null); }); return Promise.resolve({ error: null }); }
+        signOut: function(o){ return iste('/auth/v1/logout?scope=' + (o && o.scope || 'global'), { method: 'POST', headers: J }).then(function(){ localStorage.removeItem(K); dinle.forEach(function(f){ f('SIGNED_OUT', null); }); return { error: null }; }); }
       },
       from: function(t){ return sorgu('/rest/v1/' + t); },
       rpc: function(ad, v){ return iste('/rest/v1/rpc/' + ad, { method: 'POST', headers: J, body: JSON.stringify(v) }); },
@@ -74,6 +74,7 @@ function sahteBulut(veri){
       if (m === 'OPTIONS') return yanit(r, 200);
       if (B.kapali) return r.abort('internetdisconnected');
       if (u.pathname.startsWith('/auth/v1/token')) return B.oturum ? yanit(r, 200, Object.assign(B.oturumNesnesi(), { expires_at: 4102444800 })) : yanit(r, 400, { code: 'refresh_token_not_found', error_code: 'refresh_token_not_found', message: 'Invalid Refresh Token', msg: 'Invalid Refresh Token' });
+      if (u.pathname === '/auth/v1/logout'){ B.cikis = u.searchParams.get('scope'); if (B.cikis !== 'local') B.oturum = false; return yanit(r, 204); } // gerçeğindeki gibi: kapsam yazılmazsa hesabın bütün oturumları biter
       if (u.pathname.startsWith('/auth/')) return yanit(r, 200, B.kullanici);
       if (B.once) await B.once(m, u, q);
       const govde = q.postData() ? JSON.parse(q.postData()) : null, es = k => (u.searchParams.get(k) || '').replace(/^eq\./, '');

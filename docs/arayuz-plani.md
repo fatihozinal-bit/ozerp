@@ -391,3 +391,14 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - **Kapsamadığı:** r498 ve öncesinde açık kalan cihaz numarayı eski yolla alır; düzeltme bütün cihazlar yeni sürümü yükleyince tamamdır. Bağlantı tam numara ayrılırken koparsa
   arada bir numara boş kalabilir.
 - `test/numara.js` denetler.
+
+### r500: giriş hesapları görünür, "çıkış" yalnız o cihazı kapatır — yayın onayı bekliyor
+
+- Kullanıcı: "Sunucu yetkisine başla". İlk adım: kimin hangi Supabase hesabıyla girdiği bilinmeden rol sunucuda kişiye bağlanamaz. Giriş yolu bu sürümde değişmez.
+- Kişi "Kim kullanıyor?" ekranından geçince cihazdaki hesabın e-postası kendi kaydına yazılır (`kullanicilar.hesaplar = { e-posta: { g: gün, s: sürüm } }`, `hesapKaydet`).
+  Haftada bir ya da yeni sürümde yenilenir; üç aydır kullanılmayan hesap düşer. Yazılamazsa giriş etkilenmez. İşlem geçmişine yazılmaz.
+- Sistem › Kullanıcılar: her satırda hesabı ve son giriş günü. Listenin altında hesabı henüz görülmeyenler, farklı rollerin ortak kullandığı hesap, rolü seçilmemiş kullanıcı.
+- **"çıkış":** Supabase kütüphanesinin kendi hâli (`signOut()`) aynı hesabın açık olduğu **bütün** cihazların oturumunu kapatır. Bir cihazda çıkış yapılınca aynı e-postayı kullanan
+  ötekiler en geç bir saat içinde e-posta girişine düşüyordu. Artık yalnız o cihaz çıkar (`scope: 'local'`). r462 / r463 yayınındaki "giremiyoruz" şikâyetinin nedeni bu olabilir;
+  o sürümler taklit bulutta bütün rollerle denendi, programda kilitlenme bulunamadı.
+- `test/hesap.js` denetler.
