@@ -409,7 +409,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
 - Dizin kutuya girilince arka planda hazırlanır ve liste değişmedikçe yeniden kurulmaz.
 - `test/arama.js` denetler.
 
-### r501: giriş hesapları görünür, "çıkış" yalnız o cihazı kapatır — yayın onayı bekliyor
+### r501: giriş hesapları görünür, "çıkış" yalnız o cihazı kapatır — 02.01.2027'de yayınlandı
 
 - Kullanıcı: "Sunucu yetkisine başla". İlk adım: kimin hangi Supabase hesabıyla girdiği bilinmeden rol sunucuda kişiye bağlanamaz. Giriş yolu bu sürümde değişmez.
 - Kişi "Kim kullanıyor?" ekranından geçince cihazdaki hesabın e-postası kendi kaydına yazılır (`kullanicilar.hesaplar = { e-posta: { g: gün, s: sürüm } }`, `hesapKaydet`).
