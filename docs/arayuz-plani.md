@@ -420,7 +420,7 @@ Hangisinin neden olduğu kayıtlarda yazmıyor. Aynı durum yaşanmasın diye:
   o sürümler taklit bulutta bütün rollerle denendi, programda kilitlenme bulunamadı.
 - `test/hesap.js` denetler.
 
-### r502: rol yetkileri veritabanında da uygulanır — yayın onayı bekliyor
+### r502: rol yetkileri veritabanında da uygulanır — 02.01.2027'de yayınlandı (betik kurulana kadar yetkiler değişmez)
 
 - Kullanıcı: "Sunucu yetkisine başla". r462 / r463'teki ilk deneme "diğer kullanıcılar giremiyor" diye geri alınmıştı; bu yüzden giriş yolu bu kez **hiç değişmez**:
   Supabase hesabı → "Kim kullanıyor?" → parola. Betik (`supabase/yetki.sql`) kurulana kadar program eskisi gibi çalışır; adımlar `supabase/README.md`.
